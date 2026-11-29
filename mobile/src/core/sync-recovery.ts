@@ -6,22 +6,21 @@ export function knownConnection(state: Connection): boolean | null {
   return state.isConnected === true ? true : null;
 }
 
-type RecoveryEvent =
-  | { type: 'connection'; online: boolean; pending: number }
-  | { type: 'interrupted-send' }
-  | { type: 'queue'; online: boolean; pendingMedia: number; pendingMutations: number; restoring: boolean };
+export function syncRecoveryKey(owner: string, actor: string, workshop: string | null): string {
+  return `sync-recovery:${JSON.stringify([owner, actor, workshop])}`;
+}
 
-/** Only the durable upload/outbox counts can confirm that recovery is complete. */
-export function nextSyncRecovery(active: boolean, event: RecoveryEvent): boolean {
-  if (event.type === 'connection') return !event.online || (active && event.pending > 0);
-  if (event.type === 'interrupted-send') return true;
-  const pending = event.pendingMedia + event.pendingMutations;
-  if (event.online && pending === 0) return false;
-  return active || (event.restoring && pending > 0);
+export function hadPendingAtOfflineObservation(observedAt: number | null, rows: readonly { created_at: string }[]): boolean {
+  return observedAt !== null && rows.some(row => Date.parse(row.created_at) <= observedAt);
+}
+
+/** A queue from normal online delivery is not evidence of an offline interruption. */
+export function nextSyncRecovery(savedOffline: boolean, observedOffline: boolean, pending: number): boolean {
+  return pending > 0 && (savedOffline || observedOffline);
 }
 
 export function showSyncRecovery(state: { online: boolean; connectionKnown: boolean; syncRecovery: boolean; pendingMedia: number; pendingMutations: number }): boolean {
-  return state.connectionKnown && state.syncRecovery && (!state.online || state.pendingMedia + state.pendingMutations > 0);
+  return state.connectionKnown && state.online && state.syncRecovery && state.pendingMedia + state.pendingMutations > 0;
 }
 
 type QueueAccess = Pick<AppSnapshot, 'online' | 'connectionKnown' | 'syncRecovery' | 'pendingMedia' | 'pendingMutations' | 'sessionUserId' | 'operator'>;

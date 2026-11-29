@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { mediaUploadMime, queuedMediaIntents, queuedWorkshopMediaTransfer, receivingMediaTransfer, sendWorkshopMediaUpload } from '../src/core/media-upload-workshop';
+import { mediaUploadMime, queuedMediaIntents, queuedWorkshopMediaTransfer, receivingMediaTransfer, sendWorkshopMediaUpload, uploadSubmissionMedia } from '../src/core/media-upload-workshop';
 import { QUEUE_WORKSHOP_MIGRATION } from '../src/core/workshop-queue-migration';
 import { queueMatchesWorkshop } from '../src/core/workshop-queue-scope';
-import type { OutboxRow } from '../src/core/types';
+import type { MediaRow, OutboxRow } from '../src/core/types';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const origin = 'https://example.supabase.co';
@@ -28,6 +28,31 @@ test('the offline uploader selects only the original attachment fields and keeps
   assert.equal(available.has(freeText), false);
   assert.equal(mediaUploadMime('rm-assinaturas'), 'image/png');
   assert.equal(mediaUploadMime('rm-documentos', 'application/pdf'), 'application/pdf');
+});
+
+test('the current submission uses only its own attachments and does not wait for a later photo or an unrelated draft', async () => {
+  const comment = outbox('rm_add_cell_comment_v1', { p_comentario: freeText }, 30);
+  const form = outbox('rm_submit_form_inspection_v1', { p_respostas: [{ assinatura_url: signature, resposta: freeText }] }, 31);
+  const file = (n: number, local_uri: string, bucket: MediaRow['bucket']): MediaRow => ({
+    id: id(n), local_uri, bucket, status: 'pending', remote_path: String(n), created_at: form.created_at,
+    attempts: 0, next_retry_at: 0, public_url: null,
+  });
+  const files = [file(5, receipt, 'rm-documentos'), file(8, photo, 'rm-fotos'), file(9, signature, 'rm-assinaturas')];
+  const requests: (readonly string[])[] = [];
+  const load = async (uris: readonly string[]) => { requests.push(uris); return files; };
+  const uploadedUrl = `${origin}/signature.png`;
+
+  assert.deepEqual(await uploadSubmissionMedia(comment, load, async () => assert.fail('comment has no files')), new Map());
+  assert.deepEqual(requests, []);
+  const uploaded = await uploadSubmissionMedia(form, load, async (pending, intent) => {
+    assert.equal(pending.local_uri, signature);
+    assert.equal(intent.row.id, form.id);
+    pending.status = 'uploaded';
+    pending.public_url = uploadedUrl;
+  });
+  assert.deepEqual(requests, [[signature], [signature]]);
+  assert.deepEqual(uploaded, new Map([[signature, uploadedUrl]]));
+  assert.deepEqual(files.map(media => media.status), ['pending', 'pending', 'uploaded']);
 });
 
 test('binary uploads accept only the stored response for the original file and workshop', async () => {

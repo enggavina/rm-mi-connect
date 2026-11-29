@@ -7,7 +7,7 @@ import { join, dirname, basename } from 'node:path';
 import { existsSync, unlinkSync } from 'node:fs';
 import { RM_MOBILE_SQLITE_DDL } from '../src/core/schema';
 import { ReceivingOpeningCoordinator, parseReceivingOpeningReceipt, parseReceivingOpeningState, receivingOpeningKey, receivingOpeningParams, storeReceivingOpening, type ReceivingOpeningReceipt, type ReceivingOpeningSql, type ReceivingOpeningState } from '../src/core/receiving-opening';
-import { busySyncWithPriority } from '../src/core/sync-policy';
+import { OutboxSender } from '../src/core/sync-policy';
 import type { OutboxRow } from '../src/core/types';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -104,11 +104,8 @@ test('manual sync retries a backed-off opening during an active upload without s
   const activeUpload = new Promise<void>(resolve => { release = resolve; });
   const coordinator = new ReceivingOpeningCoordinator({ assertOwner: value => assert.equal(value, owner), list: async () => list(db), read: async (_, queued) => load(db, queued), write: (queued, state) => tx(db, sql => storeReceivingOpening(sql, queued, state)), send: async () => { calls++; if (calls === 1) throw { code: 'PGRST202', message: 'API unavailable' }; return receipt(); }, now: () => Date.parse(at) });
   await coordinator.run(owner); assert.equal(calls, 1); assert.equal(load(db, row())?.receipt, null);
-  let forced: Promise<void> | undefined;
-  const prioritize = () => { forced = coordinator.run(owner, true); return forced; };
-  assert.equal(busySyncWithPriority(activeUpload, false, prioritize), activeUpload); assert.equal(forced, undefined);
-  assert.equal(busySyncWithPriority(undefined, true, prioritize), undefined); assert.equal(forced, undefined);
-  assert.equal(busySyncWithPriority(activeUpload, true, prioritize), activeUpload);
-  await forced; assert.equal(calls, 2); assert.equal(load(db, row())?.receipt?.attachments_pending, true);
-  assert.equal(list(db)[0].status, 'pending'); release(); await activeUpload; db.close();
+  const outgoing = new OutboxSender(() => activeUpload).run();
+  await coordinator.run(owner, true);
+  assert.equal(calls, 2); assert.equal(load(db, row())?.receipt?.attachments_pending, true);
+  assert.equal(list(db)[0].status, 'pending'); release(); await outgoing; db.close();
 });

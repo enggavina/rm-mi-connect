@@ -36,13 +36,14 @@ export default function Identify() {
   </Screen>;
   return <Screen auth eyebrow="Acesso à operação" title="Identifique o operador" subtitle="Suas permissões definem as células disponíveis.">
     <Card>
-      <Field label="Matrícula" value={matricula} onChangeText={setMatricula} autoCapitalize="none" autoCorrect={false} placeholder="Sua matrícula" />
-      <Field label="Palavra-chave" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => { if (matricula && password && !busy) void submit(); }} />
+      <Field label="Matrícula" value={matricula} onChangeText={setMatricula} autoCapitalize="none" autoCorrect={false} editable={!busy} placeholder="Sua matrícula" />
+      <Field label="Palavra-chave" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} editable={!busy} onSubmitEditing={() => { if (matricula && password && !busy) void submit(); }} />
       {!!error && <Notice error>{error}</Notice>}
-      <Button title="Escolher minha célula" busy={busy} disabled={!matricula || !password} onPress={() => { void submit(); }} />
+      <Button title={busy ? 'Validando operador…' : 'Escolher minha célula'} busy={busy} disabled={!matricula || !password} onPress={() => { void submit(); }} />
     </Card>
     <Text style={s.muted}>Seus rascunhos e envios são mantidos ao trocar de operador.</Text>
-    {!state.online && <Notice>Você está sem conexão. Use a identificação já validada neste dispositivo.</Notice>}
+    {!state.connectionKnown && <Notice>Verificando a conexão do tablet…</Notice>}
+    {state.connectionKnown && !state.online && <Notice>Você está sem conexão. Use a identificação já validada neste dispositivo.</Notice>}
     <Pressable accessibilityRole="button" disabled={busy} onPress={() => router.push('/login')} style={{ minHeight: 48, alignSelf: 'center', justifyContent: 'center' }}>
       <Text style={{ fontSize: 14, fontWeight: '600', color: C.muted }}>Renovar acesso do dispositivo</Text>
     </Pressable>

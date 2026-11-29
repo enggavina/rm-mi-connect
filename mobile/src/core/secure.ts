@@ -1,5 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
+import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
 import { pbkdf2Async } from '@noble/hashes/pbkdf2';
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils';
@@ -7,6 +9,9 @@ import type { Operator } from './types';
 import { applyOperatorContext, hasCurrentCellPolicy } from './operator-policy';
 
 const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+const nativeOperatorKdf = Platform.OS === 'android' ? requireOptionalNativeModule<{
+  derive(password: Uint8Array, salt: Uint8Array): Promise<string>;
+}>('EmOperatorKdf') : null;
 /** Chunk JWT sessions because some native Keychains reject values over 2 KB. */
 export const secureStorage = {
   async getItem(key: string): Promise<string | null> {
@@ -34,7 +39,14 @@ async function identityKey(matricula: string) {
   return `rm.identity.${digest}`;
 }
 async function derive(password: string, salt: string) {
-  return bytesToHex(await pbkdf2Async(sha256, utf8ToBytes(password), utf8ToBytes(salt), { c: 210_000, dkLen: 32, asyncTick: 10 }));
+  const passwordBytes = utf8ToBytes(password);
+  const saltBytes = utf8ToBytes(salt);
+  try {
+    if (nativeOperatorKdf) return await nativeOperatorKdf.derive(passwordBytes, saltBytes);
+    return bytesToHex(await pbkdf2Async(sha256, passwordBytes, saltBytes, { c: 210_000, dkLen: 32, asyncTick: 10 }));
+  } finally {
+    passwordBytes.fill(0);
+  }
 }
 export async function cacheIdentity(operator: Operator, token: string, password: string, owner: string) {
   if (!hasCurrentCellPolicy(operator)) throw new Error('Atualize as permissões do servidor antes de identificar o operador.');

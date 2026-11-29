@@ -17,15 +17,15 @@ import { newReceiving, receivingPayload, restoreReceiving, type Receiving } from
 import { documentFileName, documentType, MAX_DOCUMENT_BYTES, privateDocumentPath } from './document-policy';
 import { prefetchWithSpaceReserve } from './media-cache-policy';
 import { readWorkshopMedia, workshopMediaCacheKey } from './media-workshop';
-import { mediaUploadMime, queuedMediaIntents, queuedWorkshopMediaTransfer, receivingMediaTransfer, sendWorkshopMediaUpload, type AuthorizedMediaTransfer, type MediaIntent } from './media-upload-workshop';
-import { knownConnection, nextSyncRecovery } from './sync-recovery';
+import { mediaUploadMime, queuedMediaIntents, queuedWorkshopMediaTransfer, receivingMediaTransfer, sendWorkshopMediaUpload, uploadSubmissionMedia, type AuthorizedMediaTransfer, type MediaIntent } from './media-upload-workshop';
+import { hadPendingAtOfflineObservation, knownConnection, nextSyncRecovery, syncRecoveryKey } from './sync-recovery';
 import { EXECUTION_RPC, executionCacheKey, parseExecutionParams, parseExecutionReceipt, parseExecutionSnapshot, type ExecutionSnapshot } from './execution';
 import { EXECUTION_CONTEXT_SQL, EXECUTION_OPERATIONS_SQL, acceptExecutionRead, executionContextKeys, executionContexts, executionEpoch, executionEpochKey, executionLocalView, executionReadRefused, parseExecutionCache, refreshExecutionRead, type ExecutionEpoch, type ExecutionLocalView, type ExecutionScope } from './execution-cache';
 import { invalidateExecutionRead, storeExecutionAck, storeExecutionFailure, storeExecutionIntention } from './execution-store';
 import { readWorkshopExecution } from './execution-workshop';
 import { RECEIVING_OPEN_RPC, ReceivingOpeningCoordinator, parseReceivingOpeningState, receivingOpeningKey, storeReceivingOpening, type ReceivingOpeningState } from './receiving-opening';
 import { sendScopedReceiving, sendWorkshopReceivingDraft, type ReceivingDraftCommand } from './receiving-workshop';
-import { busySyncWithPriority, canonicalJson, decodeBase64, isConnectivityError, isLocalUri, OutboxSender, replaceMedia, resolveMutationMedia, retryDelay, uploadThenMutate, validateAnswers } from './sync-policy';
+import { canonicalJson, decodeBase64, isConnectivityError, isLocalUri, OutboxSender, replaceMedia, resolveMutationMedia, retryDelay, uploadThenMutate, validateAnswers } from './sync-policy';
 import { queueMatchesWorkshop, type QueueScope } from './workshop-queue-scope';
 import { WorkshopRestartRequired, workshopDatabaseName } from './workshop-database';
 import { TABLES, RPC_NAMES, type Answer, type AppSnapshot, type Bucket, type CatalogFilter, type CatalogTable, type Draft, type DraftContext, type MediaRow, type Operator, type OutboxRow, type Row, type RpcName } from './types';
@@ -60,7 +60,10 @@ class MobileService {
   private listeners = new Set<() => void>();
   private initialized?: Promise<void>;
   private syncPromise?: Promise<void>;
+  private countRefresh = Promise.resolve();
   private readonly outbox = new OutboxSender(force => this.runOutbox(force));
+  private readonly draftUploads = new OutboxSender(force => this.runDraftUploads(force));
+  private readonly mediaTransfers = new Map<string, Promise<void>>();
   private operatorToken: string | null = null;
   private tabletUserId: string | null = null;
   private localWorkshop: string | null = null;
@@ -157,9 +160,9 @@ class MobileService {
     NetInfo.addEventListener(state => {
       const online = knownConnection(state);
       if (online === null) return;
-      this.update({ online, connectionKnown: true, syncRecovery: nextSyncRecovery(this.snapshot.syncRecovery, {
-        type: 'connection', online, pending: this.snapshot.pendingMedia + this.snapshot.pendingMutations,
-      }) });
+      const changed = !this.snapshot.connectionKnown || this.snapshot.online !== online;
+      this.update({ online, connectionKnown: true });
+      if (changed) void this.refreshCounts().catch(() => undefined);
       if (online) this.scheduleSync();
     });
     setInterval(() => { if (this.snapshot.online && AppState.currentState === 'active') this.scheduleSync(); }, 30_000);
@@ -168,11 +171,9 @@ class MobileService {
     this.scheduleSync();
   }
   private scheduleSync() {
-    // Independent of an already-running upload batch: a newly requested
-    // receiving must reach the portal before unrelated photos finish sending.
-    void this.prioritizeReceivingOpenings().catch(() => undefined);
+    void this.requestOutbound().catch(error => this.update({ error: errorText(error) }));
     if (this.debounce) clearTimeout(this.debounce);
-    this.debounce = setTimeout(() => { void this.sync().catch(error => this.update({ error: errorText(error) })); }, 600);
+    this.debounce = setTimeout(() => { void this.refreshCatalog().catch(error => this.update({ error: errorText(error) })); }, 600);
   }
   async login(email: string, password: string) {
     const existingOwner = await secureStorage.getItem('rm.device.owner');
@@ -199,29 +200,33 @@ class MobileService {
     try {
       let identity: {operator: Operator; token: string};
       let verifiedWorkshop: string | undefined;
-      if (this.snapshot.online) {
+      if (this.snapshot.online || !this.snapshot.connectionKnown) {
         try {
-        const { data, error } = await this.supabase().rpc('rm_authenticate_operator_v1', {
-          p_matricula: matricula.trim(), p_palavra_chave: password,
-          p_tablet_user_id: this.tabletUserId, p_local: 'EM / MI Electric Brasil',
-        });
-        if (error) throw error;
-        if (data?.authenticated === false) throw new Error(data.error ?? 'Credenciais inválidas.');
-        if (!data?.operator_token || !data?.operador_id) throw new Error('A migração 006 de autenticação e sincronização precisa estar aplicada.');
-        const { operator_token: token, ...operator } = data;
-        identity = { operator: operator as Operator, token: String(token) };
-        if (scopedOperatorCells) {
-          try {
-            const scoped = await this.scopeOperator(owner, identity.operator, identity.token, true);
-            identity.operator = scoped.operator;
-            verifiedWorkshop = scoped.workshopId;
-          } catch (failure) {
-            if (operatorWorkshopDenied(failure)) await this.forgetWorkshopOperator(owner, identity.operator);
-            throw failure;
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 12_000);
+          const rpc = this.supabase().rpc('rm_authenticate_operator_v1', {
+            p_matricula: matricula.trim(), p_palavra_chave: password,
+            p_tablet_user_id: this.tabletUserId, p_local: 'EM / MI Electric Brasil',
+          }).abortSignal(controller.signal);
+          const { data, error } = await Promise.resolve(rpc).finally(() => clearTimeout(timeout));
+          if (controller.signal.aborted) throw new Error('O servidor demorou para validar o operador. Tente novamente.');
+          if (error) throw error;
+          if (data?.authenticated === false) throw new Error(data.error ?? 'Credenciais inválidas.');
+          if (!data?.operator_token || !data?.operador_id) throw new Error('A migração 006 de autenticação e sincronização precisa estar aplicada.');
+          const { operator_token: token, ...operator } = data;
+          identity = { operator: operator as Operator, token: String(token) };
+          if (scopedOperatorCells) {
+            try {
+              const scoped = await this.scopeOperator(owner, identity.operator, identity.token, true);
+              identity.operator = scoped.operator;
+              verifiedWorkshop = scoped.workshopId;
+            } catch (failure) {
+              if (operatorWorkshopDenied(failure)) await this.forgetWorkshopOperator(owner, identity.operator);
+              throw failure;
+            }
           }
-        }
-        await cacheIdentity(identity.operator, identity.token, password, owner);
-        if (verifiedWorkshop) await secureStorage.setItem(`rm.workshop.operator.${owner}.${identity.operator.operador_id}`, verifiedWorkshop);
+          await cacheIdentity(identity.operator, identity.token, password, owner);
+          if (verifiedWorkshop) await secureStorage.setItem(`rm.workshop.operator.${owner}.${identity.operator.operador_id}`, verifiedWorkshop);
         } catch (error) {
           if (!isConnectivityError(error)) throw error;
           identity = await offlineIdentity(matricula,password,owner);
@@ -245,9 +250,10 @@ class MobileService {
       // Refresh only this actor's queued grants. Other operators retain their original attribution.
       const actor = identity.operator.operador_id;
       const workshop = verifiedWorkshop ?? (scopedCatalog ? await secureStorage.getItem(`rm.workshop.device.${owner}`) : null);
-      for (const item of await this.pendingQueue()) {
-        if (item.actor_id !== actor || (scopedCatalog && (!workshop || !queueMatchesWorkshop(item, { actor, workshop })))) continue;
-        await secureStorage.setItem(item.token_key, identity.token);
+      const pending = (await this.pendingQueue()).filter(item => item.actor_id === actor
+        && (!scopedCatalog || (workshop && queueMatchesWorkshop(item, { actor, workshop }))));
+      for (let offset = 0; offset < pending.length; offset += 8) {
+        await Promise.all(pending.slice(offset, offset + 8).map(item => secureStorage.setItem(item.token_key, identity.token)));
       }
       this.scheduleSync();
     } finally {
@@ -406,7 +412,9 @@ class MobileService {
   }
   private scheduleReceivingSync() {
     if (this.receivingDebounce) clearTimeout(this.receivingDebounce);
-    this.receivingDebounce = setTimeout(() => { void this.syncReceivingDraft().catch(() => undefined); }, 1_200);
+    this.receivingDebounce = setTimeout(() => {
+      void (scopedDraftMedia ? this.draftUploads.run() : this.syncReceivingDraft()).catch(() => undefined);
+    }, 1_200);
   }
   private async syncReceivingDraft(): Promise<void> {
     const actor = this.snapshot.operator, token = this.operatorToken;
@@ -529,6 +537,7 @@ class MobileService {
   async enqueue(rpc: RpcName, params: Record<string, unknown>, id = Crypto.randomUUID(), draftId?: string, receiving?: ReceivingDraftEntry) {
     if (!(RPC_NAMES as readonly string[]).includes(rpc)) throw new Error('Operação não permitida.');
     const actor = this.actor(), tokenKey = `rm.operation.${id}`, token = this.operatorToken!, owner = this.snapshot.sessionUserId;
+    const startedOffline = this.snapshot.connectionKnown && !this.snapshot.online;
     const scope = scopedCatalog ? await this.operatorWorkshop() : null;
     const payload = {...params,p_operador_id:actor.operador_id};
     await this.database.write(async db => {
@@ -556,8 +565,11 @@ class MobileService {
       }
       if (draftId) await db.runAsync("UPDATE local_form_drafts SET status='ready_to_sync' WHERE draft_id=?", draftId);
       if (receiving) await db.runAsync('INSERT INTO local_meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', `recebimento:${actor.operador_id}`, JSON.stringify({ ...receiving.data, submitted: true }));
+      if (owner && (startedOffline || (this.snapshot.connectionKnown && !this.snapshot.online))) {
+        await db.runAsync('INSERT INTO local_meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+          syncRecoveryKey(owner, actor.operador_id, scope?.workshop ?? null), JSON.stringify(id));
+      }
     });
-    if (this.snapshot.online) void this.outbox.run().catch(error => this.update({ error: errorText(error) }));
     this.scheduleSync();
     await this.refreshCounts();
     return id;
@@ -835,15 +847,20 @@ class MobileService {
     return uri && this.snapshot.online ? this.downloadAuthorizedMedia(uri) : '';
   }
   async sync(force = false): Promise<void> {
+    if (force) return this.retryOutbound();
+    await Promise.all([this.requestOutbound(), this.refreshCatalog()]);
+  }
+  retryOutbound(): Promise<void> { return this.requestOutbound(true); }
+  private async requestOutbound(force = false): Promise<void> {
     if (!this.snapshot.ready || !this.snapshot.online || !this.client || !this.snapshot.sessionUserId) return;
-    const active = busySyncWithPriority(this.syncPromise, force, () => this.prioritizeReceivingOpenings(true));
-    if (active) {
-      const sending = this.outbox.run(force);
-      if (force) return sending;
-      await Promise.all([active, sending]);
-      return;
-    }
-    this.syncPromise = this.runSync(force).finally(() => { this.syncPromise = undefined; });
+    // Openings can reach the portal while an earlier submission is uploading.
+    void this.prioritizeReceivingOpenings(force).catch(() => undefined);
+    if (scopedDraftMedia) void this.draftUploads.run(force).catch(() => undefined);
+    return this.outbox.run(force);
+  }
+  private async refreshCatalog(): Promise<void> {
+    if (!this.snapshot.ready || !this.snapshot.online || !this.client || !this.snapshot.sessionUserId) return;
+    this.syncPromise ??= this.runSync().finally(() => { this.syncPromise = undefined; });
     return this.syncPromise;
   }
   private async syncSession(owner: string | null) {
@@ -864,28 +881,22 @@ class MobileService {
       scope?.assertCurrent();
       const rows = scope ? queued.filter(row => queueMatchesWorkshop(row, scope)) : queued;
       const batch: OutboxBatch = { owner, scope, rows };
-      if (rows.some(row => row.rpc_name === 'rm_submit_recebimento_v1')) await this.prioritizeReceivingOpenings(force).catch(() => undefined);
-      await uploadThenMutate(() => this.pushMedia(force, batch), () => {
+      if (scopedUploads) {
+        if (!scopedDraftMedia) void this.syncReceivingDraft().catch(() => undefined);
+        await this.pushMutations(force, batch);
+      } else await uploadThenMutate(() => this.pushLegacyMedia(force, owner), () => {
         void this.syncReceivingDraft().catch(() => undefined);
         return this.pushMutations(force, batch);
       });
-    } catch (error) {
-      if (isConnectivityError(error)) this.update({ syncRecovery: nextSyncRecovery(this.snapshot.syncRecovery, { type: 'interrupted-send' }) });
-      throw error;
     } finally { await this.refreshCounts(); }
   }
-  private async runSync(force: boolean) {
+  private async runSync() {
     if (scopedOperatorCells && (!this.operatorToken || this.identityBusy)) return;
     this.update({ syncing: true, error: null });
     try {
       const session = await this.syncSession(this.snapshot.sessionUserId);
-      await this.prioritizeReceivingOpenings(force).catch(() => undefined);
       await this.refreshOperatorPermissions();
       if (scopedOperatorCells && (!this.operatorToken || this.identityBusy)) return;
-      let pushError: unknown;
-      try { await this.outbox.run(force); }
-      catch (error) { pushError = error; }
-      // Pull remains useful while one invalid mutation waits for operator intervention.
       let catalogSession: CatalogSession | undefined;
       if (scopedCatalog) {
         const operatorToken = this.operatorToken;
@@ -898,11 +909,7 @@ class MobileService {
       const at = timestamp();
       await this.database.saveLocal('last_sync', at);
       this.update({ lastSync: at });
-      if (pushError) throw pushError;
     } catch (error) {
-      if (isConnectivityError(error) && this.snapshot.pendingMedia + this.snapshot.pendingMutations > 0) {
-        this.update({ syncRecovery: nextSyncRecovery(this.snapshot.syncRecovery, { type: 'interrupted-send' }) });
-      }
       this.update({ error: errorText(error) });
       throw error;
     } finally { await this.refreshCounts(); this.update({ syncing: false }); }
@@ -984,9 +991,9 @@ class MobileService {
     ));
     if (this.operatorToken === token && this.snapshot.operator?.operador_id === operator.operador_id) this.update({ operator: refreshed });
   }
-  private async mediaReadyToSend(batch?: OutboxBatch) {
-    const scope = batch ? batch.scope : await this.operatorWorkshop().catch(() => null);
-    const queue = batch?.rows ?? (scope ? (await this.pendingQueue()).filter(row => queueMatchesWorkshop(row, scope)) : []);
+  private async mediaReadyToSend() {
+    const scope = await this.operatorWorkshop().catch(() => null);
+    const queue = scope ? (await this.pendingQueue()).filter(row => queueMatchesWorkshop(row, scope)) : [];
     const intents = queuedMediaIntents(queue);
     const actor = scope?.actor;
     const entry = actor ? await this.readReceivingEntry(this.database.connection(), actor) : null;
@@ -994,7 +1001,7 @@ class MobileService {
     const draft = scopedDraftMedia && entry && !entry.data.submitted ? entry : null;
     const cloudDraft = new Set(draft ? [draft.data.arquivoNotaFiscal, ...draft.data.fotos.map(photo => photo.uri)] : []);
     const waitsForReceiving = queue.some(row => row.rpc_name === 'rm_submit_recebimento_v1' && row.actor_id === actor);
-    return { intents, scope, draft, waitsForReceiving, included: (uri: string) => intents.has(uri) || cloudDraft.has(uri) };
+    return { intents, scope, draft, cloudDraft, waitsForReceiving, included: (uri: string) => intents.has(uri) || cloudDraft.has(uri) };
   }
   private async resolveScopedMediaTransfer(row: MediaRow, scope: QueueScope & { token: string; assertCurrent(): void },
     intent?: MediaIntent, draft?: ReceivingDraftEntry | null): Promise<AuthorizedMediaTransfer> {
@@ -1035,45 +1042,76 @@ class MobileService {
     if (error) throw error;
     return row.bucket === 'rm-documentos' ? `${url}/storage/v1/object/authenticated/rm-documentos/${row.remote_path}` : bucket.getPublicUrl(row.remote_path).data.publicUrl;
   }
-  private async pushMedia(force: boolean, batch: OutboxBatch) {
-    const rows = await this.database.connection().getAllAsync<MediaRow>(`SELECT q.*,m.next_retry_at FROM local_media_upload_queue q JOIN local_queue_meta m USING(id) WHERE q.status<>'uploaded' ORDER BY q.created_at,q.rowid`);
-    const selection = scopedUploads ? await this.mediaReadyToSend(batch) : null;
-    for (const row of rows) {
-      if (selection && (!selection.scope || !selection.included(row.local_uri))) continue;
-      selection?.scope?.assertCurrent();
-      const intent = selection?.intents.get(row.local_uri);
-      if (scopedDraftMedia && !intent && selection?.draft && (selection.waitsForReceiving
-        || !selection.draft.data.cliente && !selection.draft.data.projeto_id)) continue;
-      if (!force && row.next_retry_at > Date.now()) throw new Error('Envio de mídia aguardando nova tentativa automática.');
-      await this.database.write(db => db.runAsync("UPDATE local_media_upload_queue SET status='uploading' WHERE id=?", row.id));
-      try {
-        const base64 = await FileSystem.readAsStringAsync(row.local_uri, { encoding: FileSystem.EncodingType.Base64 });
-        const bytes = decodeBase64(base64);
-        let transfer: AuthorizedMediaTransfer | undefined;
-        let remoteUrl: string;
-        if (selection?.scope) {
-          transfer = await this.resolveScopedMediaTransfer(row, selection.scope, intent, selection.draft);
-          remoteUrl = await this.uploadScopedMedia(row, transfer, selection.scope, bytes);
-        } else remoteUrl = await this.uploadLegacyMedia(row, bytes);
-        await this.database.write(db => db.runAsync("UPDATE local_media_upload_queue SET status='uploaded',public_url=?,last_error=NULL WHERE id=?", remoteUrl, row.id));
-        await this.database.saveLocal(`media:${remoteUrl}`, row.local_uri);
-        if (transfer?.operation === 'receiving_draft' && typeof transfer.payload.p_operador_id === 'string') {
-          await this.database.saveLocal(workshopMediaCacheKey(transfer.workshopOrigin, transfer.payload.p_operador_id, remoteUrl), row.local_uri);
+  private async runDraftUploads(force: boolean) {
+    if (!this.snapshot.ready || !this.snapshot.online || !this.client || !this.operatorToken || this.identityBusy) return;
+    const { scope, draft, cloudDraft, waitsForReceiving, intents } = await this.mediaReadyToSend();
+    if (!scope || !draft || waitsForReceiving) return;
+    try {
+      if (draft.data.cliente || draft.data.projeto_id) {
+        const uris = [...cloudDraft].filter(uri => uri && !intents.has(uri));
+        const rows = await this.mediaForUris(uris);
+        for (const row of rows) {
+          if (row.status !== 'uploaded') await this.uploadQueuedMedia(row.id, force, scope.owner, scope, undefined, draft);
         }
-      } catch (error) {
-        await this.fail('local_media_upload_queue', row.id, row.attempts, error);
-        throw error;
       }
+      scope.assertCurrent();
+      await this.syncReceivingDraft();
+    } finally { await this.refreshCounts(); }
+  }
+  private mediaForUris(uris: readonly string[]): Promise<MediaRow[]> {
+    if (!uris.length) return Promise.resolve([]);
+    return this.database.connection().getAllAsync<MediaRow>(`SELECT q.*,m.next_retry_at
+      FROM local_media_upload_queue q JOIN local_queue_meta m USING(id)
+      WHERE q.local_uri IN (SELECT value FROM json_each(?)) ORDER BY q.created_at,q.rowid`, JSON.stringify(uris));
+  }
+  private async pushLegacyMedia(force: boolean, owner: string) {
+    const rows = await this.database.connection().getAllAsync<{ id: string }>("SELECT id FROM local_media_upload_queue WHERE status<>'uploaded' ORDER BY created_at,rowid");
+    for (const { id } of rows) await this.uploadQueuedMedia(id, force, owner);
+  }
+  private uploadQueuedMedia(id: string, force: boolean, owner: string, scope?: OperatorWorkshop, intent?: MediaIntent, draft?: ReceivingDraftEntry): Promise<void> {
+    const active = this.mediaTransfers.get(id);
+    if (active) return active;
+    const work = this.transferQueuedMedia(id, force, owner, scope, intent, draft).finally(() => this.mediaTransfers.delete(id));
+    this.mediaTransfers.set(id, work);
+    return work;
+  }
+  private async transferQueuedMedia(id: string, force: boolean, owner: string, scope?: OperatorWorkshop, intent?: MediaIntent, draft?: ReceivingDraftEntry) {
+    const row = await this.database.connection().getFirstAsync<MediaRow>(`SELECT q.*,m.next_retry_at FROM local_media_upload_queue q
+      JOIN local_queue_meta m USING(id) WHERE q.id=? AND q.status<>'uploaded'`, id);
+    if (!row) return;
+    if (!this.snapshot.online || owner !== this.snapshot.sessionUserId) throw new Error('O envio do arquivo permanece salvo até confirmar a conexão e a conta original.');
+    scope?.assertCurrent();
+    if (!force && row.next_retry_at > Date.now()) throw new Error('Envio de mídia aguardando nova tentativa automática.');
+    await this.database.write(db => db.runAsync("UPDATE local_media_upload_queue SET status='uploading' WHERE id=?", row.id));
+    try {
+      const base64 = await FileSystem.readAsStringAsync(row.local_uri, { encoding: FileSystem.EncodingType.Base64 });
+      const bytes = decodeBase64(base64);
+      const transfer = scope ? await this.resolveScopedMediaTransfer(row, scope, intent, draft) : undefined;
+      const remoteUrl = transfer && scope ? await this.uploadScopedMedia(row, transfer, scope, bytes) : await this.uploadLegacyMedia(row, bytes);
+      await this.database.write(db => db.runAsync("UPDATE local_media_upload_queue SET status='uploaded',public_url=?,last_error=NULL WHERE id=?", remoteUrl, row.id));
+      await this.database.saveLocal(`media:${remoteUrl}`, row.local_uri);
+      if (transfer?.operation === 'receiving_draft' && typeof transfer.payload.p_operador_id === 'string') {
+        await this.database.saveLocal(workshopMediaCacheKey(transfer.workshopOrigin, transfer.payload.p_operador_id, remoteUrl), row.local_uri);
+      }
+    } catch (error) {
+      await this.fail('local_media_upload_queue', row.id, row.attempts, error);
+      throw error;
     }
   }
   private async pushMutations(force: boolean, batch: OutboxBatch) {
     const { owner, scope, rows } = batch;
-    const media = await this.database.connection().getAllAsync<{local_uri: string; public_url: string}>("SELECT local_uri,public_url FROM local_media_upload_queue WHERE status='uploaded'");
-    const uploaded = new Map(media.map(m => [m.local_uri, m.public_url]));
+    const legacyMedia = scopedUploads ? null : new Map((await this.database.connection().getAllAsync<{local_uri: string; public_url: string}>(
+      "SELECT local_uri,public_url FROM local_media_upload_queue WHERE status='uploaded'")).map(file => [file.local_uri, file.public_url]));
     for (const row of rows) {
-      if (owner !== this.snapshot.sessionUserId) throw new Error('A sessão do dispositivo mudou.');
+      if (!this.snapshot.online || owner !== this.snapshot.sessionUserId) throw new Error('O envio permanece salvo até confirmar a conexão e a conta original.');
       scope?.assertCurrent();
       if (!force && row.next_retry_at > Date.now()) throw new Error('Uma operação aguarda nova tentativa automática.');
+      if (row.rpc_name === 'rm_submit_recebimento_v1') await this.prioritizeReceivingOpenings(force).catch(() => undefined);
+      const uploaded = scopedUploads && scope
+        ? await uploadSubmissionMedia(row, uris => this.mediaForUris(uris), (file, intent) => this.uploadQueuedMedia(file.id, force, owner, scope, intent))
+        : legacyMedia;
+      if (!uploaded) throw new Error('Confirme a oficina original antes de enviar o protocolo.');
+      scope?.assertCurrent();
       await this.database.write(db => db.runAsync("UPDATE local_rpc_outbox SET status='syncing' WHERE id=?", row.id));
       try {
         scope?.assertCurrent();
@@ -1300,21 +1338,44 @@ class MobileService {
         : null;
     if (mediaCacheNotice !== this.snapshot.mediaCacheNotice) this.update({ mediaCacheNotice });
   }
-  private async refreshCounts(restoring = false) {
-    const db = this.database.connection();
-    const counts = await db.getFirstAsync<{pendingMedia: number; pendingMutations: number}>(`SELECT
-      (SELECT count(*) FROM local_media_upload_queue WHERE status<>'uploaded') AS pendingMedia,
-      (SELECT count(*) FROM local_rpc_outbox WHERE status<>'completed') AS pendingMutations`);
-    let pendingMedia = counts?.pendingMedia ?? 0;
-    const pendingMutations = scopedCatalog ? (await this.listQueue().catch(() => [])).length : counts?.pendingMutations ?? 0;
-    if (scopedUploads && pendingMedia) {
-      const selection = await this.mediaReadyToSend().catch(() => null);
-      const candidates = await db.getAllAsync<{ local_uri: string }>("SELECT local_uri FROM local_media_upload_queue WHERE status<>'uploaded'");
-      pendingMedia = candidates.filter(row => selection?.included(row.local_uri)).length;
-    }
-    this.update({ pendingMedia, pendingMutations, syncRecovery: nextSyncRecovery(this.snapshot.syncRecovery, {
-      type: 'queue', online: this.snapshot.online, pendingMedia, pendingMutations, restoring: restoring || !this.snapshot.ready,
-    }) });
+  private refreshCounts(_restoring = false): Promise<void> {
+    const owner = this.snapshot.sessionUserId, actor = this.snapshot.operator?.operador_id, token = this.operatorToken;
+    const workshop = scopedCatalog ? this.localWorkshop : null;
+    const offlineObservedAt = this.snapshot.connectionKnown && !this.snapshot.online ? Date.now() : null;
+    const current = () => owner === this.snapshot.sessionUserId && actor === this.snapshot.operator?.operador_id
+      && token === this.operatorToken && (!scopedCatalog || workshop === this.localWorkshop);
+    const refresh = this.countRefresh.catch(() => undefined).then(async () => {
+      if (!current()) return;
+      const scope = scopedCatalog ? await this.operatorWorkshop().catch(() => null) : null;
+      if (!current()) return;
+      if (!owner || !actor || (scopedCatalog && (!scope || scope.workshop !== workshop))) {
+        this.update({ pendingMedia: 0, pendingMutations: 0, syncRecovery: false });
+        return;
+      }
+      const db = this.database.connection();
+      const key = syncRecoveryKey(owner, actor, workshop);
+      const marker = await db.getFirstAsync<{ value: string }>('SELECT value FROM local_meta WHERE key=?', key);
+      const queued = (await this.pendingQueue()).filter(row => scope ? queueMatchesWorkshop(row, scope) : row.actor_id === actor);
+      const pendingMutations = queued.length;
+      const candidates = await db.getAllAsync<{ local_uri: string; created_at: string }>("SELECT local_uri,created_at FROM local_media_upload_queue WHERE status<>'uploaded'");
+      const selection = scopedUploads && candidates.length ? await this.mediaReadyToSend() : null;
+      const legacyIntents = !scopedUploads ? queuedMediaIntents(queued) : null;
+      const uploads = candidates.filter(row => selection?.included(row.local_uri) || legacyIntents?.has(row.local_uri));
+      const pendingMedia = uploads.length;
+      if (!current()) return;
+      scope?.assertCurrent();
+      const observedOffline = hadPendingAtOfflineObservation(offlineObservedAt, queued) || hadPendingAtOfflineObservation(offlineObservedAt, uploads);
+      const syncRecovery = nextSyncRecovery(Boolean(marker), observedOffline, pendingMedia + pendingMutations);
+      if (syncRecovery && !marker) {
+        await this.database.write(tx => tx.runAsync('INSERT INTO local_meta(key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING', key, JSON.stringify(Crypto.randomUUID())));
+      } else if (!syncRecovery && marker) {
+        // An offline enqueue can record newer evidence while these counts are read.
+        await this.database.write(tx => tx.runAsync('DELETE FROM local_meta WHERE key=? AND value=?', key, marker.value));
+      }
+      if (current()) this.update({ pendingMedia, pendingMutations, syncRecovery });
+    });
+    this.countRefresh = refresh;
+    return refresh;
   }
 }
 

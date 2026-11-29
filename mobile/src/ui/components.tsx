@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, type Href } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import * as Haptics from 'expo-haptics';
 import { service } from '../core';
-import { canOpenSyncQueue, showSyncRecovery, syncQueueSummary } from '../core/sync-recovery';
+import { canOpenSyncQueue, syncQueueSummary } from '../core/sync-recovery';
 import { useQueue } from './queue';
 import { useApp } from './state';
 
@@ -63,8 +63,12 @@ export function Screen({ title, subtitle, children, auth = false, backHref, back
   const [recoveryIdentity, setRecoveryIdentity] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
   const [menuError, setMenuError] = useState('');
-  const pending = state.pendingMedia + state.pendingMutations;
   const identity = state.sessionUserId && state.operator ? `${state.sessionUserId}:${state.operator.operador_id}` : null;
+  const recovering = canOpenSyncQueue(state);
+  const offline = state.connectionKnown && !state.online;
+  useEffect(() => {
+    if (recoveryIdentity && (!recovering || recoveryIdentity !== identity)) setRecoveryIdentity(null);
+  }, [identity, recovering, recoveryIdentity]);
   const open = (href: Href) => { setMenu(false); router.navigate(href); };
   const switchOperator = async () => {
     setSwitching(true); setMenuError('');
@@ -79,20 +83,24 @@ export function Screen({ title, subtitle, children, auth = false, backHref, back
         <Feather name="menu" size={23} color={C.ink} />
       </Pressable>}
     </View>
-    {!auth && showSyncRecovery(state) && <View accessibilityLiveRegion="polite" style={{ backgroundColor: C.ink, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+    {!auth && offline && <View accessibilityLiveRegion="polite" style={{ backgroundColor: C.ink, paddingHorizontal: 20, paddingVertical: 8 }}>
+      <Text style={{ color: C.white, fontSize: 12, fontWeight: '600' }}>Sem conexão</Text>
+      <Text style={{ color: '#C4C8D0', fontSize: 11 }}>Você pode continuar trabalhando neste dispositivo.</Text>
+    </View>}
+    {!auth && recovering && <View accessibilityLiveRegion="polite" style={{ backgroundColor: C.ink, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: C.white, fontSize: 12, fontWeight: '600' }}>{state.online ? 'Dados aguardando envio' : 'Sem conexão'}</Text>
-        <Text style={{ color: '#C4C8D0', fontSize: 11 }}>{pending ? `${state.pendingMedia} arquivos · ${state.pendingMutations} registros aguardando envio` : 'Você pode continuar trabalhando neste dispositivo.'}</Text>
-        {canOpenSyncQueue(state) && <Pressable accessibilityRole="button" accessibilityLabel="Ver pendências" onPress={() => setRecoveryIdentity(identity)}
+        <Text style={{ color: C.white, fontSize: 12, fontWeight: '600' }}>Conexão restabelecida</Text>
+        <Text style={{ color: '#C4C8D0', fontSize: 11 }}>{state.pendingMedia} arquivos · {state.pendingMutations} registros aguardando envio</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ver pendências" onPress={() => setRecoveryIdentity(identity)}
           style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: 12 }}>
           <Text style={{ color: C.white, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' }}>Ver pendências</Text>
-        </Pressable>}
+        </Pressable>
       </View>
-      {state.online && <Pressable accessibilityRole="button" accessibilityLabel="Sincronizar agora" accessibilityState={{ disabled: state.syncing }} disabled={state.syncing}
-        onPress={() => { void service.sync(true).catch(() => {}); }} style={{ minHeight: 40, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-        {state.syncing ? <ActivityIndicator size="small" color={C.white} /> : <Feather name="refresh-cw" size={15} color={C.white} />}
-        <Text style={{ color: C.white, fontSize: 12, fontWeight: '600' }}>{state.syncing ? 'Sincronizando' : 'Sincronizar'}</Text>
-      </Pressable>}
+      <Pressable accessibilityRole="button" accessibilityLabel="Sincronizar agora"
+        onPress={() => { void service.retryOutbound().catch(() => {}); }} style={{ minHeight: 40, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+        <Feather name="refresh-cw" size={15} color={C.white} />
+        <Text style={{ color: C.white, fontSize: 12, fontWeight: '600' }}>Sincronizar</Text>
+      </Pressable>
     </View>}
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView ref={scrollRef} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 56, gap: 20, maxWidth: auth ? 560 : 1200, width: '100%', alignSelf: 'center' }}>
@@ -109,7 +117,7 @@ export function Screen({ title, subtitle, children, auth = false, backHref, back
       </ScrollView>
       {floatingFooter && <View style={{ padding: 12, paddingBottom: 24, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.white }}>{floatingFooter}</View>}
     </KeyboardAvoidingView>
-    {!auth && identity && recoveryIdentity === identity && <SyncQueueDialog key={identity} close={() => setRecoveryIdentity(null)} />}
+    {!auth && recovering && identity && recoveryIdentity === identity && <SyncQueueDialog key={identity} close={() => setRecoveryIdentity(null)} />}
     <Modal visible={menu} onRequestClose={() => setMenu(false)} animationType="slide" presentationStyle="pageSheet">
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
         <ScrollView contentContainerStyle={{ padding: 24, gap: 24, width: '100%', maxWidth: 600, alignSelf: 'center' }}>
@@ -144,8 +152,7 @@ function SyncQueueDialog({ close }: { close: () => void }) {
             <Feather name="x" size={24} color={C.ink} />
           </Pressable>
         </View>
-        {!state.online && <Notice>Conecte-se para continuar o envio.</Notice>}
-        {hasPending && <Button title="Sincronizar agora" disabled={!state.online} busy={state.syncing} onPress={() => { void service.sync(true).catch(() => {}); }} />}
+        {hasPending && <Button title="Sincronizar agora" onPress={() => { void service.retryOutbound().catch(() => {}); }} />}
         {hasPending && state.error && <Notice error>O envio ainda precisa de atenção. Os dados permanecem neste dispositivo.</Notice>}
         {state.pendingMedia > 0 && <Text style={s.body}>Arquivos aguardando envio: {state.pendingMedia}</Text>}
         {error ? <Notice error>Não foi possível consultar os protocolos pendentes.</Notice> : !ready ? <ActivityIndicator accessibilityLabel="Consultando pendências" color={C.primary} /> :

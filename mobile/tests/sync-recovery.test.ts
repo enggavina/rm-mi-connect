@@ -1,19 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canOpenSyncQueue, knownConnection, nextSyncRecovery, showSyncRecovery, syncQueueSummary } from '../src/core/sync-recovery';
+import { canOpenSyncQueue, hadPendingAtOfflineObservation, knownConnection, nextSyncRecovery, showSyncRecovery, syncQueueSummary, syncRecoveryKey } from '../src/core/sync-recovery';
 import { RPC_NAMES, type Operator, type OutboxRow } from '../src/core/types';
 
-function scenario() {
+function scenario(savedOffline = false) {
   let state = { online: false, connectionKnown: false, syncRecovery: false, pendingMedia: 0, pendingMutations: 0 };
+  const refresh = () => {
+    savedOffline = nextSyncRecovery(savedOffline, state.connectionKnown && !state.online, state.pendingMedia + state.pendingMutations);
+    state.syncRecovery = savedOffline;
+  };
   return {
     connection(online: boolean) {
-      state = { ...state, online, connectionKnown: true, syncRecovery: nextSyncRecovery(state.syncRecovery, { type: 'connection', online, pending: state.pendingMedia + state.pendingMutations }) };
+      state = { ...state, online, connectionKnown: true };
+      refresh();
     },
-    queue(pendingMedia: number, pendingMutations: number, restoring = false) {
-      state = { ...state, pendingMedia, pendingMutations, syncRecovery: nextSyncRecovery(state.syncRecovery, { type: 'queue', online: state.online, pendingMedia, pendingMutations, restoring }) };
+    queue(pendingMedia: number, pendingMutations: number) {
+      state = { ...state, pendingMedia, pendingMutations };
+      refresh();
     },
-    interrupted() { state.syncRecovery = nextSyncRecovery(state.syncRecovery, { type: 'interrupted-send' }); },
     visible() { return showSyncRecovery(state); },
+    evidence() { return savedOffline; },
   };
 }
 
@@ -24,16 +30,18 @@ test('unknown initial connectivity and routine online uploads never show a recov
   assert.equal(knownConnection({ isConnected: false, isInternetReachable: null }), false);
   const app = scenario();
   assert.equal(app.visible(), false);
-  app.connection(true); app.queue(0, 0, true);
+  app.connection(true); app.queue(0, 0);
   assert.equal(app.visible(), false);
   app.queue(1, 1); assert.equal(app.visible(), false);
   app.queue(0, 0); assert.equal(app.visible(), false);
 });
 
-test('offline work remains visible after reconnect until both media and mutations are confirmed', () => {
+test('offline work appears on reconnect and remains visible until both media and mutations are confirmed', () => {
   const app = scenario(); app.connection(true); app.connection(false);
-  assert.equal(app.visible(), true);
-  app.queue(2, 1); app.connection(true);
+  assert.equal(app.visible(), false);
+  app.queue(2, 1);
+  assert.equal(app.visible(), false, 'the offline indicator is separate from recovery');
+  app.connection(true);
   assert.equal(app.visible(), true);
   app.queue(0, 1); assert.equal(app.visible(), true);
   app.queue(0, 1); assert.equal(app.visible(), true, 'backoff or failure must retain recovery');
@@ -43,40 +51,50 @@ test('offline work remains visible after reconnect until both media and mutation
 
 test('a connection interruption without queued work does not show a reconnect warning', () => {
   const app = scenario(); app.connection(false); app.queue(0, 0);
-  assert.equal(app.visible(), true, 'offline mode is still explained');
+  assert.equal(app.visible(), false);
   app.connection(true); assert.equal(app.visible(), false);
   app.queue(1, 1); assert.equal(app.visible(), false, 'new online work does not inherit an empty interruption');
   app.queue(0, 0); assert.equal(app.visible(), false);
 });
 
-test('reopening online restores recovery from durable queues without relying on connectivity history', () => {
+test('reopening online restores only pending work with durable evidence of offline usage', () => {
   for (const [media, mutations] of [[1, 0], [0, 1], [3, 2]]) {
-    const app = scenario(); app.queue(media, mutations, true);
-    assert.equal(app.visible(), false, 'unknown initial connectivity must not be announced as offline');
+    const beforeRestart = scenario(); beforeRestart.connection(false); beforeRestart.queue(media, mutations);
+    const app = scenario(beforeRestart.evidence()); app.queue(media, mutations);
+    assert.equal(app.visible(), false, 'unknown initial connectivity does not expose recovery');
     app.connection(true);
     assert.equal(app.visible(), true);
     app.queue(0, 0); assert.equal(app.visible(), false);
+    const onlineOnly = scenario(); onlineOnly.queue(media, mutations); onlineOnly.connection(true);
+    assert.equal(onlineOnly.visible(), false);
   }
 });
 
-test('identifying an operator after reconnect restores their previously hidden pending protocols', () => {
-  const app = scenario();
-  app.connection(true);
-  app.queue(0, 0, true);
-  assert.equal(app.visible(), false);
-  app.queue(0, 1, true);
-  assert.equal(app.visible(), true);
-  app.queue(0, 0);
-  assert.equal(app.visible(), false);
+test('offline evidence belongs to the original device, operator and workshop', () => {
+  const key = syncRecoveryKey('tablet', 'operator', 'BMA');
+  const evidence = new Map([[key, true]]);
+  for (const [owner, actor, workshop] of [['tablet', 'operator', 'BMA'], ['tablet', 'another', 'BMA'], ['tablet', 'operator', 'BRJ'], ['other-tablet', 'operator', 'BMA']]) {
+    const scopeKey = syncRecoveryKey(owner, actor, workshop);
+    const app = scenario(evidence.get(scopeKey)); app.queue(0, 1); app.connection(true);
+    assert.equal(app.visible(), scopeKey === key);
+  }
 });
 
-test('a transport failure can expose pending sends even when the network monitor still says online', () => {
+test('pending work already in flight is recovered only when the connection actually changes', () => {
   const app = scenario(); app.connection(true); app.queue(1, 1);
-  app.interrupted(); assert.equal(app.visible(), true);
-  app.connection(true); assert.equal(app.visible(), true, 'repeated online events do not confirm delivery');
-  app.queue(0, 1); assert.equal(app.visible(), true);
+  app.queue(1, 1); assert.equal(app.visible(), false, 'a routine retry while online is an ordinary send');
+  app.connection(false); assert.equal(app.visible(), false);
+  app.connection(true); assert.equal(app.visible(), true);
   app.queue(0, 0); assert.equal(app.visible(), false);
-  app.interrupted(); assert.equal(app.visible(), false, 'a catalog-only failure has no unsent data');
+});
+
+test('a delayed offline refresh cannot attribute a later online enqueue to the interruption', () => {
+  const offlineAt = Date.parse('2026-11-29T21:00:00.000Z');
+  const existing = { created_at: '2026-11-29T20:59:59.000Z' };
+  const afterReconnect = { created_at: '2026-11-29T21:00:02.000Z' };
+  assert.equal(hadPendingAtOfflineObservation(offlineAt, [afterReconnect]), false);
+  assert.equal(hadPendingAtOfflineObservation(offlineAt, [existing, afterReconnect]), true);
+  assert.equal(hadPendingAtOfflineObservation(null, [existing]), false);
 });
 
 test('pending protocol details open only for the current device and operator after recovery begins online', () => {

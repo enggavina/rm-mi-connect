@@ -5,14 +5,6 @@ export async function uploadThenMutate(upload: () => Promise<void>, mutate: () =
   await upload();
   await mutate();
 }
-/** Preserve the single upload batch while manual retry can independently wake
- * the small receiving-opening worker, even during a long existing upload. */
-export function busySyncWithPriority(active: Promise<void> | undefined, force: boolean, prioritize: () => Promise<void>): Promise<void> | undefined {
-  if (!active) return undefined;
-  if (force) void prioritize().catch(() => undefined);
-  return active;
-}
-
 /** Requests made during an outbound batch need a new FIFO snapshot. */
 export class OutboxSender {
   private active?: Promise<void>;

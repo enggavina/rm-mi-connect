@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["br.com.mielectric.operator.kdf.OperatorKdfModule"]
+  }
+}

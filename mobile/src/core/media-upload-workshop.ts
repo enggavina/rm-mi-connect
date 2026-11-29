@@ -1,4 +1,4 @@
-import type { Bucket, OutboxRow } from './types';
+import type { Bucket, MediaRow, OutboxRow } from './types';
 import { queueMatchesWorkshop, type QueueScope } from './workshop-queue-scope';
 
 const destination = 'https://em-web-production.up.railway.app/api/mobile/midia/envio';
@@ -60,6 +60,21 @@ export function queuedMediaIntents(queue: readonly OutboxRow[]): Map<string, Med
     }
   }
   return files;
+}
+
+/** Each FIFO operation waits for its own files, including any draft file that
+ * happens to be part of the committed payload. */
+export async function uploadSubmissionMedia(row: OutboxRow,
+  load: (uris: readonly string[]) => Promise<MediaRow[]>, upload: (file: MediaRow, intent: MediaIntent) => Promise<void>) {
+  const intents = queuedMediaIntents([row]);
+  if (!intents.size) return new Map<string, string>();
+  const uris = [...intents.keys()];
+  let files = await load(uris);
+  const pending = files.filter(file => file.status !== 'uploaded' && intents.has(file.local_uri));
+  for (const file of pending) await upload(file, intents.get(file.local_uri)!);
+  if (pending.length) files = await load(uris);
+  return new Map(files.flatMap(file => file.status === 'uploaded' && file.public_url && intents.has(file.local_uri)
+    ? [[file.local_uri, file.public_url] as const] : []));
 }
 
 export function mediaUploadMime(bucket: Bucket, mime?: string | null): Mime {
