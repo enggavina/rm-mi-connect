@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { canonicalJson, decodeBase64, isConnectivityError, replaceMedia, retryDelay, uploadThenMutate, validateAnswers } from '../src/core/sync-policy';
+import { canonicalJson, decodeBase64, isConnectivityError, OutboxSender, replaceMedia, resolveMutationMedia, retryDelay, uploadThenMutate, validateAnswers } from '../src/core/sync-policy';
 import { RM_MOBILE_SQLITE_DDL } from '../src/core/schema';
 import type { Answer, Row } from '../src/core/types';
 
@@ -12,6 +12,60 @@ test('all media uploads must complete before any mutation is attempted', async (
   let mutations = 0;
   await assert.rejects(uploadThenMutate(async () => { throw new Error('Wi-Fi dropped'); }, async () => { mutations++; }));
   assert.equal(mutations, 0);
+});
+test('enqueues during upload get a fresh FIFO batch without waiting for the catalog pull', async () => {
+  let finishCatalog!: () => void;
+  let finishUpload!: () => void;
+  let firstUploadStarted!: () => void;
+  let catalogFinished = false;
+  const catalog = new Promise<void>(resolve => { finishCatalog = resolve; }).then(() => { catalogFinished = true; });
+  const firstUpload = new Promise<void>(resolve => { finishUpload = resolve; });
+  const firstStarted = new Promise<void>(resolve => { firstUploadStarted = resolve; });
+  const queue = ['form'];
+  const events: string[] = [];
+  const sender = new OutboxSender(async () => {
+    const batch = [...queue];
+    await uploadThenMutate(async () => {
+      if (batch.includes('form')) {
+        firstUploadStarted();
+        await firstUpload;
+        events.push('form photo');
+      }
+    }, async () => {
+      events.push(...batch);
+      queue.splice(0, batch.length);
+    });
+  });
+  const sending = sender.run();
+  await firstStarted;
+  queue.push('comment');
+  assert.equal(sender.run(), sending);
+  assert.deepEqual(events, []);
+  finishUpload();
+  await sending;
+  assert.deepEqual(events, ['form photo', 'form', 'comment']);
+  assert.equal(catalogFinished, false);
+  finishCatalog();
+  await catalog;
+});
+test('a manual retry requested during a send starts one forced pass after the active attempt', async () => {
+  let failFirst!: () => void;
+  const failure = new Promise<void>((_, reject) => { failFirst = () => reject(new Error('Network request failed')); });
+  const attempts: boolean[] = [];
+  const sender = new OutboxSender(async force => {
+    attempts.push(force);
+    if (attempts.length === 1) await failure;
+  });
+  const sending = sender.run();
+  await Promise.resolve();
+  assert.deepEqual(attempts, [false]);
+  assert.equal(sender.run(true), sending);
+  assert.equal(sender.run(), sending);
+  failFirst();
+  await sending;
+  assert.deepEqual(attempts, [false, true]);
+  await sender.run();
+  assert.deepEqual(attempts, [false, true, false]);
 });
 test('reusing a submission ID compares payload content independently of object key order', () => {
   assert.equal(canonicalJson({b:2,a:{z:3,y:1}}),canonicalJson({a:{y:1,z:3},b:2}));
@@ -33,6 +87,17 @@ test('media replacement resolves nested array fields and rejects missing uploads
   assert.equal(result.p_respostas[0].assinatura_url, 'https://storage/signature.png');
   assert.equal(original.p_respostas[0].assinatura_url, 'file:///signature.png');
   assert.throws(() => replaceMedia(original, new Map()), /mídia ainda não foi enviada/);
+});
+test('form and comment text remains verbatim even when it begins like a media URI', () => {
+  const comment = { p_texto: 'data: 29/11/2026' };
+  const answer = { resposta: 'file: check specification', itens: ['content: notes'], fotos_urls: ['file:///photo.jpg'], assinatura_url: 'file:///signature.png' };
+  const uploads = new Map([['file:///photo.jpg', 'https://example.test/photo.jpg'], ['file:///signature.png', 'https://example.test/signature.png']]);
+  assert.equal(resolveMutationMedia('rm_add_cell_comment_v1', comment, new Map()), comment);
+  for (const [rpc, field] of [['rm_submit_form_inspection_v1', 'p_respostas'], ['rm_submit_form_revision_v1', 'p_respostas_corrigidas']] as const) {
+    const original = { [field]: [answer] };
+    assert.deepEqual(resolveMutationMedia(rpc, original, uploads), { [field]: [{ ...answer, fotos_urls: ['https://example.test/photo.jpg'], assinatura_url: 'https://example.test/signature.png' }] });
+    assert.throws(() => resolveMutationMedia(rpc, original, new Map()), /mídia ainda não foi enviada/);
+  }
 });
 test('retry backoff increases exponentially and remains bounded', () => {
   assert.equal(retryDelay(1, () => 0), 1000);

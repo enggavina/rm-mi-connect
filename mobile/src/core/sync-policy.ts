@@ -1,4 +1,5 @@
-import type { Answer, Row } from './types';
+import { EXECUTION_RPC } from './execution';
+import type { Answer, Row, RpcName } from './types';
 
 export async function uploadThenMutate(upload: () => Promise<void>, mutate: () => Promise<void>): Promise<void> {
   await upload();
@@ -10,6 +11,29 @@ export function busySyncWithPriority(active: Promise<void> | undefined, force: b
   if (!active) return undefined;
   if (force) void prioritize().catch(() => undefined);
   return active;
+}
+
+/** Requests made during an outbound batch need a new FIFO snapshot. */
+export class OutboxSender {
+  private active?: Promise<void>;
+  private requested?: boolean;
+
+  constructor(private readonly send: (force: boolean) => Promise<void>) {}
+
+  run(force = false): Promise<void> {
+    this.requested = force || this.requested === true;
+    this.active ??= Promise.resolve().then(async () => {
+      try {
+        while (this.requested !== undefined) {
+          const nextForce = this.requested;
+          this.requested = undefined;
+          try { await this.send(nextForce); }
+          catch (error) { if (this.requested === undefined) throw error; }
+        }
+      } finally { this.active = undefined; }
+    });
+    return this.active;
+  }
 }
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(v => canonicalJson(v === undefined ? null : v)).join(',')}]`;
@@ -43,6 +67,18 @@ export function replaceMedia<T>(value: T, uploaded: ReadonlyMap<string, string>)
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, replaceMedia(v, uploaded)])) as T;
   }
   return value;
+}
+export function resolveMutationMedia(rpc: RpcName, payload: Record<string, unknown>, uploaded: ReadonlyMap<string, string>) {
+  if (rpc === EXECUTION_RPC || rpc === 'rm_add_cell_comment_v1') return payload;
+  if (rpc !== 'rm_submit_form_inspection_v1' && rpc !== 'rm_submit_form_revision_v1') return replaceMedia(payload, uploaded);
+  const field = rpc === 'rm_submit_form_inspection_v1' ? 'p_respostas' : 'p_respostas_corrigidas';
+  const answers = payload[field];
+  if (!Array.isArray(answers)) return payload;
+  return { ...payload, [field]: answers.map(answer => {
+    if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return answer;
+    return Object.fromEntries(Object.entries(answer).map(([key, value]) => [key,
+      key === 'assinatura_url' || key === 'fotos_urls' ? replaceMedia(value, uploaded) : value]));
+  }) };
 }
 export function validateAnswers(questions: Row[], answers: Answer[]): string[] {
   return questions.filter(q => q.obrigatorio && q.tipo !== 'subt_tulo').flatMap(q => {

@@ -65,6 +65,19 @@ export function cellProjectComments(allocation: Row, comments: Row[]): Row[] {
   return comments.filter(comment => comment.projeto_id === allocation.projeto_id && comment.celula_id === allocation.celula_id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 }
 
+export function confirmedCellComment(allocation: Row, operation: OutboxRow | null, actorId: string | undefined): { id: string; text: string } | null {
+  if (!operation || !actorId || operation.actor_id !== actorId || operation.status !== 'completed'
+    || operation.rpc_name !== 'rm_add_cell_comment_v1' || !operation.result_json) return null;
+  try {
+    const params = JSON.parse(operation.params_json);
+    const receipt = JSON.parse(operation.result_json);
+    if (params?.p_celula_projeto_id !== allocation.id || typeof params.p_comentario !== 'string' || !params.p_comentario.trim()
+      || receipt?.projeto_id !== allocation.projeto_id || receipt.celula_id !== allocation.celula_id
+      || typeof receipt.comentario_id !== 'string' || !receipt.comentario_id) return null;
+    return { id: receipt.comentario_id, text: params.p_comentario.trim() };
+  } catch { return null; }
+}
+
 export type StageAction = 'liberar' | 'retornar' | 'aprovar';
 export const stageActionLabels: Record<StageAction, string> = { liberar: 'Liberar', retornar: 'Retornar', aprovar: 'Aprovar' };
 export function availableStageActions(operator: Operator | null, context: JourneyContext, stage: Row): StageAction[] {

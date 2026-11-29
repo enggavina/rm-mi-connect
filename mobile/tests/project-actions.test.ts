@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import type { Operator, OutboxRow, Row } from '../src/core/types';
 import type { JourneyContext } from '../src/domain/journey';
-import { availableStageActions, cellCompletionRequirements, cellProjectComments, cellProjectLogs, cellProjectStages, cellStatusLabel, cellStatusOptions, frontProjectPhoto, projectClientName, queuedProjectActions } from '../src/domain/project-actions';
+import { availableStageActions, cellCompletionRequirements, cellProjectComments, cellProjectLogs, cellProjectStages, cellStatusLabel, cellStatusOptions, confirmedCellComment, frontProjectPhoto, projectClientName, queuedProjectActions } from '../src/domain/project-actions';
 
 const admin: Operator = { operador_id: 'admin', nome: 'Admin', matricula: '1', perfil: 'administrador', perfil_assinante: [], celulas_vinculadas: [], authenticated_at: '2026-10-28T12:00:00Z' };
 const allocation: Row = { id: 'allocation', projeto_id: 'project', celula_id: 'cell', status: 'em_dia' };
@@ -137,6 +137,19 @@ test('comments and approval history remain scoped to both project and cell witho
   assert.deepEqual(cellProjectComments(allocation, rows).map(row => row.id), ['new', 'old']);
   assert.deepEqual(cellProjectLogs(allocation, rows).map(row => row.id), ['new', 'old']);
   assert.deepEqual(cellProjectStages(allocation, [stage, { ...stage, id: 'foreign', celula_origem_id: 'other' }]).map(row => row.id), ['stage']);
+});
+
+test('only the author of a confirmed comment sees its receipt before the catalog arrives', () => {
+  const original = { id: 'submission', rpc_name: 'rm_add_cell_comment_v1', actor_id: 'author', status: 'completed',
+    params_json: JSON.stringify({ p_celula_projeto_id: allocation.id, p_comentario: '  Confirmado  ' }),
+    result_json: JSON.stringify({ comentario_id: 'canonical-id', projeto_id: allocation.projeto_id, celula_id: allocation.celula_id }) } as OutboxRow;
+  assert.deepEqual(confirmedCellComment(allocation, original, 'author'), { id: 'canonical-id', text: 'Confirmado' });
+  assert.equal(confirmedCellComment(allocation, original, 'another-operator'), null);
+  assert.equal(confirmedCellComment({ ...allocation, id: 'another-allocation' }, original, 'author'), null);
+  assert.equal(confirmedCellComment({ ...allocation, celula_id: 'another-cell' }, original, 'author'), null);
+  assert.equal(confirmedCellComment({ ...allocation, projeto_id: 'another-project' }, original, 'author'), null);
+  assert.equal(confirmedCellComment(allocation, { ...original, status: 'pending' }, 'author'), null);
+  assert.equal(confirmedCellComment(allocation, { ...original, result_json: '{}' }, 'author'), null);
 });
 
 test('queued actions retain original actor and protocol after a switch and block only the matching allocation', () => {
