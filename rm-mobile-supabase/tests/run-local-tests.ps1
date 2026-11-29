@@ -45,6 +45,7 @@ try {
   $sqlFiles += Join-Path $PSScriptRoot 'web_template_workshops.sql'
   $sqlFiles += Join-Path $PSScriptRoot 'web_workshop_reads.sql'
   $sqlFiles += Join-Path $PSScriptRoot 'web_workshop_operations.sql'
+  $sqlFiles += Join-Path $PSScriptRoot 'web_project_live_updates.sql'
   $sqlFiles += Join-Path $PSScriptRoot 'web_root_creation.sql'
   $sqlFiles += Join-Path $PSScriptRoot 'mobile_receiving_workshops.sql'
   $sqlFiles += Join-Path $PSScriptRoot 'workshop_root_enforcement.sql'
@@ -250,6 +251,8 @@ try {
   }
   if ($WorkshopRestore) {
     $fixture = Join-Path $PSScriptRoot 'workshop_restore.sql'
+    & psql -X -q -h 127.0.0.1 -p $Port -U postgres -d rmmi_test -f (Join-Path $PSScriptRoot 'web_project_live_updates.sql')
+    if ($LASTEXITCODE -ne 0) { throw 'Falha na consulta de atualizações dos projetos.' }
     $databaseArchive = Join-Path $testRoot 'workshop.dump'
     $mediaArchive = Join-Path $testRoot 'workshop-media.zip'
     $mediaSource = Join-Path $testRoot 'media-source'

@@ -25,6 +25,7 @@ export interface Operator {
   celulas_vinculadas: {celula_id: string; nome: string; codigo?: string}[];
   authenticated_at: string; token_expires_at?: string;
   cell_access_policy_version?: number;
+  workshop_cells_confirmed?: true;
 }
 export interface Answer {
   questao_id: string; indice: number; enunciado: string; tipo: string;

@@ -48,11 +48,14 @@ async function derive(password: string, salt: string) {
     passwordBytes.fill(0);
   }
 }
-export async function cacheIdentity(operator: Operator, token: string, password: string, owner: string) {
-  if (!hasCurrentCellPolicy(operator)) throw new Error('Atualize as permissões do servidor antes de identificar o operador.');
+export async function prepareIdentityVerifier(password: string) {
   const salt = bytesToHex(await Crypto.getRandomBytesAsync(32));
+  return { salt, hash: await derive(password, salt) };
+}
+export async function cacheIdentity(operator: Operator, token: string, verifier: Pick<CachedIdentity, 'salt' | 'hash'>, owner: string) {
+  if (!hasCurrentCellPolicy(operator)) throw new Error('Atualize as permissões do servidor antes de identificar o operador.');
   const entry: CachedIdentity = {
-    operator, token, salt, hash: await derive(password, salt), owner,
+    operator, token, ...verifier, owner,
     expires: Math.min(Date.now() + 86_400_000, Date.parse(operator.token_expires_at ?? '') || Date.now()),
     attempts: 0, blockedUntil: 0,
   };

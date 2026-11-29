@@ -1,12 +1,12 @@
 export const androidPilotRelease = {
-  version: '1.2.32',
-  build: 35,
+  version: '1.2.33',
+  build: 36,
   bucket: 'rm-aplicativo-android',
-  file: 'em-mi-electric-brasil-1.2.32-piloto.apk',
+  file: 'em-mi-electric-brasil-1.2.33-piloto.apk',
   mime: 'application/vnd.android.package-archive',
   platformOrigin: 'https://ellpxfbsrbhblyizvbbk.supabase.co',
-  bytes: 38755352,
-  sha256: '3cfc4358ecd38bd93638566d4035574e05251e6d8c74db9476adf8fa50b04293',
+  bytes: 38779036,
+  sha256: 'c6c8c0c9b606cceffa927b49a16f4fa16676b243a69458072bdfb891ecbb5bae',
 } as const;
 
 export const androidPilotKey = `${androidPilotRelease.version}/${androidPilotRelease.sha256}/${androidPilotRelease.file}`;

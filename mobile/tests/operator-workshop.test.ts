@@ -21,6 +21,7 @@ test('native cell selection uses the verified catalog and drops stale cells', as
       return Response.json(result());
     } });
   assert.equal(response.workshopId, id(3));
+  assert.equal(response.operator.workshop_cells_confirmed, true);
   assert.deepEqual(response.operator.celulas_vinculadas.map(cell => cell.celula_id), [id(4)]);
   assert.equal(operator.celulas_vinculadas.length, 2);
 });

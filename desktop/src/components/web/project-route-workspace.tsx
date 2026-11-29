@@ -33,6 +33,7 @@ export function ProjectRouteWorkspace({route,canManage,destination,itemDetails,a
   const target=(name:string)=>`${destination}&route_tab=${name}#configuracao-roteiro`;
   const photosCurrent=!!allocationId&&routeCellContextCurrent(route,allocationId,photos),formsCurrent=!!allocationId&&routeCellContextCurrent(route,allocationId,forms),rulesCurrent=!!allocationId&&routeCellContextCurrent(route,allocationId,rules);
   return <>
+    {(orderActive || active) && <span hidden data-project-editing />}
     <ProjectRouteEditor snapshot={route} canEdit={canManage} destination={destination} itemDetails={itemDetails} disabled={active!==null} onInteractionChange={setOrderActive}/>
     {allocationId&&<section id="configuracao-roteiro" style={{marginTop:28}} data-route-configuration={allocationId}>
       <div className="panel-header"><div><h2>{allocationName||'Célula do roteiro'}</h2><p>Fotos, formulários e aprovações próprios desta célula no projeto.</p></div>

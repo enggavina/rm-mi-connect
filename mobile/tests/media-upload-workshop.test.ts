@@ -47,12 +47,11 @@ test('the current submission uses only its own attachments and does not wait for
   const uploaded = await uploadSubmissionMedia(form, load, async (pending, intent) => {
     assert.equal(pending.local_uri, signature);
     assert.equal(intent.row.id, form.id);
-    pending.status = 'uploaded';
-    pending.public_url = uploadedUrl;
+    return uploadedUrl;
   });
-  assert.deepEqual(requests, [[signature], [signature]]);
+  assert.deepEqual(requests, [[signature]]);
   assert.deepEqual(uploaded, new Map([[signature, uploadedUrl]]));
-  assert.deepEqual(files.map(media => media.status), ['pending', 'pending', 'uploaded']);
+  assert.deepEqual(files.map(media => media.status), ['pending', 'pending', 'pending']);
 });
 
 test('binary uploads accept only the stored response for the original file and workshop', async () => {
@@ -74,6 +73,8 @@ test('binary uploads accept only the stored response for the original file and w
     return Response.json(result);
   });
   assert.equal(saved, url);
+  await assert.rejects(sendWorkshopMediaUpload(input, file, origin, async () => Response.json({}, { status: 403 })), { code: '42501' });
+  await assert.rejects(sendWorkshopMediaUpload(input, file, origin, async () => Response.json({}, { status: 413 })), { code: '22023' });
   await assert.rejects(sendWorkshopMediaUpload(input, file, origin, async () => Response.json({ ...result, workshop_id: id(99) })));
   await assert.rejects(sendWorkshopMediaUpload(input, file, origin, async () => Response.json({ ...result, stored: false })));
 });

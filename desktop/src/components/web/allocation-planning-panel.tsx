@@ -13,7 +13,7 @@ export function AllocationPlanningPanel({ projectId, allocation, cells, forms, u
   canManage: boolean; canPlan: boolean; destination: string; current?: boolean;
 }) {
   const [planningActive, setPlanningActive] = useState(false), [availabilityActive, setAvailabilityActive] = useState(false);
-  return <div data-allocation-planning={allocation.id}>
+  return <div data-allocation-planning={allocation.id} data-project-editing={availabilityActive ? '' : undefined}>
     {canPlan && current && snapshot && !allocation.retirada && !['finalizado', 'n_a'].includes(allocation.status ?? '') && <CellEditor projectId={projectId} allocation={allocation}
       cells={cells} forms={forms} users={users} destination={destination} disabled={availabilityActive} onInteractionChange={setPlanningActive} />}
     {!current && <p className="notice" role="status">A alocação mudou durante a consulta. <EngineeringReloadLink href={destination}>Recarregar planejamento e disponibilidade</EngineeringReloadLink> antes de editar.</p>}

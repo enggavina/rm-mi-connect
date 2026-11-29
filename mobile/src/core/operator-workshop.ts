@@ -38,5 +38,6 @@ export async function readWorkshopOperatorCells(
   }
   // The scoped catalog already checks both the workshop and the operator.
   // The legacy login may deliberately omit all cells for a new or non-BMA device.
-  return { workshopId: value.workshop.id as string, operator: { ...operator, celulas_vinculadas: links } };
+  const scoped: Operator = { ...operator, celulas_vinculadas: links, workshop_cells_confirmed: true };
+  return { workshopId: value.workshop.id as string, operator: scoped };
 }

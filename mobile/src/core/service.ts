@@ -5,9 +5,10 @@ import NetInfo from '@react-native-community/netinfo';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as FileSystem from 'expo-file-system/legacy';
+import { File } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { LocalDatabase } from './database';
-import { cacheIdentity, forgetCachedIdentity, offlineIdentity, refreshCachedIdentity, secureStorage } from './secure';
+import { cacheIdentity, forgetCachedIdentity, offlineIdentity, prepareIdentityVerifier, refreshCachedIdentity, secureStorage } from './secure';
 import { applyOperatorContext } from './operator-policy';
 import { operatorWorkshopDenied, readWorkshopOperatorCells } from './operator-workshop';
 import { needsWorkshopCatalogReconciliation, operatorCatalogKey, operatorScopedCatalogTable, pullWorkshopCatalogTables, readWorkshopCatalogPage, visibleOperatorCatalogRows, type CatalogCursor, type CatalogSession } from './catalog-workshop';
@@ -25,13 +26,15 @@ import { invalidateExecutionRead, storeExecutionAck, storeExecutionFailure, stor
 import { readWorkshopExecution } from './execution-workshop';
 import { RECEIVING_OPEN_RPC, ReceivingOpeningCoordinator, parseReceivingOpeningState, receivingOpeningKey, storeReceivingOpening, type ReceivingOpeningState } from './receiving-opening';
 import { sendScopedReceiving, sendWorkshopReceivingDraft, type ReceivingDraftCommand } from './receiving-workshop';
-import { canonicalJson, decodeBase64, isConnectivityError, isLocalUri, OutboxSender, replaceMedia, resolveMutationMedia, retryDelay, uploadThenMutate, validateAnswers } from './sync-policy';
+import { canonicalJson, isConnectivityError, isLocalUri, outboundFailureDelay, OutboundRetryTimer, OutboxSender, replaceMedia, resolveMutationMedia, uploadThenMutate, validateAnswers } from './sync-policy';
+import { startPerformanceTrace } from './performance-trace';
 import { queueMatchesWorkshop, type QueueScope } from './workshop-queue-scope';
 import { WorkshopRestartRequired, workshopDatabaseName } from './workshop-database';
 import { TABLES, RPC_NAMES, type Answer, type AppSnapshot, type Bucket, type CatalogFilter, type CatalogTable, type Draft, type DraftContext, type MediaRow, type Operator, type OutboxRow, type Row, type RpcName } from './types';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+const identifyRpcUrl = `${url.replace(/\/+$/, '')}/rest/v1/rpc/rm_authenticate_operator_v1`;
 const scopedReceiving = process.env.EXPO_PUBLIC_EM_SCOPED_RECEIVING === 'true';
 const scopedOperatorCells = process.env.EXPO_PUBLIC_EM_SCOPED_OPERATOR_CELLS === 'true';
 const scopedCatalog = scopedOperatorCells && process.env.EXPO_PUBLIC_EM_SCOPED_CATALOG === 'true';
@@ -47,7 +50,8 @@ const mediaDirectory = `${FileSystem.documentDirectory}rm-media/`;
 const timestamp = () => new Date().toISOString();
 const errorText = (error: unknown) => error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String(error.message) : String(error);
 type OperatorWorkshop = QueueScope & { owner: string; token: string; assertCurrent(): void };
-type OutboxBatch = { owner: string; scope: OperatorWorkshop | null; rows: readonly OutboxRow[] };
+type OutboxBatch = { owner: string; scope: OperatorWorkshop | null; rows: readonly OutboxRow[];
+  session: { access_token: string; expires_at?: number } };
 
 class MobileService {
   private database = new LocalDatabase();
@@ -62,13 +66,16 @@ class MobileService {
   private syncPromise?: Promise<void>;
   private countRefresh = Promise.resolve();
   private readonly outbox = new OutboxSender(force => this.runOutbox(force));
+  private readonly outboundRetry = new OutboundRetryTimer(() => this.scheduleOutbound());
   private readonly draftUploads = new OutboxSender(force => this.runDraftUploads(force));
-  private readonly mediaTransfers = new Map<string, Promise<void>>();
+  private readonly mediaTransfers = new Map<string, Promise<string | undefined>>();
   private operatorToken: string | null = null;
   private tabletUserId: string | null = null;
   private localWorkshop: string | null = null;
   private debounce?: ReturnType<typeof setTimeout>;
   private identityBusy = false;
+  private identifyDeviceSession?: { owner: string; accessToken: string; expiresAt: number };
+  private identifyRequest?: { signal: AbortSignal; markDispatched(): void };
   private mediaWork = new Set<Promise<string>>();
   private scopedDownloads = new Map<string, Promise<string>>();
   private commentPull: Promise<void> = Promise.resolve();
@@ -146,10 +153,19 @@ class MobileService {
     if (this.snapshot.configured) {
       this.client = createClient(url, anonKey, {
         auth: { storage: secureStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
-        global: { headers: { 'X-Client-Info': 'rm-mi-connect-mobile/1.0' } },
+        global: {
+          headers: { 'X-Client-Info': 'rm-mi-connect-mobile/1.0' },
+          fetch: (resource, options) => {
+            const identifying = this.identifyRequest;
+            if (identifying && options?.signal === identifying.signal && String(resource) === identifyRpcUrl) identifying.markDispatched();
+            return fetch(resource, options);
+          },
+        },
       });
-      this.client.auth.onAuthStateChange(event => {
-        if (event === 'TOKEN_REFRESHED') this.scheduleSync();
+      this.client.auth.onAuthStateChange((event, session) => {
+        this.identifyDeviceSession = session?.expires_at
+          ? { owner: session.user.id, accessToken: session.access_token, expiresAt: session.expires_at * 1000 } : undefined;
+        if (event === 'TOKEN_REFRESHED') setTimeout(() => this.scheduleSync(), 0);
       });
       this.client.channel('rm-mobile-updates').on('postgres_changes', { event: '*', schema: 'public' }, () => this.scheduleSync()).subscribe();
       AppState.addEventListener('change', state => {
@@ -164,6 +180,7 @@ class MobileService {
       this.update({ online, connectionKnown: true });
       if (changed) void this.refreshCounts().catch(() => undefined);
       if (online) this.scheduleSync();
+      else this.outboundRetry.clear();
     });
     setInterval(() => { if (this.snapshot.online && AppState.currentState === 'active') this.scheduleSync(); }, 30_000);
     await this.refreshCounts();
@@ -171,9 +188,18 @@ class MobileService {
     this.scheduleSync();
   }
   private scheduleSync() {
+    this.scheduleOutbound();
+    this.scheduleCatalog();
+  }
+  private scheduleOutbound() {
     void this.requestOutbound().catch(error => this.update({ error: errorText(error) }));
+  }
+  private scheduleCatalog() {
     if (this.debounce) clearTimeout(this.debounce);
-    this.debounce = setTimeout(() => { void this.refreshCatalog().catch(error => this.update({ error: errorText(error) })); }, 600);
+    this.debounce = setTimeout(() => {
+      this.debounce = undefined;
+      void this.refreshCatalog().catch(error => this.update({ error: errorText(error) }));
+    }, 600);
   }
   async login(email: string, password: string) {
     const existingOwner = await secureStorage.getItem('rm.device.owner');
@@ -197,6 +223,8 @@ class MobileService {
     const owner = this.snapshot.sessionUserId;
     if (!owner) throw new Error('Entre primeiro com a conta do dispositivo.');
     this.identityBusy = true;
+    const trace = startPerformanceTrace('operator_login');
+    let activated = false;
     try {
       let identity: {operator: Operator; token: string};
       let verifiedWorkshop: string | undefined;
@@ -204,20 +232,26 @@ class MobileService {
         try {
           const controller = new AbortController();
           const timeout = setTimeout(() => controller.abort(), 12_000);
+          this.identifyRequest = { signal: controller.signal, markDispatched: () => trace.mark('authenticate_fetch_start') };
+          trace.mark('authenticate_start');
           const rpc = this.supabase().rpc('rm_authenticate_operator_v1', {
             p_matricula: matricula.trim(), p_palavra_chave: password,
             p_tablet_user_id: this.tabletUserId, p_local: 'EM / MI Electric Brasil',
           }).abortSignal(controller.signal);
           const { data, error } = await Promise.resolve(rpc).finally(() => clearTimeout(timeout));
+          trace.mark('authenticate_end');
           if (controller.signal.aborted) throw new Error('O servidor demorou para validar o operador. Tente novamente.');
           if (error) throw error;
           if (data?.authenticated === false) throw new Error(data.error ?? 'Credenciais inválidas.');
           if (!data?.operator_token || !data?.operador_id) throw new Error('A migração 006 de autenticação e sincronização precisa estar aplicada.');
           const { operator_token: token, ...operator } = data;
           identity = { operator: operator as Operator, token: String(token) };
+          trace.mark('offline_verifier_start');
+          const verifier = prepareIdentityVerifier(password).then(value => { trace.mark('offline_verifier_end'); return value; });
+          void verifier.catch(() => undefined); // The scope check can fail before the verifier is awaited.
           if (scopedOperatorCells) {
             try {
-              const scoped = await this.scopeOperator(owner, identity.operator, identity.token, true);
+              const scoped = await this.scopeOperator(owner, identity.operator, identity.token, true, trace);
               identity.operator = scoped.operator;
               verifiedWorkshop = scoped.workshopId;
             } catch (failure) {
@@ -225,22 +259,30 @@ class MobileService {
               throw failure;
             }
           }
-          await cacheIdentity(identity.operator, identity.token, password, owner);
+          await cacheIdentity(identity.operator, identity.token, await verifier, owner);
           if (verifiedWorkshop) await secureStorage.setItem(`rm.workshop.operator.${owner}.${identity.operator.operador_id}`, verifiedWorkshop);
+          trace.mark('offline_cache_ready');
         } catch (error) {
           if (!isConnectivityError(error)) throw error;
           identity = await offlineIdentity(matricula,password,owner);
+          trace.mark('offline_identity_verified');
         }
-      } else identity = await offlineIdentity(matricula, password, owner);
+      } else {
+        identity = await offlineIdentity(matricula, password, owner);
+        trace.mark('offline_identity_verified');
+      }
       if (scopedOperatorCells && !verifiedWorkshop) {
-        const office = await secureStorage.getItem(`rm.workshop.device.${owner}`);
-        const confirmed = await secureStorage.getItem(`rm.workshop.operator.${owner}.${identity.operator.operador_id}`);
-        if (!office || office !== confirmed || office !== this.localWorkshop || await secureStorage.getItem(`rm.workshop.suspended.${owner}`)) {
+        const [office, confirmed, suspended] = await Promise.all([
+          secureStorage.getItem(`rm.workshop.device.${owner}`),
+          secureStorage.getItem(`rm.workshop.operator.${owner}.${identity.operator.operador_id}`),
+          secureStorage.getItem(`rm.workshop.suspended.${owner}`),
+        ]);
+        if (!office || office !== confirmed || office !== this.localWorkshop || suspended) {
           throw new Error('Conecte-se para confirmar a oficina deste operador. Os trabalhos salvos foram preservados.');
         }
+        verifiedWorkshop = office;
       }
-      this.operatorToken = identity.token;
-      this.update({ operator: identity.operator, error: null });
+      if (this.snapshot.sessionUserId !== owner) throw new Error('A conta do dispositivo mudou durante a identificação.');
       await this.database.write(async db => {
         const o = identity.operator;
         await db.runAsync(`INSERT INTO local_operator_session(operador_id,matricula,nome,cargo,perfil,perfil_assinante_json,equipe_id,celulas_vinculadas_json,authenticated_at)
@@ -249,19 +291,29 @@ class MobileService {
       });
       // Refresh only this actor's queued grants. Other operators retain their original attribution.
       const actor = identity.operator.operador_id;
-      const workshop = verifiedWorkshop ?? (scopedCatalog ? await secureStorage.getItem(`rm.workshop.device.${owner}`) : null);
-      const pending = (await this.pendingQueue()).filter(item => item.actor_id === actor
-        && (!scopedCatalog || (workshop && queueMatchesWorkshop(item, { actor, workshop }))));
-      for (let offset = 0; offset < pending.length; offset += 8) {
-        await Promise.all(pending.slice(offset, offset + 8).map(item => secureStorage.setItem(item.token_key, identity.token)));
+      const pending = await this.database.connection().getAllAsync<Pick<OutboxRow, 'actor_id' | 'token_key' | 'workshop_id'>>(
+        `SELECT m.actor_id,m.token_key,m.workshop_id FROM local_rpc_outbox o JOIN local_queue_meta m USING(id)
+          WHERE o.status<>'completed' AND m.actor_id=?`, actor);
+      const workshop = verifiedWorkshop;
+      const grants = scopedCatalog ? pending.filter(row => workshop && queueMatchesWorkshop(row, { actor, workshop })) : pending;
+      for (let offset = 0; offset < grants.length; offset += 8) {
+        await Promise.all(grants.slice(offset, offset + 8).map(item => secureStorage.setItem(item.token_key, identity.token)));
       }
-      this.scheduleSync();
-    } finally {
+      trace.mark('local_grants_ready');
+      if (this.snapshot.sessionUserId !== owner) throw new Error('A conta do dispositivo mudou durante a identificação.');
+      this.operatorToken = identity.token;
       this.identityBusy = false;
       this.catalogRevision++;
+      this.update({ operator: identity.operator, error: null });
+      activated = true;
+    } finally {
+      this.identifyRequest = undefined;
+      this.identityBusy = false;
+      trace.finish(activated ? 'success' : 'error');
+      if (activated) this.scheduleSync();
       // After a process restart, scoped rows are invisible until their author
       // identifies again. Restore the recovery notice from that durable queue.
-      await this.refreshCounts(Boolean(this.snapshot.operator)).catch(() => undefined);
+      void this.refreshCounts(Boolean(this.snapshot.operator)).catch(() => undefined);
     }
   }
   async switchOperator() {
@@ -536,6 +588,7 @@ class MobileService {
   }
   async enqueue(rpc: RpcName, params: Record<string, unknown>, id = Crypto.randomUUID(), draftId?: string, receiving?: ReceivingDraftEntry) {
     if (!(RPC_NAMES as readonly string[]).includes(rpc)) throw new Error('Operação não permitida.');
+    const trace = startPerformanceTrace('enqueue', rpc);
     const actor = this.actor(), tokenKey = `rm.operation.${id}`, token = this.operatorToken!, owner = this.snapshot.sessionUserId;
     const startedOffline = this.snapshot.connectionKnown && !this.snapshot.online;
     const scope = scopedCatalog ? await this.operatorWorkshop() : null;
@@ -569,9 +622,10 @@ class MobileService {
         await db.runAsync('INSERT INTO local_meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
           syncRecoveryKey(owner, actor.operador_id, scope?.workshop ?? null), JSON.stringify(id));
       }
-    });
-    this.scheduleSync();
-    await this.refreshCounts();
+    }).catch(error => { trace.finish('error'); throw error; });
+    trace.finish('success');
+    this.scheduleOutbound();
+    void this.refreshCounts().catch(() => undefined);
     return id;
   }
   /** Execution intentions live only in the atomic outbox+author transaction.
@@ -709,7 +763,7 @@ class MobileService {
     });
     await this.database.saveLocal(`document:${destination}`, { name, mimeType: type.mimeType });
     await this.refreshCounts();
-    this.scheduleSync();
+    this.scheduleOutbound();
     return destination;
   }
   async documentInfo(uri: string): Promise<{name: string; mimeType?: string}> {
@@ -764,19 +818,22 @@ class MobileService {
       await db.runAsync('INSERT INTO local_queue_meta(id) VALUES (?)', id);
     });
     await this.refreshCounts();
-    this.scheduleSync();
+    this.scheduleOutbound();
     return destination;
   }
   private async operatorWorkshop() {
     const owner = this.snapshot.sessionUserId, actor = this.snapshot.operator?.operador_id, token = this.operatorToken;
     if (!owner || !actor || !token || this.identityBusy) throw new Error('Identifique o operador para confirmar a oficina.');
-    const workshop = await secureStorage.getItem(`rm.workshop.device.${owner}`);
-    const confirmed = await secureStorage.getItem(`rm.workshop.operator.${owner}.${actor}`);
+    const [workshop, confirmed, suspended] = await Promise.all([
+      secureStorage.getItem(`rm.workshop.device.${owner}`),
+      secureStorage.getItem(`rm.workshop.operator.${owner}.${actor}`),
+      secureStorage.getItem(`rm.workshop.suspended.${owner}`),
+    ]);
     const assertCurrent = () => {
       if (!workshop || this.identityBusy || this.snapshot.sessionUserId !== owner
         || this.snapshot.operator?.operador_id !== actor || this.operatorToken !== token) throw new Error('O vínculo do operador com a oficina mudou.');
     };
-    if (!workshop || workshop !== confirmed || workshop !== this.localWorkshop || await secureStorage.getItem(`rm.workshop.suspended.${owner}`)) {
+    if (!workshop || workshop !== confirmed || workshop !== this.localWorkshop || suspended) {
       throw new Error('Confirme a oficina deste dispositivo e operador.');
     }
     assertCurrent();
@@ -855,18 +912,23 @@ class MobileService {
     if (!this.snapshot.ready || !this.snapshot.online || !this.client || !this.snapshot.sessionUserId) return;
     // Openings can reach the portal while an earlier submission is uploading.
     void this.prioritizeReceivingOpenings(force).catch(() => undefined);
+    const work = this.outbox.run(force);
     if (scopedDraftMedia) void this.draftUploads.run(force).catch(() => undefined);
-    return this.outbox.run(force);
+    return work;
   }
   private async refreshCatalog(): Promise<void> {
     if (!this.snapshot.ready || !this.snapshot.online || !this.client || !this.snapshot.sessionUserId) return;
-    this.syncPromise ??= this.runSync().finally(() => { this.syncPromise = undefined; });
+    this.syncPromise ??= this.outbox.waitUntilIdle().then(() => {
+      if (this.snapshot.online) return this.runSync();
+    }).finally(() => { this.syncPromise = undefined; });
     return this.syncPromise;
   }
   private async syncSession(owner: string | null) {
-    const { data, error } = await this.supabase().auth.getSession();
+    const [{ data, error }, originalOwner] = await Promise.all([
+      this.supabase().auth.getSession(), secureStorage.getItem('rm.device.owner'),
+    ]);
     if (error || !data.session) throw new Error('Renove o login do dispositivo para sincronizar. Os dados continuam salvos.');
-    if (!owner || data.session.user.id !== owner || owner !== await secureStorage.getItem('rm.device.owner') || owner !== this.snapshot.sessionUserId) {
+    if (!owner || data.session.user.id !== owner || owner !== originalOwner || owner !== this.snapshot.sessionUserId) {
       throw new Error('A sessão pertence a outra conta.');
     }
     return data.session;
@@ -875,12 +937,14 @@ class MobileService {
     const owner = this.snapshot.sessionUserId;
     if (!owner || !this.snapshot.ready || !this.snapshot.online || !this.client || (scopedOperatorCells && (!this.operatorToken || this.identityBusy))) return;
     try {
-      await this.syncSession(owner);
       const scope = scopedCatalog ? await this.operatorWorkshop() : null;
       const queued = await this.pendingQueue();
       scope?.assertCurrent();
       const rows = scope ? queued.filter(row => queueMatchesWorkshop(row, scope)) : queued;
-      const batch: OutboxBatch = { owner, scope, rows };
+      if (scopedDraftMedia && !rows.length) return;
+      const session = await this.syncSession(owner);
+      scope?.assertCurrent();
+      const batch: OutboxBatch = { owner, scope, rows, session };
       if (scopedUploads) {
         if (!scopedDraftMedia) void this.syncReceivingDraft().catch(() => undefined);
         await this.pushMutations(force, batch);
@@ -888,7 +952,7 @@ class MobileService {
         void this.syncReceivingDraft().catch(() => undefined);
         return this.pushMutations(force, batch);
       });
-    } finally { await this.refreshCounts(); }
+    } finally { void this.refreshCounts().catch(() => undefined); }
   }
   private async runSync() {
     if (scopedOperatorCells && (!this.operatorToken || this.identityBusy)) return;
@@ -914,13 +978,23 @@ class MobileService {
       throw error;
     } finally { await this.refreshCounts(); this.update({ syncing: false }); }
   }
-  private async scopeOperator(owner: string, operator: Operator, token: string, identifying = false) {
-    const { data, error } = await this.supabase().auth.getSession();
-    if (error || !data.session || data.session.user.id !== owner) throw Object.assign(new Error('Renove a sessão do dispositivo.'), { code: '28000' });
+  private async scopeOperator(owner: string, operator: Operator, token: string, identifying = false,
+    trace?: ReturnType<typeof startPerformanceTrace>) {
+    trace?.mark('tablet_session_start');
+    const cached = this.identifyDeviceSession;
+    let accessToken: string;
+    if (identifying && cached?.owner === owner && cached.expiresAt > Date.now() + 30_000) {
+      accessToken = cached.accessToken;
+    } else {
+      const { data, error } = await this.supabase().auth.getSession();
+      if (error || !data.session || data.session.user.id !== owner) throw Object.assign(new Error('Renove a sessão do dispositivo.'), { code: '28000' });
+      accessToken = data.session.access_token;
+    }
+    trace?.mark('tablet_session_ready');
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 12_000);
     let scoped: Awaited<ReturnType<typeof readWorkshopOperatorCells>>;
-    try { scoped = await readWorkshopOperatorCells(owner, data.session.access_token, operator, token, controller.signal, { androidBuild }); }
-    finally { clearTimeout(timeout); }
+    try { scoped = await readWorkshopOperatorCells(owner, accessToken, operator, token, controller.signal, { androidBuild }); }
+    finally { clearTimeout(timeout); trace?.mark('workshop_response'); }
     const pinKey = `rm.workshop.device.${owner}`;
     const suspendedKey = `rm.workshop.suspended.${owner}`;
     const baseKey = `rm.workshop.local-base.${owner}`;
@@ -1022,13 +1096,13 @@ class MobileService {
     }
     throw new Error('Confirme a oficina e o operador do arquivo. O envio continua salvo no dispositivo.');
   }
-  private async uploadScopedMedia(row: MediaRow, transfer: AuthorizedMediaTransfer, scope: { owner: string; assertCurrent(): void }, file: Uint8Array): Promise<string> {
+  private async uploadScopedMedia(row: MediaRow, transfer: AuthorizedMediaTransfer, scope: { owner: string; assertCurrent(): void }, file: Uint8Array<ArrayBuffer>): Promise<string> {
     const { data, error } = await this.supabase().auth.getSession();
     if (error || data.session?.user.id !== scope.owner) {
       throw new Error('Identifique novamente o operador do protocolo original para enviar o arquivo.');
     }
     const mime = mediaUploadMime(row.bucket, row.mime_type);
-    const digest = new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, new Uint8Array(file)));
+    const digest = new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, file));
     const sha256 = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
     const name = row.remote_path.split('/').at(-1) || row.id;
     const attachment = { uri: row.local_uri, name, type: mime } as unknown as Blob;
@@ -1043,6 +1117,7 @@ class MobileService {
     return row.bucket === 'rm-documentos' ? `${url}/storage/v1/object/authenticated/rm-documentos/${row.remote_path}` : bucket.getPublicUrl(row.remote_path).data.publicUrl;
   }
   private async runDraftUploads(force: boolean) {
+    await this.outbox.waitUntilIdle();
     if (!this.snapshot.ready || !this.snapshot.online || !this.client || !this.operatorToken || this.identityBusy) return;
     const { scope, draft, cloudDraft, waitsForReceiving, intents } = await this.mediaReadyToSend();
     if (!scope || !draft || waitsForReceiving) return;
@@ -1051,6 +1126,7 @@ class MobileService {
         const uris = [...cloudDraft].filter(uri => uri && !intents.has(uri));
         const rows = await this.mediaForUris(uris);
         for (const row of rows) {
+          await this.outbox.waitUntilIdle();
           if (row.status !== 'uploaded') await this.uploadQueuedMedia(row.id, force, scope.owner, scope, undefined, draft);
         }
       }
@@ -1068,7 +1144,7 @@ class MobileService {
     const rows = await this.database.connection().getAllAsync<{ id: string }>("SELECT id FROM local_media_upload_queue WHERE status<>'uploaded' ORDER BY created_at,rowid");
     for (const { id } of rows) await this.uploadQueuedMedia(id, force, owner);
   }
-  private uploadQueuedMedia(id: string, force: boolean, owner: string, scope?: OperatorWorkshop, intent?: MediaIntent, draft?: ReceivingDraftEntry): Promise<void> {
+  private uploadQueuedMedia(id: string, force: boolean, owner: string, scope?: OperatorWorkshop, intent?: MediaIntent, draft?: ReceivingDraftEntry): Promise<string | undefined> {
     const active = this.mediaTransfers.get(id);
     if (active) return active;
     const work = this.transferQueuedMedia(id, force, owner, scope, intent, draft).finally(() => this.mediaTransfers.delete(id));
@@ -1077,23 +1153,37 @@ class MobileService {
   }
   private async transferQueuedMedia(id: string, force: boolean, owner: string, scope?: OperatorWorkshop, intent?: MediaIntent, draft?: ReceivingDraftEntry) {
     const row = await this.database.connection().getFirstAsync<MediaRow>(`SELECT q.*,m.next_retry_at FROM local_media_upload_queue q
-      JOIN local_queue_meta m USING(id) WHERE q.id=? AND q.status<>'uploaded'`, id);
+      JOIN local_queue_meta m USING(id) WHERE q.id=?`, id);
     if (!row) return;
     if (!this.snapshot.online || owner !== this.snapshot.sessionUserId) throw new Error('O envio do arquivo permanece salvo até confirmar a conexão e a conta original.');
     scope?.assertCurrent();
-    if (!force && row.next_retry_at > Date.now()) throw new Error('Envio de mídia aguardando nova tentativa automática.');
+    if (row.status === 'uploaded') return row.public_url ?? undefined;
+    if (!force && row.next_retry_at > Date.now()) {
+      this.outboundRetry.schedule(row.next_retry_at);
+      throw new Error('Envio de mídia aguardando nova tentativa automática.');
+    }
     await this.database.write(db => db.runAsync("UPDATE local_media_upload_queue SET status='uploading' WHERE id=?", row.id));
+    const trace = startPerformanceTrace('media_upload', row.bucket);
     try {
-      const base64 = await FileSystem.readAsStringAsync(row.local_uri, { encoding: FileSystem.EncodingType.Base64 });
-      const bytes = decodeBase64(base64);
+      const bytes = await new File(row.local_uri).bytes();
+      trace.mark('file_read');
       const transfer = scope ? await this.resolveScopedMediaTransfer(row, scope, intent, draft) : undefined;
+      trace.mark('scope_ready');
       const remoteUrl = transfer && scope ? await this.uploadScopedMedia(row, transfer, scope, bytes) : await this.uploadLegacyMedia(row, bytes);
-      await this.database.write(db => db.runAsync("UPDATE local_media_upload_queue SET status='uploaded',public_url=?,last_error=NULL WHERE id=?", remoteUrl, row.id));
-      await this.database.saveLocal(`media:${remoteUrl}`, row.local_uri);
+      trace.mark('upload_confirmed');
+      const keys = [`media:${remoteUrl}`];
       if (transfer?.operation === 'receiving_draft' && typeof transfer.payload.p_operador_id === 'string') {
-        await this.database.saveLocal(workshopMediaCacheKey(transfer.workshopOrigin, transfer.payload.p_operador_id, remoteUrl), row.local_uri);
+        keys.push(workshopMediaCacheKey(transfer.workshopOrigin, transfer.payload.p_operador_id, remoteUrl));
       }
+      await this.database.write(async db => {
+        await db.runAsync("UPDATE local_media_upload_queue SET status='uploaded',public_url=?,last_error=NULL WHERE id=?", remoteUrl, row.id);
+        const localUri = JSON.stringify(row.local_uri);
+        for (const key of keys) await db.runAsync('INSERT INTO local_meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', key, localUri);
+      });
+      trace.finish('success');
+      return remoteUrl;
     } catch (error) {
+      trace.finish('error');
       await this.fail('local_media_upload_queue', row.id, row.attempts, error);
       throw error;
     }
@@ -1105,15 +1195,23 @@ class MobileService {
     for (const row of rows) {
       if (!this.snapshot.online || owner !== this.snapshot.sessionUserId) throw new Error('O envio permanece salvo até confirmar a conexão e a conta original.');
       scope?.assertCurrent();
-      if (!force && row.next_retry_at > Date.now()) throw new Error('Uma operação aguarda nova tentativa automática.');
-      if (row.rpc_name === 'rm_submit_recebimento_v1') await this.prioritizeReceivingOpenings(force).catch(() => undefined);
-      const uploaded = scopedUploads && scope
-        ? await uploadSubmissionMedia(row, uris => this.mediaForUris(uris), (file, intent) => this.uploadQueuedMedia(file.id, force, owner, scope, intent))
-        : legacyMedia;
-      if (!uploaded) throw new Error('Confirme a oficina original antes de enviar o protocolo.');
-      scope?.assertCurrent();
-      await this.database.write(db => db.runAsync("UPDATE local_rpc_outbox SET status='syncing' WHERE id=?", row.id));
+      if (!force && row.next_retry_at > Date.now()) {
+        this.outboundRetry.schedule(row.next_retry_at);
+        break;
+      }
+      const queueAge = Math.max(0, Date.now() - Date.parse(row.created_at));
+      const trace = startPerformanceTrace('outbound', row.rpc_name);
+      let syncing = false;
       try {
+        if (row.rpc_name === 'rm_submit_recebimento_v1') await this.prioritizeReceivingOpenings(force).catch(() => undefined);
+        const uploaded = scopedUploads && scope
+          ? await uploadSubmissionMedia(row, uris => this.mediaForUris(uris), (file, intent) => this.uploadQueuedMedia(file.id, force, owner, scope, intent))
+          : legacyMedia;
+        if (!uploaded) throw new Error('Confirme a oficina original antes de enviar o protocolo.');
+        trace.mark('media_ready');
+        scope?.assertCurrent();
+        await this.database.write(db => db.runAsync("UPDATE local_rpc_outbox SET status='syncing' WHERE id=?", row.id));
+        syncing = true;
         scope?.assertCurrent();
         if (owner === this.snapshot.sessionUserId) this.update({});
         const token = await secureStorage.getItem(row.token_key);
@@ -1121,9 +1219,11 @@ class MobileService {
         scope?.assertCurrent();
         const raw = JSON.parse(row.params_json);
         const params = resolveMutationMedia(row.rpc_name, raw, uploaded);
+        trace.mark('request_ready');
         const data = scopedReceiving && row.rpc_name === 'rm_submit_recebimento_v1'
           ? await this.completeScopedReceiving(owner, row, params, token)
-          : await this.sendMutation(row, params, token);
+          : await this.sendMutation(row, params, token, batch);
+        trace.mark('response_received');
         if (row.rpc_name === EXECUTION_RPC) {
           const receipt = parseExecutionReceipt(data);
           if (receipt.event_id !== row.id || receipt.session_id !== raw.p_session_id) throw new Error('Não foi possível confirmar o protocolo do apontamento. O envio foi preservado para nova tentativa.');
@@ -1143,12 +1243,18 @@ class MobileService {
             }
           }
         });
-        await secureStorage.removeItem(row.token_key).catch(() => undefined);
+        trace.finish('success', queueAge);
         this.update({});
+        await secureStorage.removeItem(row.token_key).catch(() => undefined);
         if (row.rpc_name === 'rm_add_cell_comment_v1') void this.refreshComments().catch(() => undefined);
+        else this.scheduleCatalog();
       } catch (error) {
+        trace.finish('error', queueAge);
+        if (!syncing) throw error;
         if (row.rpc_name === EXECUTION_RPC) {
-          const fenced = await this.database.write(db => storeExecutionFailure(db, { owner, actor: row.actor_id, eventId: row.id, error, message: errorText(error), nextRetryAt: Date.now() + retryDelay(row.attempts + 1) }));
+          const nextRetryAt = Date.now() + outboundFailureDelay(row.attempts + 1, error);
+          const fenced = await this.database.write(db => storeExecutionFailure(db, { owner, actor: row.actor_id, eventId: row.id, error, message: errorText(error), nextRetryAt }));
+          this.outboundRetry.schedule(nextRetryAt);
           if (fenced) this.update({});
         } else await this.fail('local_rpc_outbox', row.id, row.attempts, error);
         throw error; // Strict FIFO: later RPCs cannot overtake this operation.
@@ -1156,13 +1262,11 @@ class MobileService {
     }
   }
 
-  private async sendMutation(row: OutboxRow, params: Record<string, unknown>, token: string) {
+  private async sendMutation(row: OutboxRow, params: Record<string, unknown>, token: string, { owner, scope, session }: OutboxBatch) {
     if (scopedMutations && row.rpc_name !== 'rm_submit_recebimento_v1') {
-      const { data, error } = await this.supabase().auth.getSession();
-      if (error || !data.session || data.session.user.id !== this.snapshot.sessionUserId) {
-        throw new Error('Renove a sessão original do dispositivo. O registro permanece na fila.');
-      }
-      return sendWorkshopMutation({ deviceToken: data.session.access_token, operatorToken: token,
+      const deviceSession = (session.expires_at ?? 0) > Date.now() / 1_000 + 60 ? session : await this.syncSession(owner);
+      scope?.assertCurrent();
+      return sendWorkshopMutation({ deviceToken: deviceSession.access_token, operatorToken: token,
         submission: row.id, operation: row.rpc_name, payload: params, workshopOrigin: row.workshop_id ?? undefined });
     }
     const { data, error } = await this.supabase().rpc('rm_mobile_mutate_v1', {
@@ -1187,15 +1291,20 @@ class MobileService {
   }
 
   private async fail(table: 'local_rpc_outbox' | 'local_media_upload_queue', id: string, attempts: number, error: unknown) {
+    const nextRetryAt = Date.now() + outboundFailureDelay(attempts + 1, error);
     await this.database.write(async db => {
       await db.runAsync(`UPDATE ${table} SET status='failed',attempts=attempts+1,last_error=? WHERE id=?`, errorText(error), id);
-      await db.runAsync('UPDATE local_queue_meta SET next_retry_at=? WHERE id=?', Date.now() + retryDelay(attempts + 1), id);
+      await db.runAsync('UPDATE local_queue_meta SET next_retry_at=? WHERE id=?', nextRetryAt, id);
     });
+    this.outboundRetry.schedule(nextRetryAt);
   }
   private async pull(scope?: CatalogSession) {
     try {
-    if (scope) await pullWorkshopCatalogTables(table => table === 'rm_comentarios'
-      ? this.pullComments(scope) : this.pullWorkshopCatalog(table, scope), () => {
+    if (scope) await pullWorkshopCatalogTables(async table => {
+      await this.outbox.waitUntilIdle();
+      if (!this.snapshot.online || this.operatorToken !== scope.operatorToken) throw new Error('A conexão ou o operador mudou durante a atualização.');
+      await (table === 'rm_comentarios' ? this.pullComments(scope) : this.pullWorkshopCatalog(table, scope));
+    }, () => {
       this.catalogRevision++;
       this.update({});
     });
@@ -1204,6 +1313,7 @@ class MobileService {
       let after: {at: string; id: string} | null = cursor ? { at: new Date(Date.parse(cursor) - 1000).toISOString(), id: '00000000-0000-0000-0000-000000000000' } : null;
       let latest = cursor;
       for (;;) {
+        await this.outbox.waitUntilIdle();
         let query = this.supabase().from(table).select('*').order('updated_at').order('id').limit(250);
         if (table === 'rm_projetos') {
           // This schema has no `ativo`; delivered/cancelled projects leave the operational catalog.
@@ -1248,6 +1358,8 @@ class MobileService {
       if (this.operatorToken !== scope.operatorToken) throw new Error('O operador mudou durante a sincronização do catálogo.');
     };
     for (;;) {
+      await this.outbox.waitUntilIdle();
+      verifyOperator();
       const { rows, complete } = await readWorkshopCatalogPage(scope, table, after, false);
       verifyOperator();
       if (rows.length) {
@@ -1269,6 +1381,8 @@ class MobileService {
     const ids = new Set<string>();
     after = null;
     for (;;) {
+      await this.outbox.waitUntilIdle();
+      verifyOperator();
       const { rows, complete } = await readWorkshopCatalogPage(scope, table, after, true);
       verifyOperator();
       for (const row of rows) {
@@ -1316,6 +1430,8 @@ class MobileService {
     const scope = scopedMedia && pending.length ? await this.operatorWorkshop() : null;
     let links: Promise<Map<string, string>> | undefined;
     const pause = await prefetchWithSpaceReserve(pending, () => FileSystem.getFreeDiskStorageAsync(), async item => {
+      await this.outbox.waitUntilIdle();
+      if (!this.snapshot.online) return;
       try {
         if (scope) {
           links ??= this.mediaLinks(scope, pending.map(media => media.url));

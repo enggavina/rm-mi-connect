@@ -4,8 +4,9 @@ import type { CorporateCapability } from './sso-policy';
 import { editableCatalogKindSchema, type EditableCatalogKind } from './catalog-policy';
 import { withFormVersionLabels } from './form-version-labels';
 import { projectPhotoFilters, type ProjectPhotoFilters } from './project-photo-policy';
-import { checkedWorkshopPage, type WorkshopRead } from './workshop-read-policy';
+import { checkedWorkshopPage, workshopReadCapabilities, type WorkshopRead } from './workshop-read-policy';
 import { workshopMediaUrl } from '@/shared/workshop-media';
+import { projectLiveVersion, type ProjectLiveTab } from '@/shared/project-live';
 import { isNativeWorkshopMedia } from './workshop-media';
 
 // Only explicit, public operational columns enter these DTOs. In particular,
@@ -16,7 +17,7 @@ type ProjectDetail = {
   project: WebRow; client: WebRow | null; equipment: WebRow | null; hasAllocations: boolean;
   allocations: WebRow[]; cells: WebRow[]; records: WebRow[]; forms: WebRow[]; stages: WebRow[];
   comments: WebRow[]; documents: WebRow[]; attachments: WebRow[]; users: WebRow[];
-  photos: WebRow[]; photoTotal: number; photoPage: number; photoPageSize: number;
+  photos: WebRow[]; photoTotal: number; photoPage: number; photoPageSize: number; liveVersion?: string;
 };
 type RecordDetail = {
   record: WebRow; project: WebRow | null; form: WebRow | null; answers: WebRow[]; questions: WebRow[]; items: WebRow[]; users: WebRow[];
@@ -46,7 +47,7 @@ function rowArray(value: unknown): value is WebRow[] {
   return Array.isArray(value) && value.every(row => row && uuid.safeParse(row.id).success)
     && new Set(value.map(row => row.id)).size === value.length;
 }
-export type ProjectReadFilters = ProjectPhotoFilters & { includeDossier?: boolean; includeEquipment?: boolean };
+export type ProjectReadFilters = ProjectPhotoFilters & { includeDossier?: boolean; includeEquipment?: boolean; liveTab?: ProjectLiveTab };
 const catalogs = {
   users: { table: 'rm_users', columns: USER, order: 'nome', search: 'nome,matricula' },
   cells: { table: 'rm_celulas', columns: CELL + ',updated_at', order: 'nome', search: 'nome,codigo' },
@@ -199,11 +200,14 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     if (!uuid.safeParse(id).success) return null;
     const photoFilters = projectPhotoFilters(filters);
     if (operationRead) {
+      const planning = allowed('em.planning.read');
+      const tab = filters.liveTab;
       const args = {
-        id: id.toLowerCase(), planning: allowed('em.planning.read'), forms: allowed('em.forms.read'), photos: allowed('em.photos.read'),
+        id: id.toLowerCase(), planning, forms: allowed('em.forms.read'), photos: allowed('em.photos.read'),
         history: allowed('em.history.read'), documents: allowed('em.documents.read'), equipment: filters.includeEquipment !== false,
         dossier: filters.includeDossier !== false, edit: !allowed('em.planning.read') && allowed('em.projects.manage'),
         photo_page: pageNumber(filters.photoPage), selected_only: photoFilters.selectedOnly, selected_first: photoFilters.selectedFirst,
+        ...(tab && workshopReadCapabilities('project_live', { tab, planning }).every(allowed) ? { live_tab: tab } : {}),
       };
       const value = await operationRead('project_detail', args);
       if (value === null) return null;
@@ -227,6 +231,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
         photos, photoTotal, photoPage, photoPageSize, documents, attachments, users } = value as ProjectDetail;
       return { project: { ...project, descricao_equipamento_exibicao: projectEquipmentDisplay(project, equipment) },
         client: customer, equipment, allocations, hasAllocations, cells, forms, records, stages, comments, documents, attachments, users,
+        ...(args.live_tab ? { liveVersion: projectLiveVersion(value.liveVersion) } : {}),
         photos: photos.map((photo: WebRow) => ({ ...photo, foto_url: workshopMediaUrl(photo.id, 'project_photo') })), photoTotal, photoPage, photoPageSize };
     }
     const project = await one('rm_projetos', projectColumns, id);

@@ -12,6 +12,10 @@ export class OutboxSender {
 
   constructor(private readonly send: (force: boolean) => Promise<void>) {}
 
+  async waitUntilIdle(): Promise<void> {
+    while (this.active) await this.active.catch(() => undefined);
+  }
+
   run(force = false): Promise<void> {
     this.requested = force || this.requested === true;
     this.active ??= Promise.resolve().then(async () => {
@@ -25,6 +29,28 @@ export class OutboxSender {
       } finally { this.active = undefined; }
     });
     return this.active;
+  }
+}
+
+/** One wakeup for the earliest deferred retry. The caller still checks the durable queue. */
+export class OutboundRetryTimer {
+  private wakeup?: { at: number; timer: ReturnType<typeof setTimeout> };
+
+  constructor(private readonly retry: () => void, private readonly now = Date.now) {}
+
+  schedule(at: number) {
+    if (!Number.isFinite(at) || (this.wakeup && this.wakeup.at <= at)) return;
+    this.clear();
+    const timer = setTimeout(() => {
+      this.wakeup = undefined;
+      this.retry();
+    }, Math.max(0, at - this.now()));
+    this.wakeup = { at, timer };
+  }
+
+  clear() {
+    if (this.wakeup) clearTimeout(this.wakeup.timer);
+    this.wakeup = undefined;
   }
 }
 export function canonicalJson(value: unknown): string {
@@ -43,6 +69,12 @@ export function isConnectivityError(error: unknown): boolean {
 export function retryDelay(attempts: number, random = Math.random): number {
   return Math.min(300_000, 1_000 * 2 ** Math.min(Math.max(attempts - 1, 0), 8))
     + Math.floor(random() * 1_000);
+}
+
+export function outboundFailureDelay(attempts: number, error: unknown): number {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  const slow = typeof code === 'string' && /^(28000|42501|22023|P0002|PT409|PT410|PT422)$/.test(code);
+  return Math.max(retryDelay(attempts), slow ? 30_000 : 0);
 }
 export function isLocalUri(value: string): boolean {
   return /^(file|content|data):/.test(value);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { canonicalJson, decodeBase64, isConnectivityError, OutboxSender, replaceMedia, resolveMutationMedia, retryDelay, uploadThenMutate, validateAnswers } from '../src/core/sync-policy';
+import { canonicalJson, decodeBase64, isConnectivityError, outboundFailureDelay, OutboundRetryTimer, OutboxSender, replaceMedia, resolveMutationMedia, retryDelay, uploadThenMutate, validateAnswers } from '../src/core/sync-policy';
 import { RM_MOBILE_SQLITE_DDL } from '../src/core/schema';
 import type { Answer, Row } from '../src/core/types';
 
@@ -38,11 +38,15 @@ test('enqueues during upload get a fresh FIFO batch without waiting for the cata
   });
   const sending = sender.run();
   await firstStarted;
+  let backgroundUnblocked = false;
+  const background = sender.waitUntilIdle().then(() => { backgroundUnblocked = true; });
   queue.push('comment');
   assert.equal(sender.run(), sending);
   assert.deepEqual(events, []);
+  assert.equal(backgroundUnblocked, false);
   finishUpload();
-  await sending;
+  await Promise.all([sending, background]);
+  assert.equal(backgroundUnblocked, true);
   assert.deepEqual(events, ['form photo', 'form', 'comment']);
   assert.equal(catalogFinished, false);
   finishCatalog();
@@ -66,6 +70,31 @@ test('a manual retry requested during a send starts one forced pass after the ac
   assert.deepEqual(attempts, [false, true]);
   await sender.run();
   assert.deepEqual(attempts, [false, true, false]);
+});
+test('retry runs at the deferred deadline, coalesces later requests, and stops when cleared', context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  let now = 10_000;
+  let wakeups = 0;
+  const retry = new OutboundRetryTimer(() => { wakeups++; }, () => now);
+  retry.schedule(now + 2_000);
+  retry.schedule(now + 3_000);
+  retry.schedule(now + 1_500);
+  now += 1_499;
+  context.mock.timers.tick(1_499);
+  assert.equal(wakeups, 0);
+  now++;
+  context.mock.timers.tick(1);
+  assert.equal(wakeups, 1);
+  retry.schedule(now + 1_000);
+  retry.clear();
+  context.mock.timers.tick(2_000);
+  assert.equal(wakeups, 1);
+});
+test('network failures retry promptly while access and validation failures back off', () => {
+  assert.ok(outboundFailureDelay(1, { code: 'PT503' }) < 2_000);
+  assert.ok(outboundFailureDelay(1, new TypeError('Network request failed')) < 2_000);
+  assert.equal(outboundFailureDelay(1, { code: '42501' }), 30_000);
+  assert.equal(outboundFailureDelay(1, { code: 'PT422' }), 30_000);
 });
 test('reusing a submission ID compares payload content independently of object key order', () => {
   assert.equal(canonicalJson({b:2,a:{z:3,y:1}}),canonicalJson({a:{y:1,z:3},b:2}));

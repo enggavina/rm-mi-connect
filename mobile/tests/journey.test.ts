@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Operator, OutboxRow, Row } from '../src/core/types';
-import { allowedCells, assignedForms, canAccessCell, canEditPhoto, canOpenForm, canReviseRecord, cellAllocations, cellSelectionPending, pendingProjectPhotos, projectPhotos, requiredPhotoProgress, resolveJourneyContext } from '../src/domain/journey';
+import { allowedCells, assignedForms, canAccessCell, canEditPhoto, canOpenForm, canReviseRecord, cellAllocationCounts, cellAllocations, cellSelectionPending, pendingProjectPhotos, projectPhotos, requiredPhotoProgress, resolveJourneyContext } from '../src/domain/journey';
 
 const operator: Operator = { operador_id: 'person', matricula: '42', nome: 'Operador', perfil: 'mobile', perfil_assinante: [], celulas_vinculadas: [{ celula_id: 'c1', nome: 'Mecânica' }], authenticated_at: '2026-10-27T12:00:00Z' };
 const cells: Row[] = [{ id: 'c2', nome: 'Elétrica', indice: 2 }, { id: 'c1', nome: 'Mecânica', indice: 1 }];
@@ -27,11 +27,34 @@ test('cell selection waits for authorized cells in the local catalog before show
   assert.equal(cellSelectionPending({ ...operator, celulas_vinculadas: [] }, [], true), false);
 });
 
+test('confirmed scoped cells are selectable before SQLite reads and never use stale office grants', () => {
+  const scoped: Operator = { ...operator, perfil: 'administrador', workshop_cells_confirmed: true };
+  assert.deepEqual(allowedCells(scoped, []), [{ id: 'c1', nome: 'Mecânica', codigo: undefined }]);
+  assert.equal(cellSelectionPending(scoped, [], false), false);
+  assert.equal(canAccessCell(scoped, 'c2'), false);
+  assert.deepEqual(allowedCells(scoped, [{ ...cells[1], nome: 'Antigo', codigo: 'MEC' }, cells[0]]), [
+    { id: 'c1', nome: 'Mecânica', codigo: 'MEC' },
+  ]);
+  const revoked = { ...scoped, celulas_vinculadas: [] };
+  assert.deepEqual(allowedCells(revoked, cells), []);
+  assert.equal(cellSelectionPending(revoked, [], false), false);
+});
+
 test('cell project list excludes invisible, delivered, cancelled and billing-ready projects', () => {
   const catalog: Row[] = [...projects, { id: 'cancelled', status_pcp: 'cancelado' }, { id: 'billing', status_pcp: 'finalizando_para_faturar' }, { id: 'delivered', data_real_de_entrega: '2026-10-20' }];
   const rows = catalog.map(p => ({ ...allocation, id: `a-${p.id}`, projeto_id: p.id, visibilidade: p.id !== 'p2' }));
   assert.deepEqual(cellAllocations(operator, 'c1', catalog, rows).map(a => a.projeto_id), ['p1']);
   assert.deepEqual(cellAllocations(operator, 'c2', catalog, rows), []);
+});
+
+test('card project counts use the same visibility rules and only count displayed cells', () => {
+  const catalog = [...projects, { id: 'archived', data_real_de_entrega: '2026-10-20' }];
+  const visible = [{ id: 'c1' }, { id: 'c3' }];
+  const rows: Row[] = [allocation, { ...allocation, id: 'other', celula_id: 'c2' },
+    { ...allocation, id: 'archived', projeto_id: 'archived' }, { ...allocation, id: 'hidden', visibilidade: false },
+    { ...allocation, id: 'missing', projeto_id: 'missing' }];
+  assert.deepEqual([...cellAllocationCounts(visible, catalog, rows)], [['c1', 1], ['c3', 0]]);
+  assert.equal(cellAllocationCounts(visible, catalog, rows).get('c1'), cellAllocations(operator, 'c1', catalog, rows).length);
 });
 
 test('returned projects appear first within the cell while preserving the established queue order', () => {

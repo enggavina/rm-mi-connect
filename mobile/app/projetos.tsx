@@ -66,6 +66,9 @@ export default function Projetos() {
   const scrollRef = useRef<ScrollView>(null);
   const changePage = (next: number) => { setPage(next); requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false })); };
   const cell = cells.rows.find(row => row.id === celula); const allowed = canAccessCell(app.operator, celula);
+  const confirmedCell = app.operator?.workshop_cells_confirmed && app.operator.celulas_vinculadas.find(link => link.celula_id === celula);
+  const loading = allowed && !(cells.error || projects.error || allocations.error)
+    && (!cells.loaded || !projects.loaded || !allocations.loaded || (app.syncing && !cell));
   const allocated = cellAllocations(app.operator, celula, projects.rows, allocations.rows);
   const visible = allocated.filter(allocation => {
     const project = projects.rows.find(row => row.id === allocation.projeto_id);
@@ -74,8 +77,8 @@ export default function Projetos() {
   });
   const paged = pageItems(visible, page, 10);
   const error = allocations.error || projects.error || cells.error || clients.error || equipment.error || records.error || logs.error || queue.error;
-  return <Screen scrollRef={scrollRef} title="Projetos alocados" eyebrow={cell?.nome || 'Célula'} backHref="/celula" backLabel="Trocar célula" subtitle="Abra um projeto ou consulte as atividades da célula.">
-    {!allowed || !cell ? <><Notice error>{!allowed ? 'Escolha uma célula vinculada ao operador identificado.' : 'Esta célula ainda não está disponível no catálogo local. Sincronize novamente.'}</Notice><Button title="Escolher célula" onPress={() => router.replace('/celula')} /></> : <>
+  return <Screen scrollRef={scrollRef} title="Projetos alocados" eyebrow={cell?.nome || (confirmedCell && confirmedCell.nome) || 'Célula'} backHref="/celula" backLabel="Trocar célula" subtitle="Abra um projeto ou consulte as atividades da célula.">
+    {loading && (!cell || !allocated.length) ? <Notice>Carregando os projetos desta célula…</Notice> : !allowed || !cell ? <><Notice error>{!allowed ? 'Escolha uma célula vinculada ao operador identificado.' : 'Esta célula ainda não está disponível no catálogo local.'}</Notice><Button title="Escolher célula" onPress={() => router.replace('/celula')} /></> : <>
       <Badge text={`${allocated.length} ${allocated.length === 1 ? 'projeto alocado' : 'projetos alocados'}`} />
       <Card><Text style={s.h2}>Abrir pelo QR Code</Text><Text style={s.muted}>Leia a etiqueta EM para abrir um projeto desta célula. Sem conexão, o projeto precisa estar disponível no catálogo deste dispositivo.</Text>
         <QrScanner key={projectQrContextKey({ ...app, cellId: celula, focused, catalogRevision: service.getCatalogRevision() })} disabled={!focused || qrBusy || app.syncing} onRead={value => { void openQr(value); }} />

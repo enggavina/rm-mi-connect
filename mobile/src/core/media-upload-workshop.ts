@@ -65,16 +65,17 @@ export function queuedMediaIntents(queue: readonly OutboxRow[]): Map<string, Med
 /** Each FIFO operation waits for its own files, including any draft file that
  * happens to be part of the committed payload. */
 export async function uploadSubmissionMedia(row: OutboxRow,
-  load: (uris: readonly string[]) => Promise<MediaRow[]>, upload: (file: MediaRow, intent: MediaIntent) => Promise<void>) {
+  load: (uris: readonly string[]) => Promise<MediaRow[]>, upload: (file: MediaRow, intent: MediaIntent) => Promise<string | undefined>) {
   const intents = queuedMediaIntents([row]);
-  if (!intents.size) return new Map<string, string>();
-  const uris = [...intents.keys()];
-  let files = await load(uris);
-  const pending = files.filter(file => file.status !== 'uploaded' && intents.has(file.local_uri));
-  for (const file of pending) await upload(file, intents.get(file.local_uri)!);
-  if (pending.length) files = await load(uris);
-  return new Map(files.flatMap(file => file.status === 'uploaded' && file.public_url && intents.has(file.local_uri)
-    ? [[file.local_uri, file.public_url] as const] : []));
+  const uploaded = new Map<string, string>();
+  if (!intents.size) return uploaded;
+  for (const file of await load([...intents.keys()])) {
+    const intent = intents.get(file.local_uri);
+    if (!intent) continue;
+    const url = file.status === 'uploaded' ? file.public_url : await upload(file, intent);
+    if (url) uploaded.set(file.local_uri, url);
+  }
+  return uploaded;
 }
 
 export function mediaUploadMime(bucket: Bucket, mime?: string | null): Mime {
@@ -99,7 +100,9 @@ export async function sendWorkshopMediaUpload(input: { deviceToken: string; oper
     const url = `${storageOrigin}/storage/v1/object/authenticated/rm-documentos/${path}`;
     if (!response.ok || saved?.stored !== true || saved.asset_id !== input.asset || saved.workshop_id !== input.workshopOrigin
       || saved.submission_id !== input.submission || saved.path !== path || saved.url !== url) {
-      throw new Error('O arquivo continua salvo e aguarda confirmação da oficina para envio.');
+      const code = response.status === 401 ? '28000' : response.status === 403 ? '42501'
+        : response.status === 409 ? 'PT409' : [400, 413, 415, 422].includes(response.status) ? '22023' : 'PT503';
+      throw Object.assign(new Error('O arquivo continua salvo e aguarda confirmação da oficina para envio.'), { code });
     }
     return url;
   } finally { clearTimeout(timeout); }

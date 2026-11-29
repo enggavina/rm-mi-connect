@@ -32,15 +32,20 @@ import { ProjectAuditPanel } from '@/components/web/project-audit-panel';
 import { ProjectDeleteButton } from '@/components/web/project-delete-button';
 import { getProjectEquipmentType } from '@/server/web/project-equipment-type-data';
 import { projectEquipmentTypeDisplay } from '@/components/web/project-equipment-type-display';
+import { ProjectLiveUpdates } from '@/components/web/project-live-updates';
+import { projectLiveTab } from '@/shared/project-live';
 import s from './project-detail.module.css';
 
 export default async function Projeto({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id: rawId } = await params; const id = rawId.toLowerCase(); const query = await searchParams;
   const selection = query.selection === 'selected' ? 'selected' : 'all';
   const photoOrder = query.photo_order === 'selected' ? 'selected' : 'sequence';
-  const [data, session] = await Promise.all([getProject(id, { photoPage: typeof query.page === 'string' ? query.page : undefined, selection, photoOrder, includeDossier: false, includeEquipment: false }), requireWebUser('em.projects.read')]); if (!data) notFound();
+  const session = await requireWebUser('em.projects.read');
   const tabs = projectTabs.filter(item => hasWebCapability(session, item.capability));
   const tab = selectedProjectTab(query, tabs.map(item => item.id));
+  const liveTab = projectLiveTab(tab);
+  const data = await getProject(id, { photoPage: typeof query.page === 'string' ? query.page : undefined, selection, photoOrder, includeDossier: false, includeEquipment: false, liveTab });
+  if (!data) notFound();
   const commentQuery = readDossierSearchQuery('comments', query), documentQuery = readDossierSearchQuery('documents', query);
   let commentPage: ProjectCommentPage | null = null, documentPage: ProjectDocumentPage | null = null;
   let commentError = commentQuery.errors.join(' '), documentError = documentQuery.errors.join(' ');
@@ -108,7 +113,8 @@ export default async function Projeto({ params, searchParams }: { params: Promis
     tab === 'historico' ? getProjectAudit(id, 'operations', typeof query.auditPage === 'string' ? query.auditPage : undefined).catch(() => null) : null,
   ]);
   const title = project.numero ? `OS ${project.numero.trim()}` : 'Projeto em recebimento';
-  return <><Link className="back-link" href="/projetos"><Icon name="back" size={15} />Todos os projetos</Link><PageHeading eyebrow="ACOMPANHAMENTO DO PROJETO" title={title} description={equipmentDescription || project.nome || 'Informações e registros do equipamento em uma mesma jornada.'} actions={<>{hasWebCapability(session, 'em.planning.read') && <Link className="button secondary" href={`/cronograma?view=gantt&scope=project&project=${id}`}><Icon name="calendar" size={15} />Gantt do projeto</Link>}{['administrador', 'padr_o', 'auditor'].includes(session.profile.perfil) && <a className="button secondary" href={`/projetos/${id}/qr`}><Icon name="image" size={15} />Identificação por QR</a>}{canEdit && <Link className="button secondary" href={`/projetos/${id}/editar`}><Icon name="edit" size={15} />Editar projeto</Link>}{session.profile.perfil === 'administrador' && canEdit && <ProjectDeleteButton projectId={id} />}</>} />
+  return <>{liveTab && data.liveVersion && <ProjectLiveUpdates id={id} tab={liveTab} version={data.liveVersion} selected={liveTab === 'fotos' && selection === 'selected'} />}
+    <Link className="back-link" href="/projetos"><Icon name="back" size={15} />Todos os projetos</Link><PageHeading eyebrow="ACOMPANHAMENTO DO PROJETO" title={title} description={equipmentDescription || project.nome || 'Informações e registros do equipamento em uma mesma jornada.'} actions={<>{hasWebCapability(session, 'em.planning.read') && <Link className="button secondary" href={`/cronograma?view=gantt&scope=project&project=${id}`}><Icon name="calendar" size={15} />Gantt do projeto</Link>}{['administrador', 'padr_o', 'auditor'].includes(session.profile.perfil) && <a className="button secondary" href={`/projetos/${id}/qr`}><Icon name="image" size={15} />Identificação por QR</a>}{canEdit && <Link className="button secondary" href={`/projetos/${id}/editar`}><Icon name="edit" size={15} />Editar projeto</Link>}{session.profile.perfil === 'administrador' && canEdit && <ProjectDeleteButton projectId={id} />}</>} />
     <section className="panel"><div className="panel-content project-summary"><div><h2>{data.client?.nome || project.cliente_nome_exportacao || 'Cliente não informado'}</h2><div className="summary-meta"><span>Chegada: {date(project.chegada_do_equipamento)}</span><span>Entrega prevista: {date(project.data_prevista_final)}</span>{hasWebCapability(session, 'em.planning.read') && <span>{activeAllocations.length} células no planejamento{retiredAllocations.length ? ` · ${retiredAllocations.length} retiradas` : ''}</span>}</div></div><Status value={project.status_pcp} /></div></section>
     <nav className="tabs" aria-label="Áreas do projeto">{tabs.map(item => <a key={item.id} href={`/projetos/${id}?tab=${item.id}`} aria-current={tab === item.id ? 'page' : undefined}>{item.label}</a>)}</nav>
     {tab === 'informacoes' && <>

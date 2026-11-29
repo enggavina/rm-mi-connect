@@ -1,6 +1,7 @@
 import type { CorporateCapability } from './sso-policy';
 import { uuid } from './policy';
 import { ASSIGNMENT_TEAM_CAPABILITIES, type AssignmentPurpose } from './workshop-context';
+import { projectLiveTab } from '../../shared/project-live';
 export const WORKSHOP_READ_RESOURCES = [
   'catalog_list', 'catalog_entry', 'template_list', 'template_draft', 'template_form', 'template_choices',
   'project_list', 'project_entry', 'planning_list', 'gantt_snapshot', 'gantt_projects', 'gantt_cells', 'operation_validation', 'receiving_list',
@@ -11,7 +12,7 @@ export const WORKSHOP_READ_RESOURCES = [
   'assignment_people', 'engineering_assignment_choices', 'operational_reviewers', 'operational_stage_rules',
   'root_edit_choices', 'project_delete_context',
   'project_comments', 'project_documents', 'project_comment', 'project_attachment', 'project_audit', 'project_equipment', 'project_route',
-  'project_route_cell', 'operational_photos', 'project_detail', 'form_record_detail', 'project_equipment_type', 'android_protocol',
+  'project_route_cell', 'operational_photos', 'project_detail', 'form_record_detail', 'project_equipment_type', 'android_protocol', 'project_live',
 ] as const;
 export type WorkshopReadResource = typeof WORKSHOP_READ_RESOURCES[number];
 export type WorkshopRead = (resource: WorkshopReadResource, args: Record<string, unknown>) => Promise<any>;
@@ -46,6 +47,16 @@ export function workshopReadCapabilities(resource: WorkshopReadResource, filters
     case 'project_documents': case 'project_attachment': return ['em.portal.read', 'em.projects.read', 'em.documents.read'];
     case 'project_equipment': case 'project_equipment_type': return ['em.portal.read', 'em.projects.read'];
     case 'project_route': return ['em.portal.read', 'em.projects.read', 'em.planning.read'];
+    case 'project_live': {
+      const tab = projectLiveTab(filters.tab);
+      if (!tab || typeof filters.planning !== 'boolean') throw new Error('Área do projeto indisponível.');
+      const capabilities: CorporateCapability[] = ['em.portal.read', 'em.projects.read'];
+      if (filters.planning || tab === 'roteiro' || tab === 'planejamento') capabilities.push('em.planning.read');
+      if (tab === 'formularios') capabilities.push('em.forms.read');
+      if (tab === 'fotos') capabilities.push('em.photos.read');
+      if (tab === 'comentarios') capabilities.push('em.history.read');
+      return capabilities;
+    }
     case 'project_route_cell': return ['em.portal.read', 'em.projects.read', 'em.planning.read', 'em.forms.read',
       ...(filters.include === true ? ['em.planning.manage' as const] : [])];
     case 'operational_photos': return ['em.portal.read', 'em.projects.read', 'em.planning.read', 'em.photos.read',

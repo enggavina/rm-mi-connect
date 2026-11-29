@@ -1,14 +1,22 @@
 import type { Operator, OutboxRow, Row } from '../core/types';
 
 export function canAccessCell(operator: Operator | null, cellId: string | undefined): boolean {
-  return !!operator && !!cellId && (operator.perfil === 'administrador' || operator.celulas_vinculadas.some(link => link.celula_id === cellId));
+  return !!operator && !!cellId && ((operator.perfil === 'administrador' && !operator.workshop_cells_confirmed)
+    || operator.celulas_vinculadas.some(link => link.celula_id === cellId));
 }
 
 export function allowedCells(operator: Operator | null, cells: Row[]): Row[] {
+  if (operator?.workshop_cells_confirmed) {
+    const cached = new Map(cells.map(cell => [cell.id, cell]));
+    return operator.celulas_vinculadas.map(link => ({
+      id: link.celula_id, nome: link.nome, codigo: cached.get(link.celula_id)?.codigo ?? link.codigo,
+    }));
+  }
   return cells.filter(cell => canAccessCell(operator, cell.id)).sort((a, b) => (a.indice ?? a.ordem ?? 0) - (b.indice ?? b.ordem ?? 0));
 }
 
 export function cellSelectionPending(operator: Operator | null, cells: Row[], loaded: boolean): boolean {
+  if (operator?.workshop_cells_confirmed) return false;
   if (!loaded && !cells.length) return true;
   const cachedIds = new Set(cells.map(cell => cell.id));
   return operator?.celulas_vinculadas.some(link => !cachedIds.has(link.celula_id)) ?? false;
@@ -24,6 +32,16 @@ export function cellAllocations(operator: Operator | null, cellId: string | unde
   return allocations.filter(a => a.celula_id === cellId && a.visibilidade === true && active.has(a.projeto_id))
     .sort((a, b) => Number(b.status === 'retornado') - Number(a.status === 'retornado')
       || (a.posicao ?? a.indice ?? 0) - (b.posicao ?? b.indice ?? 0));
+}
+
+export function cellAllocationCounts(cells: readonly Row[], projects: readonly Row[], allocations: readonly Row[]): Map<string, number> {
+  const counts = new Map(cells.map(cell => [cell.id, 0]));
+  const active = new Set(projects.filter(isActiveProject).map(project => project.id));
+  for (const row of allocations) {
+    const count = counts.get(row.celula_id);
+    if (count !== undefined && row.visibilidade === true && active.has(row.projeto_id)) counts.set(row.celula_id, count + 1);
+  }
+  return counts;
 }
 
 export type JourneyContext = { ok: false; reason: string; loading?: boolean } | { ok: true; cell: Row; project: Row; allocation: Row; canEdit: boolean };
