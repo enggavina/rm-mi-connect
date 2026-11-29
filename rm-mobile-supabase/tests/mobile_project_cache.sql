@@ -1,0 +1,145 @@
+\set ON_ERROR_STOP on
+begin;
+
+create function pg_temp.mc_id(n int) returns uuid language sql immutable as $$
+ select ('13810000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid
+$$;
+create function pg_temp.mc_check(ok boolean,description text) returns void language plpgsql as $$
+begin
+ if ok is distinct from true then raise exception 'FAIL: %',description;end if;
+end$$;
+create function pg_temp.mc_context(office int) returns jsonb language sql stable as $$
+ select jsonb_build_object('version',2,'application','em','channel','mobile','authority','https://kxoriwvzmxhatzqcgnht.supabase.co/auth/v1',
+  'workshop',jsonb_build_object('id',pg_temp.mc_id(office),'code',(array['BMA','BRJ','BBH'])[office],
+   'name','Oficina local','active',true,'revision',1,'updated_at',statement_timestamp()),
+  'principals',jsonb_build_array(
+   jsonb_build_object('kind','device','issuer','https://ellpxfbsrbhblyizvbbk.supabase.co/auth/v1','subject',pg_temp.mc_id(10+office),'revision',1),
+   jsonb_build_object('kind','operator','issuer','https://ellpxfbsrbhblyizvbbk.supabase.co/auth/v1','subject',pg_temp.mc_id(40+office),'revision',1)),
+  'issued_at',statement_timestamp(),'expires_at',statement_timestamp()+interval '5 minutes')
+$$;
+create function pg_temp.mc_read(office int,mode text,cell int,project int default null,
+ page int default null,search text default null,status text default null,revision text default null) returns jsonb language plpgsql as $$
+declare result jsonb;
+begin
+ set local role service_role;
+ result:=public.rm_mobile_workshop_project_cache_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+  pg_temp.mc_context(office),mode,pg_temp.mc_id(cell),pg_temp.mc_id(project),page,search,status,revision);
+ reset role;return result;
+exception when others then reset role;raise;
+end$$;
+
+select rm_private.workshop_adopt_bma_roots_v1((select jsonb_agg(jsonb_build_object('id',pg_temp.mc_id(n),'code',code))
+ from (values(1,'BMA'),(2,'BRJ'),(3,'BBH')) offices(n,code)),
+ 'c45f1ff7d60b695cfa708041e959489b7e05a02ace4bcdce1ff16c8b80d14db2',
+ (select count(*) from public.rm_projetos),(select count(*) from public.rm_celulas));
+insert into auth.users(id) select pg_temp.mc_id(10+n) from generate_series(1,2)n;
+insert into auth.sessions(id,user_id) select pg_temp.mc_id(20+n),pg_temp.mc_id(10+n) from generate_series(1,2)n;
+insert into public.rm_users(id,auth_user_id,nome,perfil)
+ select pg_temp.mc_id(30+n),pg_temp.mc_id(10+n),'Tablet local '||n,'mobile' from generate_series(1,2)n;
+insert into public.rm_users(id,nome,perfil) select pg_temp.mc_id(40+n),'Operador local '||n,'mobile' from generate_series(1,2)n;
+insert into public.rm_users(id,nome,perfil) values(pg_temp.mc_id(43),'Outro colaborador autorizado','mobile');
+insert into rm_private.operator_delegations(token_hash,auth_user_id,tablet_user_id,operator_id,expires_at)
+ select extensions.digest(repeat(n::text,64),'sha256'),pg_temp.mc_id(10+n),pg_temp.mc_id(30+n),pg_temp.mc_id(40+n),clock_timestamp()+interval '2 days'
+ from generate_series(1,2)n;
+insert into public.rm_celulas(id,nome) select pg_temp.mc_id(100+n),'Célula local '||n from generate_series(1,3)n;
+insert into rm_private.workshop_cell_ownership(cell_id,workshop_id)
+ select pg_temp.mc_id(100+n),pg_temp.mc_id(case n when 2 then 2 else 1 end) from generate_series(1,3)n;
+insert into public.rm_tablet_celula_users(celula_id,identidade_id) values
+ (pg_temp.mc_id(101),pg_temp.mc_id(41)),(pg_temp.mc_id(102),pg_temp.mc_id(42)),(pg_temp.mc_id(102),pg_temp.mc_id(41)),
+ (pg_temp.mc_id(101),pg_temp.mc_id(43));
+insert into public.rm_clientes(id,nome) values(pg_temp.mc_id(201),'Cliente local BMA'),(pg_temp.mc_id(202),'Cliente local BRJ'),
+ (pg_temp.mc_id(203),'Outro cliente autorizado BMA');
+insert into rm_private.workshop_catalog_ownership(object_kind,object_id,workshop_id)
+ select 'client',pg_temp.mc_id(200+n),pg_temp.mc_id(n) from generate_series(1,2)n;
+insert into rm_private.workshop_catalog_ownership(object_kind,object_id,workshop_id) values('client',pg_temp.mc_id(203),pg_temp.mc_id(1));
+insert into public.rm_projetos(id,numero,nome,cliente_id,descricao_equipamento)
+ select pg_temp.mc_id(300+n),'OS-CACHE-'||n,'Projeto local '||n,pg_temp.mc_id(case n when 2 then 202 else 201 end),
+  case n when 28 then repeat('Equipamento ',100)||'encontrado além da primeira página' end from generate_series(1,28)n;
+insert into rm_private.workshop_project_ownership(id,workshop_id)
+ select pg_temp.mc_id(300+n),pg_temp.mc_id(case n when 2 then 2 else 1 end) from generate_series(1,28)n;
+insert into public.rm_forms(id,titulo,ativo) values(pg_temp.mc_id(601),'Modelo local BMA',true),(pg_temp.mc_id(602),'Modelo local BRJ',true);
+insert into rm_private.workshop_catalog_ownership(object_kind,object_id,workshop_id)
+ select 'form_model',pg_temp.mc_id(600+n),pg_temp.mc_id(n) from generate_series(1,2)n;
+insert into public.rm_celulas_projeto(id,projeto_id,celula_id,visibilidade,posicao,status,forms_ids)
+ select pg_temp.mc_id(400+n),pg_temp.mc_id(300+n),pg_temp.mc_id(case n when 2 then 102 else 101 end),true,n,
+  case when n=28 then 'em_dia' else 'pendente' end::public.rm_status_cel_proj_enum,
+  case n when 1 then array[pg_temp.mc_id(601)] when 2 then array[pg_temp.mc_id(602)] else '{}' end from generate_series(1,28)n;
+insert into public.rm_celulas_projeto(id,projeto_id,celula_id,visibilidade,posicao)
+ values(pg_temp.mc_id(499),pg_temp.mc_id(301),pg_temp.mc_id(103),true,1);
+insert into public.rm_questoes(id,form_id,indice,enunciado,tipo,obrigatorio) values
+ (pg_temp.mc_id(701),pg_temp.mc_id(601),1,'Pergunta local','escolha__nica',true),
+ (pg_temp.mc_id(702),pg_temp.mc_id(602),1,'Pergunta BRJ','texto_curto',true),
+ (pg_temp.mc_id(703),pg_temp.mc_id(601),2,'Cliente','cliente',true),
+ (pg_temp.mc_id(704),pg_temp.mc_id(601),3,'Colaborador','colaborador',true);
+insert into public.rm_itens_questoes(id,form_id,questao_id,indice,descricao) values
+ (pg_temp.mc_id(711),null,pg_temp.mc_id(701),1,'Opção histórica com vínculo pela pergunta');
+insert into public.rm_registros_formulario(id,projeto_id,celula_id,form_id) values
+ (pg_temp.mc_id(721),pg_temp.mc_id(301),pg_temp.mc_id(101),pg_temp.mc_id(601)),
+ (pg_temp.mc_id(722),pg_temp.mc_id(301),pg_temp.mc_id(103),pg_temp.mc_id(601));
+insert into public.rm_respostas(id,registro_formulario_id,questao_id,resposta) values
+ (pg_temp.mc_id(731),pg_temp.mc_id(721),pg_temp.mc_id(701),'Resultado local'),
+ (pg_temp.mc_id(732),pg_temp.mc_id(722),pg_temp.mc_id(701),'Resultado de outra célula');
+insert into public.rm_fotos(id,projeto_id,celula_id,celula_projeto_id,categoria_foto,titulo,foto_url) values
+ (pg_temp.mc_id(801),pg_temp.mc_id(301),pg_temp.mc_id(101),pg_temp.mc_id(401),'obrigat_ria','Foto requerida',null),
+ (pg_temp.mc_id(802),pg_temp.mc_id(301),pg_temp.mc_id(103),pg_temp.mc_id(499),'complementar','Vista frontal','https://example.invalid/photo.jpg'),
+ (pg_temp.mc_id(803),pg_temp.mc_id(301),pg_temp.mc_id(103),pg_temp.mc_id(499),'complementar','Outra célula','https://example.invalid/shared.jpg');
+insert into public.rm_aprovacoes_etapas(id,projeto_id,celula_origem_id,celula_projeto_id,status)
+ values(pg_temp.mc_id(901),pg_temp.mc_id(301),pg_temp.mc_id(101),pg_temp.mc_id(401),'nulo');
+
+do $verify$
+declare first_list jsonb; base jsonb; pack jsonb; sections text[]:=array['project','forms','gallery','comments','documents','offline']; mode text;
+begin
+ perform pg_temp.mc_check(has_function_privilege('service_role','public.rm_mobile_workshop_project_cache_v1(uuid,uuid,text,jsonb,text,uuid,uuid,integer,text,text,text)','execute')
+  and not has_function_privilege('anon','public.rm_mobile_workshop_project_cache_v1(uuid,uuid,text,jsonb,text,uuid,uuid,integer,text,text,text)','execute')
+  and not has_function_privilege('authenticated','public.rm_mobile_workshop_project_cache_v1(uuid,uuid,text,jsonb,text,uuid,uuid,integer,text,text,text)','execute'),'cache RPC is private to validated server');
+ first_list:=pg_temp.mc_read(1,'list',101,null,1);
+ perform pg_temp.mc_check(first_list->>'cell_name'='Célula local 1' and first_list->'total'='27'::jsonb
+  and jsonb_array_length(first_list->'items')=25 and not (first_list->'items'->0?'tables')
+  and first_list->'items'->0->>'front_photo_url'='https://example.invalid/photo.jpg'
+  and first_list->'items'->0->'pending_approval'='true'::jsonb,'page is a bounded projection with front reference and approval summary');
+ perform pg_temp.mc_check(jsonb_array_length(pg_temp.mc_read(1,'list',101,null,2)->'items')=2
+  and pg_temp.mc_read(1,'list',101,null,1,'além da primeira página','em_dia')->'items'->0->>'project_id'=pg_temp.mc_id(328)::text
+  and char_length(pg_temp.mc_read(1,'list',101,328,1)->'items'->0->>'equipment')=1000
+  and pg_temp.mc_read(1,'list',101,null,1,null,'waiting')->'total'='1'::jsonb,'search and status filter the whole cell before projecting a bounded summary');
+ perform pg_temp.mc_check(pg_temp.mc_read(1,'list',101,328,1)->'total'='1'::jsonb
+  and pg_temp.mc_read(1,'list',101,302,1) is null and pg_temp.mc_read(1,'list',102,null,1) is null
+  and pg_temp.mc_read(2,'list',102,null,1)->'items'->0->>'project_id'=pg_temp.mc_id(302)::text,'exact lookup and BRJ list enforce current office');
+ foreach mode in array sections loop
+  perform pg_temp.mc_check(pg_temp.mc_read(1,mode,101,302) is null and pg_temp.mc_read(1,mode,103,301) is null
+   and pg_temp.mc_read(2,mode,102,301) is null and pg_temp.mc_read(2,mode,102,302)->'tables'->'rm_projetos'->0->>'id'=pg_temp.mc_id(302)::text,
+   mode||' enforces workshop and operator cell allocation');
+ end loop;
+ base:=pg_temp.mc_read(1,'project',101,301);
+ perform pg_temp.mc_check(not (base->'tables'?'rm_respostas') and not (base->'tables'?'rm_fotos')
+  and not (base->'tables'?'rm_documentos') and base->'tables'->'rm_aprovacoes_etapas'->0->>'id'=pg_temp.mc_id(901)::text,
+  'base details do not include unrelated sections');
+ pack:=pg_temp.mc_read(1,'offline',101,301);
+ perform pg_temp.mc_check(pack->>'revision'~'^[a-f0-9]{64}$' and pack->'unchanged'='false'::jsonb
+  and jsonb_array_length(pack->'tables'->'rm_forms')=1 and jsonb_array_length(pack->'tables'->'rm_fotos')=3
+  and pack->'tables'->'rm_fotos'->0->>'id'=pg_temp.mc_id(801)::text and pack->'tables'->'rm_fotos'->0->'foto_url'='null'::jsonb
+  and pack->'tables'->'rm_fotos'->1->>'celula_nome'='Célula local 3'
+  and pack->'tables'->'rm_itens_questoes'->0->>'form_id'=pg_temp.mc_id(601)::text
+  and jsonb_array_length(pack->'tables'->'rm_respostas')=1 and pack->'tables'->'rm_respostas'->0->>'resposta'='Resultado local'
+  and pack->'tables'->'rm_docs'='[]'::jsonb
+  and pack->'tables'->'rm_comentarios'='[]'::jsonb and not (pack->'tables'->'rm_users'->0?'matricula'),
+  'offline snapshot includes complete local requirements, lineage, redacted users and authoritative empties');
+ perform pg_temp.mc_check(jsonb_array_length(base->'tables'->'rm_clientes')=1 and jsonb_array_length(base->'tables'->'rm_users')=1
+  and pack->'tables'->'rm_clientes' @> jsonb_build_array(jsonb_build_object('id',pg_temp.mc_id(203)))
+  and pack->'tables'->'rm_users' @> jsonb_build_array(jsonb_build_object('id',pg_temp.mc_id(43)))
+  and not (pack->'tables'->'rm_clientes' @> jsonb_build_array(jsonb_build_object('id',pg_temp.mc_id(202))))
+  and not (pack->'tables'->'rm_users' @> jsonb_build_array(jsonb_build_object('id',pg_temp.mc_id(42)))),
+  'client and collaborator questions have authorized choices offline without leaking another office');
+ perform pg_temp.mc_check(pg_temp.mc_read(1,'offline',101,301,null,null,null,pack->>'revision')->'unchanged'='true'::jsonb
+  and pg_temp.mc_read(1,'offline',101,301,null,null,null,pack->>'revision')->'tables'='{}'::jsonb
+  and pg_temp.mc_read(1,'forms',101,301,null,null,null,pack->>'revision')->'unchanged'='false'::jsonb,
+  'revision binds complete unchanged data to one section');
+ insert into public.rm_comentarios(id,projeto_id,celula_id,cadastrado_por_id,evento)
+  values(pg_temp.mc_id(911),pg_temp.mc_id(301),pg_temp.mc_id(101),pg_temp.mc_id(41),'Comentário local');
+ perform pg_temp.mc_check(pg_temp.mc_read(1,'offline',101,301)->>'revision'<>pack->>'revision'
+  and pg_temp.mc_read(1,'comments',101,301)->'tables'->'rm_comentarios'->0->>'evento'='Comentário local'
+  and pg_temp.mc_read(1,'project',101,301)->>'revision'=base->>'revision','comment refresh changes only the relevant snapshots');
+end
+$verify$;
+
+select 'PASS: scoped Android summaries, section hydration and offline project snapshots' result;
+rollback;

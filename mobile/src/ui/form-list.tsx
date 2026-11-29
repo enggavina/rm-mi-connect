@@ -6,19 +6,23 @@ import { Badge, Button, Card, Field, Notice, Screen, s } from './components';
 import { label } from '../domain/forms';
 import { assignedForms } from '../domain/journey';
 import { JourneyUnavailable, journeyLabel, projectHref, useJourney } from './journey';
+import { ProjectRefreshNotice, projectRows } from './project-cache';
 
 export function FormList({ peritagem = false, projectId, cellId }: { peritagem?: boolean; projectId?: string; cellId?: string }) {
-  const { context, error } = useJourney(cellId, projectId);
-  const forms = useRows('rm_forms'); const records = useRows('rm_registros_formulario', { field: 'projeto_id', value: projectId });
+  const { context, error, retry, snapshot, legacy } = useJourney(cellId, projectId, 'forms');
+  const forms = useRows('rm_forms', undefined, legacy);
+  const records = useRows('rm_registros_formulario', { field: 'projeto_id', value: projectId }, legacy);
   const [search, setSearch] = useState('');
-  if (!context.ok) return <JourneyUnavailable context={context} error={error} title="Selecione um projeto" />;
+  if (!context.ok) return <JourneyUnavailable context={context} error={error} retry={retry} title="Selecione um projeto" />;
   const matches = (text: string) => text.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
-  const assigned = assignedForms(context.allocation, forms.rows).filter(form => !peritagem || form.tipo === 'peritagem');
+  const formRows = projectRows(snapshot, 'rm_forms', forms.rows);
+  const assigned = assignedForms(context.allocation, formRows).filter(form => !peritagem || form.tipo === 'peritagem');
   const ids = new Set(assigned.map(form => form.id));
   const available = assigned.filter(form => matches(`${form.titulo ?? ''} ${form.descricao ?? ''}`));
-  const submitted = records.rows.filter(record => record.projeto_id === projectId && record.celula_id === cellId && ids.has(record.form_id) && matches(`${record.descricao ?? ''} ${record.numero_projeto_rm ?? ''} ${record.codigo_text ?? ''} ${forms.rows.find(form => form.id === record.form_id)?.titulo ?? ''}`))
+  const submitted = projectRows(snapshot, 'rm_registros_formulario', records.rows).filter(record => record.projeto_id === projectId && record.celula_id === cellId && ids.has(record.form_id) && matches(`${record.descricao ?? ''} ${record.numero_projeto_rm ?? ''} ${record.codigo_text ?? ''} ${formRows.find(form => form.id === record.form_id)?.titulo ?? ''}`))
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   return <Screen title={peritagem ? 'Peritagem' : 'Formulários do projeto'} eyebrow={journeyLabel(context)} backHref={projectHref(context)} backLabel="Detalhe do projeto" subtitle="Modelos vinculados a este projeto e célula, com seus registros e revisões.">
+    {retry && <ProjectRefreshNotice error={error} cached={!!snapshot} retry={retry} />}
     {!context.canEdit && <Notice error>{context.allocation.motivo_bloqueio || 'Execução bloqueada pelo planejamento. Os registros continuam disponíveis para consulta.'}</Notice>}
     <Field label="Buscar formulário ou registro" value={search} onChangeText={setSearch} />
     {(forms.error || records.error) && <Notice error>{forms.error || records.error}</Notice>}
@@ -28,7 +32,7 @@ export function FormList({ peritagem = false, projectId, cellId }: { peritagem?:
     <Text style={s.h2}>Registros enviados</Text>
     {!submitted.length && <Notice>Nenhum registro encontrado para estes formulários no catálogo local.</Notice>}
     {submitted.map(record => <Card key={record.id}>
-      <Badge text={label(record.status)} alert={record.status === 'direcionado'} /><Text style={s.h2}>{record.descricao || forms.rows.find(form => form.id === record.form_id)?.titulo || 'Formulário'}{record.codigo_text ? ` · ${record.codigo_text}` : ''}</Text>
+      <Badge text={label(record.status)} alert={record.status === 'direcionado'} /><Text style={s.h2}>{record.descricao || formRows.find(form => form.id === record.form_id)?.titulo || 'Formulário'}{record.codigo_text ? ` · ${record.codigo_text}` : ''}</Text>
       {record.status === 'direcionado' && <Button title="Corrigir revisão" disabled={!context.canEdit} onPress={() => router.push({ pathname: '/revisao-form', params: { registro: record.id, projeto: context.project.id, celula: context.cell.id, modo: 'corrigir' } })} />}
       <Button secondary title="Visualizar respostas" onPress={() => router.push({ pathname: '/revisao-form', params: { registro: record.id, projeto: context.project.id, celula: context.cell.id, modo: 'visualizar' } })} />
     </Card>)}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readWorkshopMedia, workshopMediaCacheKey } from '../src/core/media-workshop';
+import { readWorkshopMedia, readWorkshopMediaThumbnails, workshopMediaCacheKey, workshopMediaThumbnailCacheKey } from '../src/core/media-workshop';
 
 const origin = 'https://example.supabase.co';
 const session = { deviceToken: 'example-device', operatorToken: 'example-operator', workshopId: 'example-workshop' };
@@ -28,5 +28,20 @@ test('native media refuses an unrelated workshop, an unrequested file or direct 
   ];
   for (const entry of entries) {
     await assert.rejects(readWorkshopMedia(session, [reference], origin, async () => Response.json(entry)));
+  }
+});
+
+test('native card previews request and cache a scoped thumbnail separately from its original', async () => {
+  const thumbnail = resolved.replace('/object/sign/', '/render/image/sign/');
+  const previews = await readWorkshopMediaThumbnails(session, [reference], origin, async (_, options) => {
+    assert.deepEqual(JSON.parse(String(options?.body)), { operatorToken: session.operatorToken, urls: [reference], variant: 'thumbnail' });
+    return Response.json({ workshop_id: session.workshopId, files: [{ reference, url: thumbnail }] });
+  });
+  assert.deepEqual([...previews], [[reference, thumbnail]]);
+  assert.notEqual(workshopMediaThumbnailCacheKey('bma', 'one', reference), workshopMediaCacheKey('bma', 'one', reference));
+  assert.notEqual(workshopMediaThumbnailCacheKey('bma', 'one', reference), workshopMediaThumbnailCacheKey('bma', 'two', reference));
+  for (const url of [resolved, thumbnail.replace(origin, 'https://some-other.supabase.co'), `${thumbnail}&width=800`, 'https://legacy.cdn.bubble.io/original.jpg']) {
+    await assert.rejects(readWorkshopMediaThumbnails(session, [reference], origin,
+      async () => Response.json({ workshop_id: session.workshopId, files: [{ reference, url }] })));
   }
 });

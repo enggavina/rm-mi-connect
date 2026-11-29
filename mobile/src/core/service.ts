@@ -17,7 +17,7 @@ import { assertReceivingDraftUnchanged, ReceivingDraftCoordinator, receivingDraf
 import { newReceiving, receivingPayload, restoreReceiving, type Receiving } from '../domain/receiving';
 import { documentFileName, documentType, MAX_DOCUMENT_BYTES, privateDocumentPath } from './document-policy';
 import { prefetchWithSpaceReserve } from './media-cache-policy';
-import { readWorkshopMedia, workshopMediaCacheKey } from './media-workshop';
+import { readWorkshopMedia, readWorkshopMediaThumbnails, workshopMediaCacheKey, workshopMediaThumbnailCacheKey } from './media-workshop';
 import { mediaUploadMime, queuedMediaIntents, queuedWorkshopMediaTransfer, receivingMediaTransfer, sendWorkshopMediaUpload, uploadSubmissionMedia, type AuthorizedMediaTransfer, type MediaIntent } from './media-upload-workshop';
 import { hadPendingAtOfflineObservation, knownConnection, nextSyncRecovery, syncRecoveryKey } from './sync-recovery';
 import { EXECUTION_RPC, executionCacheKey, parseExecutionParams, parseExecutionReceipt, parseExecutionSnapshot, type ExecutionSnapshot } from './execution';
@@ -28,6 +28,11 @@ import { RECEIVING_OPEN_RPC, ReceivingOpeningCoordinator, parseReceivingOpeningS
 import { sendScopedReceiving, sendWorkshopReceivingDraft, type ReceivingDraftCommand } from './receiving-workshop';
 import { canonicalJson, isConnectivityError, isLocalUri, outboundFailureDelay, OutboundRetryTimer, OutboxSender, replaceMedia, resolveMutationMedia, uploadThenMutate, validateAnswers } from './sync-policy';
 import { startPerformanceTrace } from './performance-trace';
+import { fetchProjectPage, fetchProjectSnapshot, OFFLINE_PROJECT_FRESH_MS, projectPageKey, ProjectCacheReadError,
+  type ProjectOfflineStatus, type ProjectPage, type ProjectPageQuery, type ProjectSection, type ProjectSnapshot } from './project-cache';
+import { cellIsDenied, denyCell, denyProject, loadProjectPage, loadStoredSection, projectIsDenied, projectIsPinned, pruneProjectCache, setProjectPin,
+  storeProjectPage, storeSection, touchStoredProject, unpreparedPins } from './project-cache-store';
+import { canAccessCell, isActiveProject } from '../domain/journey';
 import { queueMatchesWorkshop, type QueueScope } from './workshop-queue-scope';
 import { WorkshopRestartRequired, workshopDatabaseName } from './workshop-database';
 import { TABLES, RPC_NAMES, type Answer, type AppSnapshot, type Bucket, type CatalogFilter, type CatalogTable, type Draft, type DraftContext, type MediaRow, type Operator, type OutboxRow, type Row, type RpcName } from './types';
@@ -38,6 +43,9 @@ const identifyRpcUrl = `${url.replace(/\/+$/, '')}/rest/v1/rpc/rm_authenticate_o
 const scopedReceiving = process.env.EXPO_PUBLIC_EM_SCOPED_RECEIVING === 'true';
 const scopedOperatorCells = process.env.EXPO_PUBLIC_EM_SCOPED_OPERATOR_CELLS === 'true';
 const scopedCatalog = scopedOperatorCells && process.env.EXPO_PUBLIC_EM_SCOPED_CATALOG === 'true';
+const nativeProjectCache = scopedCatalog && process.env.EXPO_PUBLIC_EM_PROJECT_CACHE === 'true';
+const referenceTables: readonly CatalogTable[] = ['rm_celulas', 'rm_celulas_projeto', 'rm_clientes', 'rm_users', 'rm_tipos_equipamento', 'rm_cadastro_fotos'];
+const legacyProjectSnapshotKey = 'project-cache:legacy-complete';
 const scopedMutations = scopedCatalog && process.env.EXPO_PUBLIC_EM_SCOPED_MUTATIONS === 'true';
 const scopedMedia = scopedCatalog && process.env.EXPO_PUBLIC_EM_SCOPED_MEDIA === 'true';
 const scopedUploads = scopedMedia && scopedMutations && process.env.EXPO_PUBLIC_EM_SCOPED_UPLOADS === 'true';
@@ -80,6 +88,13 @@ class MobileService {
   private scopedDownloads = new Map<string, Promise<string>>();
   private commentPull: Promise<void> = Promise.resolve();
   private catalogRevision = 0;
+  private projectCacheRevision = 0;
+  private projectServerRevision = 0;
+  private projectPageReads = new Map<string, Promise<ProjectPage>>();
+  private projectSectionReads = new Map<string, Promise<ProjectSnapshot>>();
+  private offlinePrepares = new Map<string, Promise<void>>();
+  private offlineErrors = new Map<string, string>();
+  private resumeOfflinePins?: Promise<void>;
   private receivingDebounce?: ReturnType<typeof setTimeout>;
   private receivingDrafts = new ReceivingDraftCoordinator({
     load: async actor => { await this.database.idle(); return this.readReceivingEntry(this.database.connection(), actor); },
@@ -128,6 +143,10 @@ class MobileService {
   getSnapshot = () => this.snapshot;
   // Autosave, network notices and upload counters do not invalidate catalog reads.
   getCatalogRevision = () => this.snapshot.ready ? this.catalogRevision : -1;
+  get projectCacheEnabled() { return nativeProjectCache && this.snapshot.operator?.workshop_project_cache === true; }
+  getProjectCacheRevision = () => this.projectCacheRevision;
+  getProjectServerRevision = () => this.projectServerRevision;
+  private notifyProjectCache() { this.projectCacheRevision++; this.update({}); }
   private update(patch: Partial<AppSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch, revision: this.snapshot.revision + 1 };
     this.listeners.forEach(listener => listener());
@@ -149,7 +168,11 @@ class MobileService {
     this.localWorkshop = workshop;
     await FileSystem.makeDirectoryAsync(mediaDirectory, { intermediates: true });
     this.tabletUserId = await secureStorage.getItem('rm.device.rm_user');
-    this.update({ sessionUserId: owner, lastSync: await this.database.local<string>('last_sync') });
+    const lastSync = await this.database.local<string>('last_sync');
+    if (nativeProjectCache && await this.database.local(legacyProjectSnapshotKey) === null) {
+      await this.database.saveLocal(legacyProjectSnapshotKey, lastSync ?? false);
+    }
+    this.update({ sessionUserId: owner, lastSync });
     if (this.snapshot.configured) {
       this.client = createClient(url, anonKey, {
         auth: { storage: secureStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
@@ -190,6 +213,7 @@ class MobileService {
   private scheduleSync() {
     this.scheduleOutbound();
     this.scheduleCatalog();
+    if (this.snapshot.online && this.projectCacheEnabled) this.resumeProjectPins();
   }
   private scheduleOutbound() {
     void this.requestOutbound().catch(error => this.update({ error: errorText(error) }));
@@ -327,8 +351,204 @@ class MobileService {
     return this.visibleCatalogRows(table, rows);
   };
 
+  private async projectScope(cellId?: string) {
+    if (!this.projectCacheEnabled) throw new ProjectCacheReadError(503);
+    const operator = this.actor();
+    const scope = await this.operatorWorkshop();
+    const assertCurrent = () => {
+      scope.assertCurrent();
+      if (!this.projectCacheEnabled || cellId && !canAccessCell(this.snapshot.operator, cellId)) throw new ProjectCacheReadError(403);
+    };
+    if (scope.actor !== operator.operador_id) throw new ProjectCacheReadError(403);
+    assertCurrent();
+    return { ...scope, assertCurrent };
+  }
+
+  async cachedProjectPage(query: ProjectPageQuery): Promise<ProjectPage | null> {
+    const scope = await this.projectScope(query.cellId);
+    if (await cellIsDenied(this.database.connection(), scope, query.cellId)) throw new ProjectCacheReadError(403);
+    const page = await loadProjectPage(this.database.connection(), scope, query, !this.snapshot.online);
+    scope.assertCurrent();
+    return page;
+  }
+
+  async refreshProjectPage(query: ProjectPageQuery): Promise<ProjectPage> {
+    const scope = await this.projectScope(query.cellId);
+    if (!this.snapshot.online) throw new ProjectCacheReadError(503);
+    const epoch = this.projectServerRevision;
+    const key = JSON.stringify([scope.token, query.cellId, projectPageKey(query), epoch]);
+    const active = this.projectPageReads.get(key);
+    if (active) return active;
+    const startedAt = Date.now();
+    const work = (async () => {
+      const session = await this.projectNetworkScope(scope);
+      try {
+        const page = await fetchProjectPage(session, query);
+        scope.assertCurrent();
+        if (epoch !== this.projectServerRevision) throw new ProjectCacheReadError(503);
+        await this.database.write(async db => {
+          scope.assertCurrent();
+          if (epoch !== this.projectServerRevision) throw new ProjectCacheReadError(503);
+          if (query.projectId && !page.items.length) await denyProject(db, scope, query.cellId, query.projectId, startedAt);
+          await storeProjectPage(db, scope, query, page, startedAt);
+          scope.assertCurrent();
+        });
+        this.notifyProjectCache();
+        return page;
+      } catch (error) {
+        if (epoch === this.projectServerRevision) await this.rememberProjectDenial(scope, query.cellId, query.projectId, startedAt, error);
+        throw error;
+      }
+    })().finally(() => this.projectPageReads.delete(key));
+    this.projectPageReads.set(key, work);
+    return work;
+  }
+
+  async readProjectSection(cellId: string, projectId: string, section: ProjectSection): Promise<ProjectSnapshot | null> {
+    const scope = await this.projectScope(cellId);
+    if (await cellIsDenied(this.database.connection(), scope, cellId)) throw new ProjectCacheReadError(403);
+    const stored = await loadStoredSection(this.database.connection(), scope, cellId, projectId, section);
+    scope.assertCurrent();
+    if (!stored) return null;
+    if (Date.now() - stored.accessedAt > 60_000) {
+      void this.database.write(db => touchStoredProject(db, scope, cellId, projectId, Date.now())).catch(() => undefined);
+    }
+    return stored.snapshot;
+  }
+
+  async refreshProjectSection(cellId: string, projectId: string, section: ProjectSection): Promise<ProjectSnapshot> {
+    const scope = await this.projectScope(cellId);
+    if (!this.snapshot.online) throw new ProjectCacheReadError(503);
+    const epoch = this.projectServerRevision;
+    const key = JSON.stringify([scope.token, cellId, projectId, section, epoch]);
+    const active = this.projectSectionReads.get(key);
+    if (active) return active;
+    const startedAt = Date.now();
+    const work = (async () => {
+      const previous = await loadStoredSection(this.database.connection(), scope, cellId, projectId, section, true);
+      const session = await this.projectNetworkScope(scope);
+      try {
+        const snapshot = await fetchProjectSnapshot(session, cellId, projectId, section, previous?.snapshot);
+        scope.assertCurrent();
+        if (epoch !== this.projectServerRevision) throw new ProjectCacheReadError(503);
+        await this.database.write(async db => {
+          scope.assertCurrent();
+          if (epoch !== this.projectServerRevision) throw new ProjectCacheReadError(503);
+          await storeSection(db, scope, snapshot, startedAt);
+          if (snapshot !== previous?.snapshot) await pruneProjectCache(db, scope, cellId, projectId);
+          scope.assertCurrent();
+        });
+        this.notifyProjectCache();
+        return snapshot;
+      } catch (error) {
+        if (epoch === this.projectServerRevision) await this.rememberProjectDenial(scope, cellId, projectId, startedAt, error);
+        throw error;
+      }
+    })().finally(() => this.projectSectionReads.delete(key));
+    this.projectSectionReads.set(key, work);
+    return work;
+  }
+
+  private async rememberProjectDenial(scope: OperatorWorkshop, cellId: string, projectId: string | undefined, checkedAt: number, error: unknown) {
+    if (!(error instanceof ProjectCacheReadError) || error.status !== 403 && error.status !== 404) return;
+    await this.database.write(db => {
+      scope.assertCurrent();
+      return projectId ? denyProject(db, scope, cellId, projectId, checkedAt) : denyCell(db, scope, cellId, checkedAt);
+    });
+    this.notifyProjectCache();
+  }
+
+  private async projectNetworkScope(scope: OperatorWorkshop): Promise<CatalogSession> {
+    const session = await this.syncSession(scope.owner);
+    scope.assertCurrent();
+    return { deviceToken: session.access_token, operatorId: scope.actor, operatorToken: scope.token, workshopId: scope.workshop };
+  }
+
+  private projectPreparationKey(scope: OperatorWorkshop, cellId: string, projectId: string) {
+    return JSON.stringify([scope.workshop, scope.actor, cellId, projectId]);
+  }
+
+  async projectOfflineStatus(cellId: string, projectId: string): Promise<ProjectOfflineStatus> {
+    const scope = await this.projectScope(cellId);
+    const key = this.projectPreparationKey(scope, cellId, projectId);
+    const db = this.database.connection();
+    const [pinned, saved] = await Promise.all([projectIsPinned(db, scope, cellId, projectId), loadStoredSection(db, scope, cellId, projectId, 'offline', true)]);
+    scope.assertCurrent();
+    return { ready: !!saved, pinned, preparing: this.offlinePrepares.has(key), error: this.offlineErrors.get(key) };
+  }
+
+  async prepareProjectOffline(cellId: string, projectId: string, pin = false): Promise<void> {
+    const scope = await this.projectScope(cellId);
+    if (pin) {
+      await this.database.write(db => { scope.assertCurrent(); return setProjectPin(db, scope, cellId, projectId, true, Date.now()); });
+      this.notifyProjectCache();
+    }
+    if (!this.snapshot.online) return;
+    const key = this.projectPreparationKey(scope, cellId, projectId);
+    const active = this.offlinePrepares.get(key);
+    if (active) return active;
+    const work = Promise.resolve().then(async () => {
+      await this.outbox.waitUntilIdle();
+      scope.assertCurrent();
+      if (!this.snapshot.online) return;
+      const previous = await loadStoredSection(this.database.connection(), scope, cellId, projectId, 'offline', true);
+      if (previous && Date.now() - previous.savedAt < OFFLINE_PROJECT_FRESH_MS) return;
+      await this.refreshProjectSection(cellId, projectId, 'offline');
+    }).catch(error => {
+      this.offlineErrors.set(key, error instanceof ProjectCacheReadError ? error.message : 'O projeto ainda está sendo preparado. Confira a conexão e tente novamente.');
+      throw error;
+    }).finally(() => { this.offlinePrepares.delete(key); this.notifyProjectCache(); });
+    this.offlineErrors.delete(key);
+    this.offlinePrepares.set(key, work);
+    this.notifyProjectCache();
+    return work;
+  }
+
+  async unpinProjectOffline(cellId: string, projectId: string): Promise<void> {
+    const scope = await this.projectScope(cellId);
+    await this.database.write(db => { scope.assertCurrent(); return setProjectPin(db, scope, cellId, projectId, false, Date.now()); });
+    this.notifyProjectCache();
+  }
+
+  private resumeProjectPins() {
+    this.resumeOfflinePins ??= this.projectScope().then(async scope => {
+      for (const pin of await unpreparedPins(this.database.connection(), scope)) {
+        scope.assertCurrent();
+        if (!this.snapshot.online || AppState.currentState !== 'active') return;
+        if (canAccessCell(this.snapshot.operator, pin.cell)) await this.prepareProjectOffline(pin.cell, pin.project).catch(() => undefined);
+      }
+    }).catch(() => undefined).finally(() => { this.resumeOfflinePins = undefined; });
+  }
+
+  async legacyProjectAvailable(cellId: string, projectId: string): Promise<boolean> {
+    const scope = await this.projectScope(cellId);
+    const db = this.database.connection();
+    if (await cellIsDenied(db, scope, cellId) || await projectIsDenied(db, scope, cellId, projectId)) return false;
+    const [baseline, project, allocations] = await Promise.all([
+      this.database.local<string | false>(legacyProjectSnapshotKey), this.get('rm_projetos', projectId),
+      this.list('rm_celulas_projeto', { field: 'projeto_id', value: projectId }),
+    ]);
+    scope.assertCurrent();
+    const allocation = allocations.find(row => row.celula_id === cellId && row.visibilidade === true);
+    if (!baseline || !project || !isActiveProject(project) || !allocation
+      || !(Date.parse(project.updated_at) <= Date.parse(baseline)) || !(Date.parse(allocation.updated_at) <= Date.parse(baseline))) return false;
+    const models = Array.isArray(allocation.forms_ids) ? allocation.forms_ids as string[] : [];
+    const present = await Promise.all(models.map(id => this.database.get('rm_forms', id)));
+    scope.assertCurrent();
+    return present.every(Boolean);
+  }
+
+  async resolveProjectQr(cellId: string, projectId: string): Promise<boolean> {
+    if (this.snapshot.online) {
+      const page = await this.refreshProjectPage({ cellId, projectId, page: 1 });
+      return page.items.length === 1 && page.items[0].project_id === projectId;
+    }
+    return !!await this.readProjectSection(cellId, projectId, 'offline') || this.legacyProjectAvailable(cellId, projectId);
+  }
+
   async refreshComments(): Promise<void> {
     if (!this.snapshot.online || !this.snapshot.ready || !this.client) return;
+    if (this.projectCacheEnabled) return;
     if (!scopedCatalog) return this.sync();
     const scope = await this.operatorWorkshop();
     const { data, error } = await this.supabase().auth.getSession();
@@ -512,8 +732,22 @@ class MobileService {
     }
     return this.snapshot.operator;
   }
+  private async draftProjectSection(context: DraftContext): Promise<ProjectSnapshot | null> {
+    if (!this.projectCacheEnabled) return null;
+    const snapshot = await this.readProjectSection(context.celula_id, context.projeto_id, 'forms');
+    if (!snapshot) {
+      if (await this.legacyProjectAvailable(context.celula_id, context.projeto_id)) return null;
+      throw new Error('Abra o formulário com conexão para carregar as perguntas. Seu rascunho foi preservado.');
+    }
+    const allocation = snapshot.tables.rm_celulas_projeto?.find(row => row.celula_id === context.celula_id && row.projeto_id === context.projeto_id && row.visibilidade);
+    if (!Array.isArray(allocation?.forms_ids) || !allocation.forms_ids.includes(context.form_id)) {
+      throw new Error('Este formulário não está vinculado ao projeto nesta célula. O rascunho foi preservado.');
+    }
+    return snapshot;
+  }
   async startNewDraft(context: DraftContext): Promise<Draft> {
     const actor = this.actor();
+    await this.draftProjectSection(context);
     await this.database.write(async db => {
       const old = await db.getFirstAsync<{draft_id: string; status: string}>('SELECT draft_id,status FROM local_form_drafts WHERE projeto_id=? AND celula_id=? AND form_id=? AND operador_id=?', context.projeto_id, context.celula_id, context.form_id, actor.operador_id);
       if (old && old.status !== 'synced') throw new Error('Conclua e sincronize o rascunho atual antes de iniciar outro preenchimento.');
@@ -523,9 +757,12 @@ class MobileService {
   }
   async getDraft(context: DraftContext): Promise<Draft> {
     const actor = this.actor();
+    const snapshot = await this.draftProjectSection(context);
     const db = this.database.connection();
     let draft = await db.getFirstAsync<Omit<Draft, 'answers'>>('SELECT d.*, c.registro_formulario_id FROM local_form_drafts d LEFT JOIN local_draft_context c USING(draft_id) WHERE projeto_id=? AND celula_id=? AND form_id=? AND operador_id=?', context.projeto_id, context.celula_id, context.form_id, actor.operador_id);
-    const sourceRecord = context.registro_formulario_id ? await this.get('rm_registros_formulario', context.registro_formulario_id) : null;
+    const sourceRecord = context.registro_formulario_id ? snapshot
+      ? snapshot.tables.rm_registros_formulario?.find(record => record.id === context.registro_formulario_id)
+      : await this.get('rm_registros_formulario', context.registro_formulario_id) : null;
     const sourceVersion = draft ? await this.database.local<string>(`draft_version:${draft.draft_id}`) : null;
     const newRevisionCycle = draft?.status === 'synced' && sourceRecord?.status === 'direcionado' && sourceRecord.updated_at !== sourceVersion;
     if (draft && ((draft.registro_formulario_id ?? null) !== (context.registro_formulario_id ?? null) || newRevisionCycle)) {
@@ -544,7 +781,9 @@ class MobileService {
       if (sourceRecord) await this.database.saveLocal(`draft_version:${id}`, sourceRecord.updated_at);
       if (context.registro_formulario_id) {
         // Historical snapshots without a surviving question are read-only; they never become editable drafts.
-        const originals = (await this.list('rm_respostas', { field: 'registro_formulario_id', value: context.registro_formulario_id })).filter(r => typeof r.questao_id === 'string' && !!r.questao_id);
+        const remote = snapshot ? (snapshot.tables.rm_respostas ?? []).filter(r => r.registro_formulario_id === context.registro_formulario_id)
+          : await this.list('rm_respostas', { field: 'registro_formulario_id', value: context.registro_formulario_id });
+        const originals = remote.filter(r => typeof r.questao_id === 'string' && !!r.questao_id);
         for (const r of originals) await this.saveAnswer(id, { ...r, resposta_id: r.id, is_na: r.resposta === 'N/A' } as unknown as Answer);
       }
     }
@@ -574,7 +813,10 @@ class MobileService {
     if (!row) throw new Error('Rascunho não encontrado.');
     const draft = await this.getDraft(row);
     if (draft.status !== 'in_progress') return draft.client_submission_id;
-    const questions = await this.list('rm_questoes', { field: 'form_id', value: draft.form_id });
+    const snapshot = await this.draftProjectSection(draft);
+    const questions = snapshot ? (snapshot.tables.rm_questoes ?? []).filter(question => question.form_id === draft.form_id)
+      : await this.list('rm_questoes', { field: 'form_id', value: draft.form_id });
+    if (!questions.length) throw new Error('As perguntas do formulário ainda não estão disponíveis. O rascunho foi preservado.');
     const recordId = revisionRecordId ?? draft.registro_formulario_id;
     const submittedAnswers = recordId ? draft.answers.filter(a => a.revisar === true) : draft.answers;
     const submittedQuestions = recordId ? questions.filter(q => submittedAnswers.some(a => a.questao_id === q.id)) : questions;
@@ -903,6 +1145,36 @@ class MobileService {
     if (cached || !scopedMedia) return cached ?? uri;
     return uri && this.snapshot.online ? this.downloadAuthorizedMedia(uri) : '';
   }
+  async getMediaThumbnail(reference: string): Promise<string> {
+    if (!reference || !FileSystem.cacheDirectory) return '';
+    const scope = await this.projectScope();
+    const key = workshopMediaThumbnailCacheKey(scope.workshop, scope.actor, reference);
+    const active = this.scopedDownloads.get(key);
+    if (active) return active;
+    const work = (async () => {
+      const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, key);
+      const target = `${FileSystem.cacheDirectory}em-project-thumbnail-${hash}.jpg`;
+      const cached = await FileSystem.getInfoAsync(target);
+      scope.assertCurrent();
+      if (cached.exists && cached.size > 0) return target;
+      if (!this.snapshot.online) return '';
+      await this.outbox.waitUntilIdle();
+      const session = await this.projectNetworkScope(scope);
+      const original = (await readWorkshopMediaThumbnails(session, [reference], url)).get(reference);
+      if (!original) return '';
+      scope.assertCurrent();
+      const partial = `${target}.part`;
+      try {
+        const result = await FileSystem.downloadAsync(original, partial);
+        if (result.status < 200 || result.status >= 300) return '';
+        scope.assertCurrent();
+        await FileSystem.moveAsync({ from: partial, to: target });
+        return target;
+      } finally { await FileSystem.deleteAsync(partial, { idempotent: true }).catch(() => undefined); }
+    })().finally(() => this.scopedDownloads.delete(key));
+    this.scopedDownloads.set(key, work);
+    return work;
+  }
   async sync(force = false): Promise<void> {
     if (force) return this.retryOutbound();
     await Promise.all([this.requestOutbound(), this.refreshCatalog()]);
@@ -969,9 +1241,12 @@ class MobileService {
         if (!operatorToken || !operatorId || !workshopId || this.operatorToken !== operatorToken) throw new Error('Identifique o operador antes de sincronizar o catálogo.');
         catalogSession = { deviceToken: session.access_token, operatorToken, operatorId, workshopId };
       }
-      await this.pull(catalogSession);
+      const scopedProjects = !!catalogSession && this.projectCacheEnabled;
+      if (catalogSession && scopedProjects) await this.pullProjectReferences(catalogSession);
+      else await this.pull(catalogSession);
       const at = timestamp();
       await this.database.saveLocal('last_sync', at);
+      if (nativeProjectCache && !scopedProjects) await this.database.saveLocal(legacyProjectSnapshotKey, at);
       this.update({ lastSync: at });
     } catch (error) {
       this.update({ error: errorText(error) });
@@ -1244,6 +1519,7 @@ class MobileService {
           }
         });
         trace.finish('success', queueAge);
+        if (this.projectCacheEnabled) this.projectServerRevision++;
         this.update({});
         await secureStorage.removeItem(row.token_key).catch(() => undefined);
         if (row.rpc_name === 'rm_add_cell_comment_v1') void this.refreshComments().catch(() => undefined);
@@ -1341,6 +1617,15 @@ class MobileService {
       this.catalogRevision++;
       this.update({});
     }
+  }
+  private async pullProjectReferences(scope: CatalogSession) {
+    try {
+      for (const table of referenceTables) {
+        await this.outbox.waitUntilIdle();
+        if (!this.snapshot.online || this.operatorToken !== scope.operatorToken || !this.projectCacheEnabled) return;
+        await this.pullWorkshopCatalog(table, scope);
+      }
+    } finally { this.catalogRevision++; this.update({}); }
   }
   private async pullWorkshopCatalog(table: CatalogTable, scope: CatalogSession) {
     const personal = operatorScopedCatalogTable(table);

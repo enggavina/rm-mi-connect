@@ -9,6 +9,7 @@ import { useQueue } from '../src/ui/queue';
 import { useActionDraft } from '../src/ui/action-draft';
 import { Badge, Button, Card, Field, Notice, Screen, s } from '../src/ui/components';
 import { JourneyUnavailable, journeyLabel, projectHref, useJourney } from '../src/ui/journey';
+import { ProjectRefreshNotice, projectRows } from '../src/ui/project-cache';
 
 function ApprovalCard({ stage, context, cells, users, queue, queueReady }: { stage: Row; context: Extract<JourneyContext, { ok: true }>; cells: Row[]; users: Row[]; queue: OutboxRow[]; queueReady: boolean }) {
   const app = useApp();
@@ -43,14 +44,19 @@ function ApprovalCard({ stage, context, cells, users, queue, queueReady }: { sta
 
 export default function Aprovacao() {
   const { celula, projeto } = useLocalSearchParams<{ celula?: string; projeto?: string }>();
-  const { context, error } = useJourney(celula, projeto); const stages = useRows('rm_aprovacoes_etapas'); const cells = useRows('rm_celulas'); const logs = useRows('rm_logs_aprovacao'); const users = useRows('rm_users'); const queue = useQueue();
-  if (!context.ok) return <JourneyUnavailable context={context} error={error} title="Selecione um projeto" />;
-  const rows = cellProjectStages(context.allocation, stages.rows); const history = cellProjectLogs(context.allocation, logs.rows);
+  const { context, error, retry, snapshot, legacy } = useJourney(celula, projeto);
+  const stages = useRows('rm_aprovacoes_etapas', undefined, legacy); const cells = useRows('rm_celulas', undefined, legacy);
+  const logs = useRows('rm_logs_aprovacao', undefined, legacy); const users = useRows('rm_users', undefined, legacy); const queue = useQueue();
+  if (!context.ok) return <JourneyUnavailable context={context} error={error} retry={retry} title="Selecione um projeto" />;
+  const rows = cellProjectStages(context.allocation, projectRows(snapshot, 'rm_aprovacoes_etapas', stages.rows));
+  const history = cellProjectLogs(context.allocation, projectRows(snapshot, 'rm_logs_aprovacao', logs.rows));
+  const cellRows = projectRows(snapshot, 'rm_celulas', cells.rows); const userRows = projectRows(snapshot, 'rm_users', users.rows);
   return <Screen title="Aprovações da célula" eyebrow={journeyLabel(context)} backHref={projectHref(context)} backLabel="Detalhe do projeto" subtitle="Consulte as decisões e as ações disponíveis para esta etapa.">
+    {retry && <ProjectRefreshNotice error={error} cached={!!snapshot} retry={retry} />}
     {(stages.error || logs.error || queue.error) && <Notice error>{stages.error || logs.error || queue.error}</Notice>}
     {!rows.length && <Notice>Nenhuma etapa de aprovação configurada para esta célula no projeto.</Notice>}
-    {rows.map(stage => <ApprovalCard key={stage.id} stage={stage} context={context} cells={cells.rows} users={users.rows} queue={queue.rows} queueReady={queue.ready} />)}
+    {rows.map(stage => <ApprovalCard key={stage.id} stage={stage} context={context} cells={cellRows} users={userRows} queue={queue.rows} queueReady={queue.ready} />)}
     <Text style={s.h2}>Histórico de decisões</Text>{!history.length && <Notice>Nenhum registro de aprovação no catálogo local para esta célula.</Notice>}
-    {history.map(log => <Card key={log.id}><Badge text={label(log.status_aprovacao)} /><Text style={s.body}>{users.rows.find(user => user.id === log.aprovador_id)?.nome || 'Aprovador registrado'}</Text><Text style={s.muted}>{new Date(log.data_aprovacao || log.created_at).toLocaleString('pt-BR')}</Text></Card>)}
+    {history.map(log => <Card key={log.id}><Badge text={label(log.status_aprovacao)} /><Text style={s.body}>{userRows.find(user => user.id === log.aprovador_id)?.nome || 'Aprovador registrado'}</Text><Text style={s.muted}>{new Date(log.data_aprovacao || log.created_at).toLocaleString('pt-BR')}</Text></Card>)}
   </Screen>;
 }

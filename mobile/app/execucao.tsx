@@ -17,7 +17,8 @@ type ReviewDraft = { id: string; params: ExecutionParams; attempted: boolean };
 
 export default function Execucao() {
   const params = useLocalSearchParams<{ celula?: string; projeto?: string; allocation?: string }>();
-  const app = useApp(), focused = useRouteFocused(), allocations = useRows('rm_celulas_projeto');
+  const app = useApp(), focused = useRouteFocused();
+  const allocations = useRows('rm_celulas_projeto', { field: 'projeto_id', value: params.projeto }, !params.allocation);
   const allocationId = params.allocation || allocations.rows.find(row => row.projeto_id === params.projeto && row.celula_id === params.celula && !row.retirada)?.id;
   const owner = app.sessionUserId, actorId = app.operator?.operador_id, key = `${owner}:${actorId}:${allocationId}`;
   const [view, setView] = useState<ExecutionLocalView | null>(null), [loadedKey, setLoadedKey] = useState('');

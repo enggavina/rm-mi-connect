@@ -11,15 +11,16 @@ export default function Celula() {
   const { width } = useWindowDimensions();
   const app = useApp();
   const [loadDetails, setLoadDetails] = useState(false);
+  const loadLegacyDetails = loadDetails && !service.projectCacheEnabled;
   const confirmedCells = app.operator?.workshop_cells_confirmed === true;
   const cells = useRows('rm_celulas', undefined, !confirmedCells || loadDetails);
-  const projects = useRows('rm_projetos', undefined, loadDetails);
-  const allocations = useRows('rm_celulas_projeto', undefined, loadDetails);
+  const projects = useRows('rm_projetos', undefined, loadLegacyDetails);
+  const allocations = useRows('rm_celulas_projeto', undefined, loadLegacyDetails);
   const available = useMemo(() => allowedCells(app.operator, cells.rows), [app.operator, cells.rows]);
   const pendingCells = cellSelectionPending(app.operator, available, cells.loaded);
-  const counts = useMemo(() => projects.loaded && allocations.loaded
+  const counts = useMemo(() => loadLegacyDetails && projects.loaded && allocations.loaded
     ? cellAllocationCounts(available, projects.rows, allocations.rows) : null,
-    [available, projects.loaded, projects.rows, allocations.loaded, allocations.rows]);
+    [loadLegacyDetails, available, projects.loaded, projects.rows, allocations.loaded, allocations.rows]);
   const screenTrace = useRef<ReturnType<typeof startPerformanceTrace> | null>(null);
   useEffect(() => {
     const trace = startPerformanceTrace('operator_screen');

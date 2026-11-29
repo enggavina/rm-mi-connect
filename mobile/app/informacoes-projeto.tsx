@@ -8,6 +8,7 @@ import { indexProjectEquipment, linkedProjectEquipment, projectEquipmentDescript
 import { useRows } from '../src/ui/state';
 import { C, Card, Notice, Screen, s } from '../src/ui/components';
 import { JourneyUnavailable, journeyLabel, projectHref, useJourney } from '../src/ui/journey';
+import { ProjectRefreshNotice, projectRows } from '../src/ui/project-cache';
 
 type Detail = [string, unknown];
 function Details({ title, values, initiallyOpen = false }: { title: string; values: Detail[]; initiallyOpen?: boolean }) {
@@ -21,14 +22,19 @@ const date = (value?: string) => value && !Number.isNaN(Date.parse(value)) ? new
 const fields = (row: Row | undefined, mapping: [string, string][]): Detail[] => mapping.map(([caption, key]) => [caption, row?.[key]]);
 
 export default function InformacoesProjeto() {
-  const { celula, projeto } = useLocalSearchParams<{ celula?: string; projeto?: string }>(); const { context, error } = useJourney(celula, projeto);
-  const clients = useRows('rm_clientes'); const equipment = useRows('rm_equipamentos', { field: 'projeto_id', value: projeto }); const users = useRows('rm_users'); const types = useRows('rm_tipos_equipamento');
-  if (!context.ok) return <JourneyUnavailable context={context} error={error} />;
-  const p = context.project, a = context.allocation; const equipmentIndex = indexProjectEquipment(equipment.loaded && !equipment.error ? equipment.rows : []);
-  const e = linkedProjectEquipment(p, equipmentIndex); const customer = clients.rows.find(row => row.id === p.cliente_id);
-  const person = (id?: string) => users.rows.find(user => user.id === id)?.nome;
-  const typeName = types.rows.find(type => type.id === (p.tipo_equipamento_id || e?.tipo_equipamento_id))?.nome || a.tipo_equipamento_nome_export;
+  const { celula, projeto } = useLocalSearchParams<{ celula?: string; projeto?: string }>();
+  const { context, error, retry, snapshot, legacy } = useJourney(celula, projeto);
+  const clients = useRows('rm_clientes', undefined, legacy); const equipment = useRows('rm_equipamentos', { field: 'projeto_id', value: projeto }, legacy);
+  const users = useRows('rm_users', undefined, legacy); const types = useRows('rm_tipos_equipamento', undefined, legacy);
+  if (!context.ok) return <JourneyUnavailable context={context} error={error} retry={retry} />;
+  const p = context.project, a = context.allocation;
+  const equipmentIndex = indexProjectEquipment(projectRows(snapshot, 'rm_equipamentos', equipment.rows));
+  const e = linkedProjectEquipment(p, equipmentIndex); const customer = projectRows(snapshot, 'rm_clientes', clients.rows).find(row => row.id === p.cliente_id);
+  const userRows = projectRows(snapshot, 'rm_users', users.rows);
+  const person = (id?: string) => userRows.find(user => user.id === id)?.nome;
+  const typeName = projectRows(snapshot, 'rm_tipos_equipamento', types.rows).find(type => type.id === (p.tipo_equipamento_id || e?.tipo_equipamento_id))?.nome || a.tipo_equipamento_nome_export;
   return <Screen title="Informações do projeto" eyebrow={journeyLabel(context)} backHref={projectHref(context)} backLabel="Detalhe do projeto" subtitle="Dados cadastrados do cliente, equipamento e execução.">
+    {retry && <ProjectRefreshNotice error={error} cached={!!snapshot} retry={retry} />}
     {(clients.error || equipment.error || users.error || types.error) && <Notice error>{clients.error || equipment.error || users.error || types.error}</Notice>}
     <Details initiallyOpen title="Cliente e projeto" values={[
       ['Número / OS', p.numero || 'Aguardando numeração pelo planejamento'], ['Nome', p.nome], ['Cliente', customer?.nome || p.cliente_nome_exportacao || a.cliente_nome_export], ['Código do cliente', customer?.codigo], ['Sobre o cliente', customer?.descricao],

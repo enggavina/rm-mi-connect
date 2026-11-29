@@ -9,6 +9,7 @@ import { resolveWorkshopArchive, resolveWorkshopMedia, workshopMediaMatch } from
 import { confirmsMutationResult, confirmsReceivingResult, OPERATION_COOKIE, type OperationSelection } from './policy';
 import { createOperationService } from './service';
 import type { NativeMediaUpload } from './media-upload-policy';
+import type { NativeProjectSelection } from './project-cache';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -114,6 +115,20 @@ export async function loadNativeCatalogPage(token: string, operatorToken: string
   return { data, error: null };
 }
 
+export async function loadNativeProjectCache(token: string, operatorToken: string, selection: NativeProjectSelection) {
+  const scope = await operationService.authorizeNativeOperation(token, operatorToken);
+  const { data, error } = await operationClient(true).rpc('rm_mobile_workshop_project_cache_v1', {
+    ...scope, p_mode: selection.mode, p_cell_id: selection.cellId, p_project_id: selection.projectId ?? null,
+    p_page: selection.mode === 'list' ? selection.page ?? 1 : null,
+    p_search: selection.search ?? null, p_status: selection.status ?? null, p_revision: selection.revision ?? null,
+  });
+  if (error || data === null) return { data: null, error };
+  const { workshop, principals } = scope.p_workshop_context;
+  const operatorId = principals.find(principal => principal.kind === 'operator')?.subject;
+  return operatorId && data.workshop_id === workshop.id && data.operator_id === operatorId
+    ? { data, error: null } : { data: null, error: { code: 'PT503' } };
+}
+
 export async function loadNativeWorkshopExecution(token: string, operatorToken: string, workshopOrigin: string, allocation: string) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken, workshopOrigin);
   const { data, error } = await operationClient(true).rpc('rm_mobile_workshop_execution_v1', { ...scope, p_allocation_id: allocation });
@@ -126,7 +141,7 @@ export async function loadNativeWorkshopExecution(token: string, operatorToken: 
 
 const mediaBatch = z.object({ workshop_id: z.uuid(), files: z.array(workshopMediaMatch).max(100) }).strict();
 
-export async function loadNativeWorkshopMedia(token: string, operatorToken: string, urls: string[]) {
+export async function loadNativeWorkshopMedia(token: string, operatorToken: string, urls: string[], thumbnail = false) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken);
   const service = operationClient(true);
   const { data, error } = await service.rpc('rm_mobile_workshop_media_v1', { ...scope, p_urls: urls });
@@ -135,21 +150,22 @@ export async function loadNativeWorkshopMedia(token: string, operatorToken: stri
   if (!checked.success || checked.data.workshop_id !== scope.p_workshop_context.workshop.id) return { data: null, error: null };
   const origin = required('SUPABASE_URL');
   async function sign(bucket: string, path: string) {
-    const { data, error } = await service.storage.from(bucket).createSignedUrl(path, 60);
+    const options = thumbnail ? { transform: { width: 360, height: 220, resize: 'contain' as const, quality: 70 } } : undefined;
+    const { data, error } = await service.storage.from(bucket).createSignedUrl(path, 60, options);
     if (error && !('statusCode' in error && ['400', '404'].includes(String(error.statusCode)))) {
       throw new Error('Armazenamento indisponível.');
     }
     return data?.signedUrl;
   }
   const files = await Promise.all([...new Set(urls)].map(async reference => {
-    const matches = checked.data.files.filter(match => match.url === reference);
+    const matches = checked.data.files.filter(match => match.url === reference && (!thumbnail || match.source === 'project_photo'));
     const archive = matches.find(match => match.archive_path !== undefined);
     if (archive) {
-      const url = await resolveWorkshopArchive(archive.archive_path, origin, sign, checked.data.workshop_id);
+      const url = await resolveWorkshopArchive(archive.archive_path, origin, sign, checked.data.workshop_id, thumbnail);
       return url ? { reference, url } : null;
     }
     for (const { source } of matches) {
-      const url = await resolveWorkshopMedia(reference, origin, source, sign);
+      const url = await resolveWorkshopMedia(reference, origin, source, sign, thumbnail);
       if (url) return { reference, url };
     }
     return null;

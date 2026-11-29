@@ -26,6 +26,7 @@ export interface Operator {
   authenticated_at: string; token_expires_at?: string;
   cell_access_policy_version?: number;
   workshop_cells_confirmed?: true;
+  workshop_project_cache?: true;
 }
 export interface Answer {
   questao_id: string; indice: number; enunciado: string; tipo: string;

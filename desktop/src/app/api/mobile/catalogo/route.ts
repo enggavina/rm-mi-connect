@@ -29,7 +29,9 @@ export async function POST(request: Request) {
   const android = build && code >= 1 && code <= 2_100_000_000 ? { version: build[1], code } : undefined;
   try {
     const result = await operationService.loadNativeCatalog(bearer, delegation, selection, android);
-    return result ? Response.json(result, { headers }) : failure(404);
+    if (!result) return failure(404);
+    return Response.json(result, { headers: process.env.EM_NATIVE_PROJECT_CACHE === 'false'
+      ? headers : { ...headers, 'X-EM-Project-Cache': 'v1' } });
   } catch (error) {
     return failure(error instanceof WorkshopContextError && [401, 403].includes(error.status) ? error.status : 503);
   }

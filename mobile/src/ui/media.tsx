@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Modal, PanResponder, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, PanResponder, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import Svg, { Path } from 'react-native-svg';
 import ViewShot from 'react-native-view-shot';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import Feather from '@expo/vector-icons/Feather';
 import { service } from '../core';
 import { Button, C, Notice, s } from './components';
 import { useApp, useRouteFocused } from './state';
@@ -30,6 +31,55 @@ export function MediaImage({ uri, height = 180, expand = false, label = 'Evidên
   return <>
     <Pressable disabled={!expand} accessibilityRole={expand ? 'button' : 'image'} accessibilityLabel={expand ? `Ampliar ${label}` : label} onPress={() => setOpen(true)}><Image source={{ uri: url }} style={{ width: '100%', height, borderRadius: 10, backgroundColor: C.soft }} resizeMode="contain" resizeMethod="resize" onError={() => setFailed(uri)} /></Pressable>
     {open && expand && <Modal visible animationType="fade" onRequestClose={() => setOpen(false)}><SafeAreaView style={{ flex: 1, padding: 16, backgroundColor: C.bg, gap: 16 }}><Text style={s.h2}>{label}</Text><Image source={{ uri: url }} style={{ flex: 1, width: '100%' }} resizeMode="contain" resizeMethod="resize" /><Button title="Fechar foto" onPress={() => setOpen(false)} /></SafeAreaView></Modal>}
+  </>;
+}
+
+/** Loading the preview must not trigger an original-file download for a whole list of cards. */
+export function ProjectPhotoPreview({ uri, height = 190, label, visible }: {
+  uri: string; height?: number; label: string; visible: boolean;
+}) {
+  const focused = useRouteFocused();
+  const app = useApp();
+  const key = `${app.sessionUserId}:${app.operator?.operador_id}:${app.operator?.authenticated_at}:${uri}`;
+  const [preview, setPreview] = useState<{ key: string; url: string | null } | null>(null);
+  const [expanded, setExpanded] = useState('');
+  const [original, setOriginal] = useState<{ key: string; url: string | null } | null>(null);
+  const open = focused && expanded === key;
+
+  useEffect(() => {
+    if (!focused || !visible) return;
+    let active = true;
+    void service.getMediaThumbnail(uri).then(url => { if (active) setPreview({ key, url: url || null }); })
+      .catch(() => { if (active) setPreview({ key, url: null }); });
+    return () => { active = false; };
+  }, [focused, visible, key, uri, app.online]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void service.getMediaUrl(uri).then(url => { if (active) setOriginal({ key, url: url || null }); })
+      .catch(() => { if (active) setOriginal({ key, url: null }); });
+    return () => { active = false; };
+  }, [open, key, uri, app.online]);
+
+  const previewUrl = focused && preview?.key === key ? preview.url : null;
+  const originalUrl = original?.key === key ? original.url : null;
+  function openOriginal() { setOriginal(null); setExpanded(key); }
+
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Ampliar ${label}`} onPress={openOriginal}
+      style={({ pressed }) => ({ minHeight: 52, backgroundColor: C.soft, borderRadius: 10, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .75 : 1 })}>
+      {previewUrl ? <Image source={{ uri: previewUrl }} style={{ width: '100%', height, borderRadius: 10 }} resizeMode="contain" resizeMethod="resize"
+        onError={() => setPreview({ key, url: null })} /> : <View style={s.row}><Feather name="image" size={21} color={C.primary} /><Text style={s.body}>Abrir foto</Text></View>}
+    </Pressable>
+    {open && <Modal visible animationType="fade" onRequestClose={() => setExpanded('')}><SafeAreaView style={{ flex: 1, padding: 16, gap: 16, backgroundColor: C.bg }}>
+      <Text style={s.h2}>{label}</Text>
+      {originalUrl ? <Image source={{ uri: originalUrl }} style={{ flex: 1, width: '100%' }} resizeMode="contain" resizeMethod="resize"
+        onError={() => setOriginal({ key, url: null })} /> : original?.key === key
+        ? <Notice>{app.online ? 'Não foi possível abrir a foto.' : 'Conecte-se para baixar esta foto.'}</Notice>
+        : <ActivityIndicator color={C.primary} accessibilityLabel="Carregando foto" />}
+      <Button title="Fechar foto" onPress={() => setExpanded('')} />
+    </SafeAreaView></Modal>}
   </>;
 }
 export function Photos({ values, onChange, disabled, beforeAfter = false, single = false, onBusyChange }: { values: string[]; onChange: (uris: string[]) => void; disabled?: boolean; beforeAfter?: boolean; single?: boolean; onBusyChange?: (busy: boolean) => void }) {

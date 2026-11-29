@@ -53,12 +53,12 @@ export function isNativeWorkshopMedia(raw: unknown, origin: string) {
 
 type StorageSigner = (bucket: string, path: string) => Promise<string | undefined>;
 
-async function signedStorageUrl(target: { origin: string; bucket: string; path: string }, sign: StorageSigner) {
+async function signedStorageUrl(target: { origin: string; bucket: string; path: string }, sign: StorageSigner, thumbnail = false) {
   const signed = await sign(target.bucket, target.path);
   if (!signed) return null;
   try {
     const destination = new URL(signed);
-    const path = `/storage/v1/object/sign/${target.bucket}/${target.path}`;
+    const path = `/storage/v1/${thumbnail ? 'render/image' : 'object'}/sign/${target.bucket}/${target.path}`;
     if (destination.origin !== target.origin || destination.username || destination.password || destination.hash
       || decodeURIComponent(destination.pathname) !== path || destination.searchParams.size !== 1
       || !destination.searchParams.get('token')) return null;
@@ -69,17 +69,18 @@ async function signedStorageUrl(target: { origin: string; bucket: string; path: 
 }
 
 export async function resolveWorkshopMedia(reference: string, origin: string, source: z.infer<typeof workshopMediaMatch>['source'],
-  sign: StorageSigner): Promise<string | null> {
+  sign: StorageSigner, thumbnail = false): Promise<string | null> {
   const target = workshopMediaTarget(reference, origin, source);
-  return target ? signedStorageUrl(target, sign) : null;
+  return target && (!thumbnail || (source === 'project_photo' && /\.(jpe?g|png|webp|heic|heif)$/i.test(target.path)))
+    ? signedStorageUrl(target, sign, thumbnail) : null;
 }
 
 /** The archive path is issued by a scoped reader, never taken from a catalog URL. */
-export async function resolveWorkshopArchive(path: unknown, origin: string, sign: StorageSigner, workshop?: string) {
+export async function resolveWorkshopArchive(path: unknown, origin: string, sign: StorageSigner, workshop?: string, thumbnail = false) {
   if (typeof path !== 'string') return null;
   const match = archivePath.exec(path);
-  if (!match || workshop && match[1] !== workshop) return null;
-  return signedStorageUrl({ origin: new URL(origin).origin, bucket: 'rm-documentos', path }, sign);
+  if (!match || workshop && match[1] !== workshop || thumbnail && !/\.(jpg|png|webp|heic|heif)$/.test(path)) return null;
+  return signedStorageUrl({ origin: new URL(origin).origin, bucket: 'rm-documentos', path }, sign, thumbnail);
 }
 
 /** Only the scoped database reader can supply the approved original path. */

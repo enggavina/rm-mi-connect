@@ -8,13 +8,14 @@ import { useQueue } from '../src/ui/queue';
 import { useActionDraft } from '../src/ui/action-draft';
 import { Badge, Button, Card, Field, Notice, Screen, s } from '../src/ui/components';
 import { JourneyUnavailable, journeyLabel, projectHref, useJourney } from '../src/ui/journey';
+import { ProjectRefreshNotice, projectRows } from '../src/ui/project-cache';
 
 export default function Comentarios() {
   const { celula, projeto } = useLocalSearchParams<{ celula?: string; projeto?: string }>();
-  const { context, error } = useJourney(celula, projeto);
+  const { context, error, retry, snapshot, legacy } = useJourney(celula, projeto, 'comments');
   const allocationId = context.ok ? context.allocation.id : undefined;
-  const comments = useRows('rm_comentarios', { field: 'projeto_id', value: context.ok ? context.project.id : undefined });
-  const users = useRows('rm_users');
+  const comments = useRows('rm_comentarios', { field: 'projeto_id', value: context.ok ? context.project.id : undefined }, legacy);
+  const users = useRows('rm_users', undefined, legacy);
   const queue = useQueue();
   const app = useApp();
   const focused = useRouteFocused();
@@ -24,14 +25,14 @@ export default function Comentarios() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
   useEffect(() => {
-    if (!focused || !app.online || !allocationId) { setRefreshing(false); return; }
+    if (!legacy || !focused || !app.online || !allocationId) { setRefreshing(false); return; }
     let active = true;
     setRefreshing(true);
     setRefreshError(false);
     void service.refreshComments().catch(() => { if (active) setRefreshError(true); })
       .finally(() => { if (active) setRefreshing(false); });
     return () => { active = false; };
-  }, [focused, app.online, app.operator?.operador_id, allocationId]);
+  }, [legacy, focused, app.online, app.operator?.operador_id, allocationId]);
   useEffect(() => {
     if (!focused || !allocationId) return;
     let active = true;
@@ -39,9 +40,10 @@ export default function Comentarios() {
       .catch(() => { if (active) setReceipts([]); });
     return () => { active = false; };
   }, [focused, allocationId, app.revision]);
-  if (!context.ok) return <JourneyUnavailable context={context} error={error} title="Comentários indisponíveis" />;
+  if (!context.ok) return <JourneyUnavailable context={context} error={error} retry={retry} title="Comentários indisponíveis" />;
   const allocation = context.allocation;
-  const rows = cellProjectComments(allocation, comments.rows);
+  const rows = cellProjectComments(allocation, projectRows(snapshot, 'rm_comentarios', comments.rows));
+  const userRows = projectRows(snapshot, 'rm_users', users.rows);
   const acknowledged = receipts.flatMap(receipt => {
     const comment = confirmedCellComment(allocation, receipt, app.operator?.operador_id);
     return comment ? [{ ...comment, submission: receipt.id }] : [];
@@ -60,6 +62,7 @@ export default function Comentarios() {
     });
   }
   return <Screen title="Comentários da célula" eyebrow={journeyLabel(context)} backHref={projectHref(context)} backLabel="Detalhe do projeto" subtitle="Registre observações e acompanhe o histórico desta célula no projeto.">
+    {retry && <ProjectRefreshNotice error={error} cached={!!snapshot} retry={retry} />}
     {(comments.error || queue.error) && <Notice error>{comments.error || queue.error}</Notice>}
     <Card><Text style={s.h2}>Novo comentário</Text>{!draft.draft || !queue.ready ? <Notice>Carregando rascunho e envios locais…</Notice> : draft.draft.submitted ? <><Notice>{submission && confirmedProtocols.has(submission) ? 'Seu comentário foi confirmado no banco.' : 'Seu comentário foi salvo neste dispositivo.'}</Notice><Button secondary title="Consultar envio" onPress={() => showReceipt(draft.draft!.id)} /><Button title="Escrever outro comentário" onPress={draft.startAnother} disabled={draft.busy || !!draft.saving} /></> : <>
       <Field label="Comentário" multiline maxLength={10000} value={draft.draft.values.text} onChangeText={text => draft.update({ text })} editable={!draft.busy} />
@@ -67,11 +70,11 @@ export default function Comentarios() {
       <Button title="Salvar comentário" busy={draft.busy} disabled={!draft.draft.values.text.trim() || !!draft.saving} onPress={() => { void submit(); }} />
     </>}{!!draft.error && <Notice error>{draft.error}</Notice>}</Card>
     {!!pending.length && <Text style={s.h2}>Aguardando confirmação</Text>}
-    {pending.map(({ operation, params }) => <Card key={operation.id}><Badge text={operation.status === 'failed' ? 'Envio requer atenção' : 'Salvo para envio'} alert /><Text selectable style={s.body}>{String(params.p_comentario || '')}</Text><Text style={s.muted}>{users.rows.find(user => user.id === operation.actor_id)?.nome || 'Operador responsável'} · {new Date(operation.created_at).toLocaleString('pt-BR')}</Text>{!!operation.last_error && <Notice error>{operation.last_error}</Notice>}<Button secondary title="Consultar envio" onPress={() => showReceipt(operation.id)} /></Card>)}
+    {pending.map(({ operation, params }) => <Card key={operation.id}><Badge text={operation.status === 'failed' ? 'Envio requer atenção' : 'Salvo para envio'} alert /><Text selectable style={s.body}>{String(params.p_comentario || '')}</Text><Text style={s.muted}>{userRows.find(user => user.id === operation.actor_id)?.nome || 'Operador responsável'} · {new Date(operation.created_at).toLocaleString('pt-BR')}</Text>{!!operation.last_error && <Notice error>{operation.last_error}</Notice>}<Button secondary title="Consultar envio" onPress={() => showReceipt(operation.id)} /></Card>)}
     <Text style={s.h2}>Histórico da célula</Text>
     {refreshError && <Notice error>Não foi possível atualizar os comentários da oficina.</Notice>}
-    {!rows.length && !confirmedPreviews.length && <Notice>{refreshing || (!comments.loaded && !comments.error) ? 'Carregando comentários…' : 'Nenhum comentário sincronizado para esta célula no projeto.'}</Notice>}
+    {!rows.length && !confirmedPreviews.length && <Notice>{refreshing || (legacy && !comments.loaded && !comments.error) ? 'Carregando comentários…' : 'Nenhum comentário sincronizado para esta célula no projeto.'}</Notice>}
     {confirmedPreviews.map(comment => <Card key={comment.id}><Badge text="Confirmado no banco" /><Text selectable style={s.body}>{comment.text}</Text></Card>)}
-    {rows.map(comment => <Card key={comment.id}><Text selectable style={s.body}>{comment.evento}</Text><Text style={s.muted}>{users.rows.find(user => user.id === comment.cadastrado_por_id)?.nome || 'Autor registrado'} · {new Date(comment.created_at).toLocaleString('pt-BR')}</Text></Card>)}
+    {rows.map(comment => <Card key={comment.id}><Text selectable style={s.body}>{userRows.find(user => user.id === comment.cadastrado_por_id)?.nome || 'Autor registrado'} · {new Date(comment.created_at).toLocaleString('pt-BR')}</Text></Card>)}
   </Screen>;
 }

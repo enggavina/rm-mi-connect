@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewProps, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, type Href } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
@@ -56,8 +56,9 @@ export function Badge({ text, alert }: { text: string; alert?: boolean }) {
     <Text style={{ color: alert ? C.amber : C.muted, fontSize: 12, fontWeight: '700' }}>{text}</Text>
   </View>;
 }
-type ScreenProps = { title: string; subtitle?: string; children: React.ReactNode; auth?: boolean; backHref?: Href; backLabel?: string; eyebrow?: string; scrollRef?: React.RefObject<ScrollView | null>; floatingFooter?: React.ReactNode; };
-export function Screen({ title, subtitle, children, auth = false, backHref, backLabel = 'Voltar', eyebrow, scrollRef, floatingFooter }: ScreenProps) {
+type ScreenProps = { title: string; subtitle?: string; children: React.ReactNode; auth?: boolean; backHref?: Href; backLabel?: string; eyebrow?: string; scrollRef?: React.RefObject<ScrollView | null>; floatingFooter?: React.ReactNode;
+  scrollEvents?: Pick<ScrollViewProps, 'onLayout' | 'onScroll' | 'scrollEventThrottle'>; };
+export function Screen({ title, subtitle, children, auth = false, backHref, backLabel = 'Voltar', eyebrow, scrollRef, floatingFooter, scrollEvents }: ScreenProps) {
   const state = useApp();
   const [menu, setMenu] = useState(false);
   const [recoveryIdentity, setRecoveryIdentity] = useState<string | null>(null);
@@ -103,7 +104,7 @@ export function Screen({ title, subtitle, children, auth = false, backHref, back
       </Pressable>
     </View>}
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView ref={scrollRef} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 56, gap: 20, maxWidth: auth ? 560 : 1200, width: '100%', alignSelf: 'center' }}>
+      <ScrollView ref={scrollRef} {...scrollEvents} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 56, gap: 20, maxWidth: auth ? 560 : 1200, width: '100%', alignSelf: 'center' }}>
         {backHref && <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={() => router.navigate(backHref)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, alignSelf: 'flex-start' }}>
           <Feather name="arrow-left" color={C.primary} size={20} /><Text style={{ color: C.primary, fontSize: 15, fontWeight: '700' }}>{backLabel}</Text>
         </Pressable>}
