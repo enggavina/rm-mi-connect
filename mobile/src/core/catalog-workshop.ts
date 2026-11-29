@@ -1,4 +1,4 @@
-import type { CatalogTable, Operator, Row } from './types';
+import { TABLES, type CatalogTable, type Operator, type Row } from './types';
 
 const syncUrl = 'https://em-web-production.up.railway.app/api/mobile/sincronizacao';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -7,6 +7,15 @@ export type CatalogCursor = { at: string; id: string };
 export type CatalogSession = { deviceToken: string; operatorToken: string; operatorId: string; workshopId: string };
 export const operatorScopedCatalogTable = (table: string) => ['rm_celulas', 'rm_celulas_projeto', 'rm_tablet_celula_users'].includes(table);
 export const operatorCatalogKey = (workshop: string, operator: string, table: string) => `workshop-visible:${workshop}:${operator}:${table}`;
+
+export async function pullWorkshopCatalogTables(pullTable: (table: CatalogTable) => Promise<void>, publish: () => void) {
+  const navigationTables: readonly CatalogTable[] = ['rm_celulas', 'rm_projetos', 'rm_celulas_projeto'];
+  const tables = [...navigationTables, ...TABLES.filter(table => !navigationTables.includes(table))];
+  for (const table of tables) {
+    await pullTable(table);
+    if (table === 'rm_celulas' || table === 'rm_celulas_projeto') publish();
+  }
+}
 
 export function needsWorkshopCatalogReconciliation(table: CatalogTable, lastReconciled: number, now: number,
   knownIds: ReadonlySet<string> | null, incomingIds: ReadonlySet<string>): boolean {

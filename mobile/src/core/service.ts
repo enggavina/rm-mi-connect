@@ -10,7 +10,7 @@ import { LocalDatabase } from './database';
 import { cacheIdentity, forgetCachedIdentity, offlineIdentity, refreshCachedIdentity, secureStorage } from './secure';
 import { applyOperatorContext } from './operator-policy';
 import { operatorWorkshopDenied, readWorkshopOperatorCells } from './operator-workshop';
-import { needsWorkshopCatalogReconciliation, operatorCatalogKey, operatorScopedCatalogTable, readWorkshopCatalogPage, visibleOperatorCatalogRows, type CatalogCursor, type CatalogSession } from './catalog-workshop';
+import { needsWorkshopCatalogReconciliation, operatorCatalogKey, operatorScopedCatalogTable, pullWorkshopCatalogTables, readWorkshopCatalogPage, visibleOperatorCatalogRows, type CatalogCursor, type CatalogSession } from './catalog-workshop';
 import { sendWorkshopMutation } from './mutation-workshop';
 import { assertReceivingDraftUnchanged, ReceivingDraftCoordinator, receivingDraftMeta, type ReceivingDraftEntry, type ReceivingDraftMeta, type ReceivingDraftRemote, type ReceivingDraftTransport } from './receiving-drafts';
 import { newReceiving, receivingPayload, restoreReceiving, type Receiving } from '../domain/receiving';
@@ -1090,11 +1090,11 @@ class MobileService {
   }
   private async pull(scope?: CatalogSession) {
     try {
-    for (const table of TABLES) {
-      if (scope) {
-        await this.pullWorkshopCatalog(table, scope);
-        continue;
-      }
+    if (scope) await pullWorkshopCatalogTables(table => this.pullWorkshopCatalog(table, scope), () => {
+      this.catalogRevision++;
+      this.update({});
+    });
+    else for (const table of TABLES) {
       const cursor = await this.database.local<string>(`cursor:${table}`);
       let after: {at: string; id: string} | null = cursor ? { at: new Date(Date.parse(cursor) - 1000).toISOString(), id: '00000000-0000-0000-0000-000000000000' } : null;
       let latest = cursor;

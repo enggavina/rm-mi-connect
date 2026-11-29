@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { needsWorkshopCatalogReconciliation, operatorCatalogKey, operatorScopedCatalogTable, readWorkshopCatalogPage, visibleOperatorCatalogRows } from '../src/core/catalog-workshop';
-import type { Operator } from '../src/core/types';
+import { needsWorkshopCatalogReconciliation, operatorCatalogKey, operatorScopedCatalogTable, pullWorkshopCatalogTables, readWorkshopCatalogPage, visibleOperatorCatalogRows } from '../src/core/catalog-workshop';
+import { TABLES, type Operator } from '../src/core/types';
 
 const id = (n: number) => `08100000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const session = { deviceToken: 'local-device-token', operatorToken: 'local-operator-token', operatorId: id(2), workshopId: id(1) };
 const updated_at = '2026-11-26T20:00:00.123456-03:00';
 const row = { id: id(4), updated_at, nome: 'Cliente local' };
 const page = { workshop_id: id(1), table: 'rm_clientes', complete: true, rows: [row] };
+
+test('publish authorized cells and allocations before pulling the rest of the workshop catalog', async () => {
+  const events: string[] = [];
+  await pullWorkshopCatalogTables(async table => { events.push(table); }, () => { events.push('publish'); });
+  assert.deepEqual(events.slice(0, 6), ['rm_celulas', 'publish', 'rm_projetos', 'rm_celulas_projeto', 'publish', 'rm_clientes']);
+  assert.deepEqual(events.filter(event => event !== 'publish').sort(), [...TABLES].sort());
+});
 
 test('new authorized allocations refresh the operator manifest during the same pull', () => {
   const now = Date.now();
