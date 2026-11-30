@@ -5,9 +5,11 @@ import { WorkshopContextError } from '../web/workshop-context';
 import { OPERATION_COOKIE, OPERATION_DEVICE_COOKIE, OPERATION_LOGIN_PATH, operationCookieOptions,
   readOperationCredentials, readOperationText, readOperatorCredentials, type OperationSelection } from './policy';
 import { loadBrowserCellStatus, loadBrowserCellStatusRequirements, operationService, submitBrowserCellStatus,
-  submitBrowserProjectComment, submitBrowserProjectPhoto, type BrowserOperationResult } from './session';
+  loadBrowserProjectExecution, submitBrowserProjectComment, submitBrowserProjectExecution, submitBrowserProjectPhoto,
+  type BrowserOperationResult } from './session';
 import { commentSubmission, projectActivityPath } from './project-activity';
 import { cellStatusSubmission, type CellStatusSubmission } from './cell-status';
+import { executionPath, executionSubmission, type ExecutionPath, type ExecutionSubmission } from './project-execution';
 
 function publicOrigin() {
   try {
@@ -117,6 +119,30 @@ export async function switchOperationOperator(request: Request, envelope?: strin
 
 const submissionStatus = { ok: 200, session: 401, forbidden: 403, invalid: 422, changed: 412, conflict: 409, unavailable: 503 };
 const projectActionStatus = { ...submissionStatus, missing: 404 };
+
+export async function readOperationExecution(selection: ExecutionPath) {
+  const path = executionPath.safeParse(selection);
+  const result = path.success ? await loadBrowserProjectExecution(path.data) : { status: 'missing' as const };
+  const outcome = result.status === 'ok' ? { status: result.status, entry: result.data } : { status: result.status };
+  return NextResponse.json(outcome, { status: projectActionStatus[outcome.status], headers: SSO_HEADERS });
+}
+
+export async function submitOperationExecution(request: Request, selection: ExecutionPath) {
+  const origin = publicOrigin();
+  if (!origin || !fixedOriginPost(request, origin)) return denied();
+  const path = executionPath.safeParse(selection);
+  if (!path.success) return NextResponse.json({ status: 'missing' }, { status: 404, headers: SSO_HEADERS });
+  const body = await readOperationText(request, /^application\/json(?:\s*;|$)/i, 8192);
+  let input: ExecutionSubmission;
+  try {
+    input = executionSubmission.parse(JSON.parse(body ?? 'null'));
+  } catch {
+    return NextResponse.json({ status: 'invalid' }, { status: 422, headers: SSO_HEADERS });
+  }
+  const result = await submitBrowserProjectExecution(path.data, input);
+  const outcome = result.status === 'ok' ? result.data : { status: result.status };
+  return NextResponse.json(outcome, { status: projectActionStatus[outcome.status], headers: SSO_HEADERS });
+}
 
 export function operationAssetResponse(result: BrowserOperationResult<string>) {
   const headers = { ...SSO_HEADERS, 'X-Content-Type-Options': 'nosniff' };

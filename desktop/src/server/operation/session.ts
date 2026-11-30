@@ -18,6 +18,7 @@ import { cellStatusRequirements, confirmsCellStatus, issueStatusProof, readStatu
 import { operationProjectInformation, operationProjectSummary, projectText, readProjectContext } from './project-information';
 import { projectDocuments, projectGallery, requiredProjectPhotoSlots, type GalleryType } from './project-library';
 import { browserPhotoUpload, confirmedBrowserPhoto, issuePhotoProof, openPhotoProof, readBrowserPhotoRequest } from './browser-photo';
+import { confirmedExecution, executionEntry, matchesExecutionProof, type ExecutionPath, type ExecutionSubmission } from './project-execution';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -457,6 +458,40 @@ async function readOperationProjects(scope: OperationScope, selection: NativePro
 export async function loadNativeWorkshopExecution(token: string, operatorToken: string, workshopOrigin: string, allocation: string) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken, workshopOrigin);
   return readWorkshopExecution(scope, allocation);
+}
+
+function executionTarget(scope: OperationScope, path: ExecutionPath) {
+  return { ...allocationScope(scope, path.cellId.toLowerCase(), path.projectId.toLowerCase()), allocation: path.allocationId.toLowerCase() };
+}
+
+export function loadBrowserProjectExecution(path: ExecutionPath) {
+  return readBrowserOperation(async scope => {
+    const target = executionTarget(scope, path);
+    const result = await readWorkshopExecution(scope, target.allocation);
+    if (result.error?.code === 'P0002') return null;
+    if (result.error) checkCatalogError(result.error);
+    return result.data ? executionEntry(result.data.snapshot, target) : null;
+  });
+}
+
+export function submitBrowserProjectExecution(path: ExecutionPath, input: ExecutionSubmission) {
+  return readBrowserOperation(async (scope, token) => {
+    const target = executionTarget(scope, path);
+    if (!matchesExecutionProof(input, target)) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    // The Android writer checks current cell access, transition order and exact protocol replays in the transaction.
+    const reply = await sendWorkshopMutation(scope, token, input.protocol, 'rm_record_execution_event_v1', {
+      p_session_id: input.session, p_allocation_id: target.allocation, p_previous_event_id: input.previous,
+      p_kind: input.kind, p_occurred_at: input.occurredAt, p_pause_reason: input.reason,
+      p_note: input.note, p_effort_minutes: input.minutes, p_operador_id: target.operator,
+    });
+    if (reply.error?.code === 'P0002' || reply.error?.code === 'PT410') return null;
+    if (reply.error?.code === 'PT409' || reply.error?.code === '23505') return { status: 'conflict' as const };
+    if (reply.error?.code === '22023') return { status: 'invalid' as const };
+    if (reply.error) checkCatalogError(reply.error);
+    const receipt = confirmedExecution(reply.data, input, target.project);
+    if (!receipt) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+    return { status: 'ok' as const, receipt };
+  });
 }
 
 async function readWorkshopExecution(scope: OperationScope, allocation: string) {

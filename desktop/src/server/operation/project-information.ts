@@ -68,7 +68,7 @@ export function readProjectContext(detail: OperationProjectDetail) {
 
 export function operationProjectSummary(detail: OperationProjectDetail) {
   const { project, allocation, title, cell, cellId, projectId, client, description, typeName } = readProjectContext(detail);
-  return { title, cell, cellId, projectId, status: cellStatus(allocation.status),
+  return { title, cell, cellId, projectId, allocationId: allocation.id, status: cellStatus(allocation.status),
     equipment: description || projectText(project.nome) || typeName || 'Equipamento',
     client: client || 'Cliente não informado',
     scope: projectText(project.escopo_abreviado) || projectText(allocation.escopo_abreviado),
