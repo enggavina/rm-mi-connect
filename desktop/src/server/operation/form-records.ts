@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { onlineQuestionKind } from '../../shared/online-form';
 import { openSso, sealSso } from '../web/sso-crypto';
@@ -6,7 +7,9 @@ import { projectText, readProjectContext } from './project-information';
 import type { OperationProjectDetail, OperationProjectRow as Row } from './project-cache';
 
 export const formRecordPath = projectActivityPath.extend({ recordId: z.uuid() });
+export const formModelPath = projectActivityPath.extend({ formId: z.uuid() });
 export type FormRecordPath = z.infer<typeof formRecordPath>;
+export type FormModelPath = z.infer<typeof formModelPath>;
 const uuid = z.uuid();
 const id = (value: unknown) => uuid.safeParse(value).data;
 const text = (value: unknown) => projectText(value) ?? null;
@@ -51,13 +54,24 @@ export function formRecord(detail: OperationProjectDetail, recordId: string) {
   const answers = (detail.tables.rm_respostas ?? []).filter(row => row.registro_formulario_id === record.id);
   return { ...context, record, model, questions, answers };
 }
-type FormRecord = NonNullable<ReturnType<typeof formRecord>>;
+export type FormRecord = NonNullable<ReturnType<typeof formRecord>>;
+
+export function formModel(detail: OperationProjectDetail, formId: string) {
+  const { models, records: _records, ...context } = formCatalog(detail);
+  const model = models.find(row => row.id === formId);
+  if (!model) return null;
+  const questions = (detail.tables.rm_questoes ?? []).filter(row => row.form_id === model.id);
+  return { ...context, model, questions };
+}
+export type FormModel = NonNullable<ReturnType<typeof formModel>>;
 
 const binding = projectAllocationBinding.extend({ record: uuid, form: uuid });
 type Target = Omit<z.infer<typeof binding>, 'allocation' | 'form'>;
 
 const scalarType = (type: string) => onlineQuestionKind(type) ??
   (type === 'hora' ? 'time' : type === 'cliente' || type === 'colaborador' ? 'person' : null);
+export const formQuestionKind = (type: string) => scalarType(type) ??
+  (type === 'foto' ? 'photo' : type === 'foto_antes_depois' ? 'pair' : type === 'assinatura' ? 'signature' : null);
 
 function scalarOptions(question: Row, detail: OperationProjectDetail) {
   let options: { id: string; title: string }[];
@@ -73,22 +87,23 @@ function scalarOptions(question: Row, detail: OperationProjectDetail) {
     .flatMap(row => text(row.descricao) ? [{ id: row.id, title: text(row.descricao)! }] : []);
 }
 
-export function operationFormRecord(detail: OperationProjectDetail, data: FormRecord, target: Target) {
+function formSections(detail: OperationProjectDetail, data: FormModel & { record?: Row; answers?: Row[] }) {
   const questions = new Map(data.questions.map(row => [row.id, row]));
-  const answerIds = new Set(data.answers.map(row => row.questao_id));
-  const answerIndexes = new Set(data.answers.filter(row => row.tipo === 'subt_tulo' && indexed(row.indice) !== null).map(row => row.indice));
-  const rows = data.answers.map(answer => {
+  const answers = data.answers ?? data.questions.map(row => ({ ...row, questao_id: row.id } as Row));
+  const answerIds = new Set(answers.map(row => row.questao_id));
+  const answerIndexes = new Set(answers.filter(row => row.tipo === 'subt_tulo' && indexed(row.indice) !== null).map(row => row.indice));
+  const rows = answers.map(answer => {
     const questionId = id(answer.questao_id);
     const template = questionId && questions.get(questionId);
     const type = text(answer.tipo) ?? (template ? text(template.tipo) : null) ?? '';
-    const kind = scalarType(type);
+    const kind = formQuestionKind(type);
     const options = template && (kind === 'single' || kind === 'multiple' || kind === 'person') ? scalarOptions(template, detail) : [];
     const items = strings(answer.itens);
     const stored = text(answer.resposta);
     const selected = strings(answer.itens_questoes_ids);
     const index = indexed(answer.indice) ?? (template ? indexed(template.indice) : null);
-    const flagged = answer.revisar === true && data.record.status === 'direcionado';
-    const editable = !data.blocked && flagged && !!template && !!kind && template.tipo === type;
+    const flagged = answer.revisar === true && data.record?.status === 'direcionado';
+    const editable = !data.blocked && (data.record ? flagged : data.model.ativo === true) && !!template && !!kind && template.tipo === type;
     return { id: answer.id, questionId, index, type, kind, flagged, editable,
       title: text(answer.enunciado) ?? (template ? text(template.enunciado) : null) ?? 'Questão sem enunciado',
       description: text(answer.subtitulo) ?? (template ? text(template.subtitulo) : null),
@@ -104,9 +119,9 @@ export function operationFormRecord(detail: OperationProjectDetail, data: FormRe
       signature: !!text(answer.assinatura_url),
     };
   });
-  const dividers = data.answers.length ? data.questions.filter(row => row.tipo === 'subt_tulo'
+  const dividers = answers.length ? data.questions.filter(row => row.tipo === 'subt_tulo'
     && !answerIds.has(row.id) && !answerIndexes.has(row.indice)) : [];
-  const sections = [...rows.map(row => ({ index: row.index, title: row.title, description: row.description, row, id: row.id, type: row.type })),
+  return [...rows.map(row => ({ index: row.index, title: row.title, description: row.description, row, id: row.id, type: row.type })),
     ...dividers.map(row => ({ index: indexed(row.indice), title: text(row.enunciado) ?? 'Seção', description: text(row.subtitulo),
       row: null, id: row.id, type: 'subt_tulo' }))]
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0) || Number(b.type === 'subt_tulo') - Number(a.type === 'subt_tulo'))
@@ -118,12 +133,44 @@ export function operationFormRecord(detail: OperationProjectDetail, data: FormRe
       }
       return groups;
     }, []);
-  const proof = rows.some(row => row.editable)
+}
+
+export function operationFormRecord(detail: OperationProjectDetail, data: FormRecord, target: Target) {
+  const sections = formSections(detail, data);
+  const proof = sections.some(section => section.rows.some(row => row.editable))
     ? sealSso(binding.parse({ ...target, allocation: data.allocation, form: data.model.id }), 'operation-revision') : null;
   return { title: data.title, cell: data.cell, model: text(data.model.titulo) ?? 'Formulário', blocked: data.blocked,
     record: recordHeader(data.record), sections, proof };
 }
 export type OperationFormRecord = ReturnType<typeof operationFormRecord>;
+
+const entryBinding = projectAllocationBinding.extend({ form: uuid, edition: z.string().regex(/^[a-f0-9]{64}$/) });
+type EntryTarget = Omit<z.infer<typeof entryBinding>, 'allocation' | 'edition'>;
+
+function formEdition(data: FormModel, detail: OperationProjectDetail) {
+  const ids = new Set(data.questions.map(row => row.id));
+  const options = detail.tables.rm_itens_questoes?.filter(row => ids.has(String(row.questao_id))) ?? [];
+  return createHash('sha256').update(JSON.stringify([data.model.updated_at, data.questions.map(row => [row.id, row.updated_at]),
+    options.map(row => [row.id, row.updated_at])])).digest('hex');
+}
+
+export function operationFormEntry(detail: OperationProjectDetail, data: FormModel, target: EntryTarget) {
+  const sections = formSections(detail, data);
+  const proof = !data.blocked && data.model.ativo === true && sections.some(section => section.rows.some(row => row.editable))
+    ? sealSso(entryBinding.parse({ ...target, allocation: data.allocation, edition: formEdition(data, detail) }), 'operation-form-entry') : null;
+  return { title: data.title, cell: data.cell, model: text(data.model.titulo) ?? 'Formulário', blocked: data.blocked,
+    description: text(data.model.descricao), record: null, sections, proof };
+}
+export type OperationFormEntry = ReturnType<typeof operationFormEntry>;
+
+export function entryFormProof(value: string, target: EntryTarget, data: FormModel, detail: OperationProjectDetail) {
+  try {
+    const proof = entryBinding.parse(openSso(value, 'operation-form-entry'));
+    if (!(Object.keys(target) as (keyof EntryTarget)[]).every(key => proof[key] === target[key])
+      || proof.allocation !== data.allocation) return 'forbidden';
+    return proof.edition === formEdition(data, detail) ? 'ok' : 'changed';
+  } catch { return 'forbidden'; }
+}
 
 export function recordMedia(data: FormRecord, answerId: string, slot: string) {
   const answer = data.answers.find(row => row.id === answerId);
@@ -134,13 +181,13 @@ export function recordMedia(data: FormRecord, answerId: string, slot: string) {
 }
 
 const date = z.iso.datetime({ offset: true });
-const field = z.object({
+export const scalarFormField = z.object({
   question: uuid, na: z.boolean(), text: z.string().trim().max(10_000).refine(v => !v.includes('\u0000')),
   choices: z.array(uuid).max(1000), start: date.nullable(), end: date.nullable(),
 }).strict();
 export const formRevisionSubmission = z.object({
   proof: z.string().min(1).max(2048), protocol: z.uuidv4(),
-  fields: z.array(field).min(1).max(1000).refine(rows => new Set(rows.map(row => row.question)).size === rows.length),
+  fields: z.array(scalarFormField).min(1).max(1000).refine(rows => new Set(rows.map(row => row.question)).size === rows.length),
 }).strict();
 export type FormRevisionSubmission = z.infer<typeof formRevisionSubmission>;
 
@@ -152,17 +199,12 @@ export function matchesRevisionProof(value: string, target: Target, data: FormRe
   } catch { return false; }
 }
 
-export function prepareFormRevision(detail: OperationProjectDetail, data: FormRecord, input: FormRevisionSubmission) {
-  const questions = new Map(data.questions.map(row => [row.id, row]));
-  const recorded = new Map(data.answers.map(row => [row.questao_id, row]));
-  const fields = [];
-  for (const patch of input.fields) {
-    const question = questions.get(patch.question), original = recorded.get(patch.question);
-    const kind = question && scalarType(String(question.tipo));
-    if (!question || !original || (original.tipo && original.tipo !== question.tipo) || !kind) return null;
+export function scalarFormAnswer(detail: OperationProjectDetail, question: Row, patch: z.infer<typeof scalarFormField>) {
+    const kind = scalarType(String(question.tipo));
+    if (!kind) return null;
     const base = { questao_id: patch.question, resposta: null as string | null, itens: [] as string[], itens_questoes_ids: [] as string[],
       date_inicio: null as string | null, data_fim: null as string | null, hora: null as string | null };
-    if (patch.na) { fields.push({ ...base, resposta: 'N/A', is_na: true }); continue; }
+    if (patch.na) return { ...base, resposta: 'N/A', is_na: true };
     if (kind === 'single' || kind === 'multiple' || kind === 'person') {
       if (kind !== 'multiple' && patch.choices.length > 1 || new Set(patch.choices).size !== patch.choices.length) return null;
       const labels = new Map(scalarOptions(question, detail).map(option => [option.id, option.title]));
@@ -182,7 +224,19 @@ export function prepareFormRevision(detail: OperationProjectDetail, data: FormRe
       base.resposta = patch.text || null;
     }
     if (question.obrigatorio === true && !(base.resposta || base.itens.length || base.date_inicio || base.hora)) return null;
-    fields.push({ ...base, is_na: false });
+    return { ...base, is_na: false };
+}
+
+export function prepareFormRevision(detail: OperationProjectDetail, data: FormRecord, input: FormRevisionSubmission) {
+  const questions = new Map(data.questions.map(row => [row.id, row]));
+  const recorded = new Map(data.answers.map(row => [row.questao_id, row]));
+  const fields = [];
+  for (const patch of input.fields) {
+    const question = questions.get(patch.question), original = recorded.get(patch.question);
+    if (!question || !original || (original.tipo && original.tipo !== question.tipo)) return null;
+    const answer = scalarFormAnswer(detail, question, patch);
+    if (!answer) return null;
+    fields.push(answer);
   }
   return { p_registro_formulario_id: data.record.id, p_respostas_corrigidas: fields };
 }

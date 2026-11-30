@@ -8,12 +8,17 @@ import { loadBrowserCellStatus, loadBrowserCellStatusRequirements, operationServ
   loadBrowserProjectExecution, submitBrowserProjectComment, submitBrowserProjectExecution, submitBrowserProjectPhoto,
   loadBrowserStageApprovals, submitBrowserStageApproval,
   loadBrowserFormAnswerMedia, submitBrowserFormRevision,
+  confirmBrowserForm, prepareBrowserForm, uploadBrowserFormMedia,
   type BrowserOperationResult } from './session';
 import { commentSubmission, projectActivityPath } from './project-activity';
 import { cellStatusSubmission, type CellStatusSubmission } from './cell-status';
 import { executionPath, executionSubmission, type ExecutionPath, type ExecutionSubmission } from './project-execution';
 import { stageApprovalSubmission, type StageApprovalSubmission } from './stage-approvals';
 import { formRecordPath, formRevisionSubmission, type FormRecordPath, type FormRevisionSubmission } from './form-records';
+import { formConfirmation, formPlanTicket, MAX_FORM_PAYLOAD_BYTES, proposedForm } from './form-evidence';
+import { FORM_PLAN_ENVELOPE } from '../web/sso-crypto';
+import { MAX_OPERATION_PHOTO_BYTES } from '../../shared/operation-photo';
+import { AttachmentBodyTooLarge, boundedAttachmentForm } from '../web/project-dossier-upload';
 
 function publicOrigin() {
   try {
@@ -123,6 +128,44 @@ export async function switchOperationOperator(request: Request, envelope?: strin
 
 const submissionStatus = { ok: 200, session: 401, forbidden: 403, invalid: 422, changed: 412, conflict: 409, unavailable: 503 };
 const projectActionStatus = { ...submissionStatus, missing: 404 };
+
+export async function processOperationForm(request: Request, phase: string) {
+  const origin = publicOrigin();
+  if (!origin || !fixedOriginPost(request, origin)) return denied();
+  const respond = (outcome: { status: keyof typeof projectActionStatus | 'tooLarge' | 'format' }) =>
+    NextResponse.json(outcome, { status: { ...projectActionStatus, tooLarge: 413, format: 415 }[outcome.status], headers: SSO_HEADERS });
+  if (phase === 'arquivo') {
+    if (!/^multipart\/form-data;\s*boundary=/i.test(request.headers.get('content-type') ?? '')) return respond({ status: 'format' });
+    let tooLarge = false;
+    const result = await uploadBrowserFormMedia(async () => {
+      try {
+        const body = await boundedAttachmentForm(request, FORM_PLAN_ENVELOPE + MAX_OPERATION_PHOTO_BYTES + 16384);
+        const plan = formPlanTicket.safeParse(body.get('plan'));
+        const asset = body.get('asset'), file = body.get('file');
+        return Array.from(body.keys()).length === 3 && plan.success && typeof asset === 'string' && asset.length === 36
+          && file && typeof file !== 'string' ? { plan: plan.data, asset, file } : null;
+      } catch (error) {
+        tooLarge = error instanceof AttachmentBodyTooLarge;
+        return null;
+      }
+    });
+    return respond(result.status === 'ok' ? tooLarge ? { status: 'tooLarge' } : result.data : { status: result.status });
+  }
+  if (phase !== 'preparar' && phase !== 'confirmar') return respond({ status: 'missing' });
+  const raw = await readOperationText(request, /^application\/json(?:\s*;|$)/i, phase === 'preparar' ? MAX_FORM_PAYLOAD_BYTES : FORM_PLAN_ENVELOPE + 550_000);
+  let content: unknown;
+  try { content = JSON.parse(raw ?? 'null'); } catch { return respond({ status: 'invalid' }); }
+  if (phase === 'preparar') {
+    const input = proposedForm.safeParse(content);
+    if (!input.success) return respond({ status: 'invalid' });
+    const result = await prepareBrowserForm(input.data);
+    return respond(result.status === 'ok' ? result.data : { status: result.status });
+  }
+  const input = formConfirmation.safeParse(content);
+  if (!input.success) return respond({ status: 'invalid' });
+  const result = await confirmBrowserForm(input.data);
+  return respond(result.status === 'ok' ? result.data : { status: result.status });
+}
 
 export async function readOperationFormAnswerMedia(selection: FormRecordPath & { answerId: string; slot: string }) {
   const { answerId, slot, ...selectionPath } = selection;

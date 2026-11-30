@@ -20,6 +20,7 @@ export default async function RecordPage({ params, searchParams }: {
     <OperationBack href={catalog}>Formulários do projeto</OperationBack>
     <OperationHeading eyebrow={`${data.cell} · ${data.title}`}
       title={data.record.title || data.model} description={data.record.code ? `Registro ${data.record.code}` : undefined} />
-    <OperationFormRecord data={data} href={`${catalog}/registros/${path.data.recordId}`} correction={modo === 'corrigir'} focus={questao} />
+    <OperationFormRecord data={data} href={`${catalog}/registros/${path.data.recordId}`} catalog={catalog}
+      selection={{ ...path.data, formId: data.record.formId! }} correction={modo === 'corrigir'} focus={questao} />
   </OperationScreen>;
 }

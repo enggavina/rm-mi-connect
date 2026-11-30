@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
 import { z } from 'zod';
@@ -20,8 +20,11 @@ import { projectDocuments, projectGallery, requiredProjectPhotoSlots, type Galle
 import { browserPhotoUpload, confirmedBrowserPhoto, issuePhotoProof, openPhotoProof, readBrowserPhotoRequest } from './browser-photo';
 import { confirmedExecution, executionEntry, matchesExecutionProof, type ExecutionPath, type ExecutionSubmission } from './project-execution';
 import { confirmedStageApproval, readStageApprovalProof, stageApprovalEntry, summaryFormCounts, type StageApprovalSubmission } from './stage-approvals';
-import { confirmedFormRevision, formRecord, matchesRevisionProof, operationFormCatalog, operationFormRecord, prepareFormRevision,
-  recordMedia, type FormRecordPath, type FormRevisionSubmission } from './form-records';
+import { confirmedFormRevision, entryFormProof, formModel, formRecord, matchesRevisionProof, operationFormCatalog, operationFormEntry,
+  operationFormRecord, prepareFormRevision, recordMedia, type FormModelPath, type FormRecordPath, type FormRevisionSubmission } from './form-records';
+import { checksFormAssets, confirmedEvidenceForm, formMediaUpload, issueFormAssetReceipt, openFormPlan, operationForForm,
+  prepareFormEvidence, preparedFormPayload, type ProposedForm } from './form-evidence';
+import { attachmentSignatureMatches } from '../web/project-dossier-policy';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -167,11 +170,15 @@ async function readProjectSection(scope: OperationScope, path: ActivityPath, mod
   return result;
 }
 
-function allocationScope(scope: OperationScope, cell: string, project: string) {
+function operationActor(scope: OperationScope) {
   const { workshop, principals } = scope.p_workshop_context;
   const operator = principals.find(principal => principal.kind === 'operator')?.subject;
   if (!operator) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
-  return { device: scope.p_auth_user_id, operator, workshop: workshop.id, cell, project };
+  return { device: scope.p_auth_user_id, operator, workshop: workshop.id };
+}
+
+function allocationScope(scope: OperationScope, cell: string, project: string) {
+  return { ...operationActor(scope), cell, project };
 }
 
 export async function loadBrowserProjectApprovals(path: ActivityPath) {
@@ -246,6 +253,73 @@ export function loadBrowserFormCatalog(path: ActivityPath) {
   return readBrowserOperation(async scope => {
     const detail = await readProjectSection(scope, path, 'forms');
     return detail && operationFormCatalog(detail);
+  });
+}
+
+export function loadBrowserFormEntry(path: FormModelPath) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, path, 'forms');
+    const form = path.formId.toLowerCase();
+    const data = detail && formModel(detail, form);
+    return detail && data && operationFormEntry(detail, data, { ...allocationScope(scope, detail.cell_id, detail.project_id), form });
+  });
+}
+
+export function prepareBrowserForm(input: ProposedForm) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, input, 'forms');
+    if (!detail) return null;
+    const form = input.formId.toLowerCase();
+    const actor = operationActor(scope);
+    const target = { ...actor, cell: detail.cell_id, project: detail.project_id };
+    const revision = input.recordId ? formRecord(detail, input.recordId.toLowerCase()) : null;
+    const model = input.recordId ? revision : formModel(detail, form);
+    if (!model || model.model.id !== form) return null;
+    if (revision) {
+      if (!matchesRevisionProof(input.proof, { ...target, record: revision.record.id }, revision)) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    } else {
+      const proof = entryFormProof(input.proof, { ...target, form }, model, detail);
+      if (proof === 'forbidden') throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+      if (proof === 'changed') return { status: 'changed' as const };
+    }
+    if (model.blocked || (revision ? revision.record.status !== 'direcionado' : model.model.ativo !== true)) return { status: 'changed' as const };
+    const ticket = prepareFormEvidence(detail, model, input, actor);
+    return ticket ? { status: 'ok' as const, plan: ticket } : { status: 'invalid' as const };
+  });
+}
+
+export function uploadBrowserFormMedia(read: () => Promise<{ plan: string; asset: string; file: File } | null>) {
+  return readBrowserOperation(async () => {
+    const input = await read();
+    if (!input) return { status: 'invalid' as const };
+    const { scope } = await browserAuthority();
+    const plan = openFormPlan(input.plan, operationActor(scope));
+    if (!plan) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    const asset = formMediaUpload(plan, input.asset);
+    if (!asset || input.file.type !== asset.mime || input.file.size !== asset.size) return { status: 'invalid' as const };
+    const bytes = new Uint8Array(await input.file.arrayBuffer());
+    if (!attachmentSignatureMatches(bytes, asset.mime) || createHash('sha256').update(bytes).digest('hex') !== asset.sha256) return { status: 'invalid' as const };
+    const result = await storeWorkshopMedia(scope, asset, bytes, async () => {
+      const current = (await browserAuthority()).scope;
+      if (!openFormPlan(input.plan, operationActor(current))) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+      return current;
+    });
+    if (result.error) return browserPhotoFailure(result.error);
+    return { status: 'ok' as const, asset: input.asset, receipt: issueFormAssetReceipt(input.plan, input.asset) };
+  });
+}
+
+export function confirmBrowserForm(input: { plan: string; assets: string[] }) {
+  return readBrowserOperation(async (scope, token) => {
+    const plan = openFormPlan(input.plan, operationActor(scope));
+    if (!plan) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    if (!checksFormAssets(plan, input.plan, input.assets)) return { status: 'invalid' as const };
+    const payload = preparedFormPayload(plan, required('SUPABASE_URL'));
+    const result = await sendWorkshopMutation(scope, token, plan.protocol, operationForForm(plan), payload);
+    if (result.error) return browserPhotoFailure(result.error);
+    const receipt = confirmedEvidenceForm(plan, result.data);
+    if (!receipt) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+    return { status: 'ok' as const, receipt };
   });
 }
 

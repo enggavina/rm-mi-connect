@@ -238,6 +238,10 @@ a.card:hover { border-color: var(--red); }
 .executionFeedback { scroll-margin-top: 88px; }
 .approvalForm { display: grid; gap: 12px; }
 .recordText { white-space: pre-wrap; overflow-wrap: anywhere; }
+.formEvidence { display: grid; gap: 12px; min-width: 0; }
+.answerFields[hidden] { display: none; }
+.signaturePad { width: 100%; height: clamp(180px, 50vh, 400px); border: 1px solid #bdc2cb; border-radius: 10px; background: white; touch-action: none; }
+.signaturePreview { width: 100%; height: 150px; object-fit: contain; border: 1px solid #bdc2cb; border-radius: 10px; background: white; }
 .recordCollapse { position: sticky; top: 80px; z-index: 1; justify-self: end; box-shadow: 0 1px 5px #0e172421; }
 .sectionContent [id^="resposta-"] { scroll-margin-top: 145px; }
 .informationToggle { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; list-style: none; }
