@@ -3,7 +3,8 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { reportCategories, type ReportCatalogCommand } from '@/server/reports/authoring';
+import { reportCategories, reportDraftImportSchema, type ReportCatalogCommand } from '@/server/reports/authoring';
+import { maxReportDefinitionBytes } from '@/server/reports/definition';
 import s from './report-designer.module.css';
 
 export async function sendReportCommand(command: ReportCatalogCommand) {
@@ -50,6 +51,42 @@ export function CreateReportTemplate({ source }: { source?: { id: string; title:
       <label className={s.checkbox}><input type="checkbox" name="starter" /> Usar layout inicial, quando disponível</label>
     </>}
     <button className="button" disabled={busy}>{busy ? 'Salvando…' : source ? 'Duplicar modelo' : 'Criar modelo'}</button>
+    {error && <p role="alert" className={s.status}>{error}</p>}
+  </form>;
+}
+
+export function ImportReportTemplate() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const file = new FormData(event.currentTarget).get('draft');
+    setError('');
+    if (!(file instanceof File) || !file.size || file.size > maxReportDefinitionBytes) {
+      setError('Selecione um arquivo JSON de rascunho dentro do limite de tamanho.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const content = await file.text();
+      let value: unknown;
+      try { value = JSON.parse(content); }
+      catch { throw new Error('O arquivo selecionado não contém JSON válido.'); }
+      const parsed = reportDraftImportSchema.safeParse(value);
+      if (!parsed.success) throw new Error('Confira a versão do arquivo, a oficina e os vínculos do rascunho.');
+      const result = await sendReportCommand({ operation: 'import', ...parsed.data });
+      router.push(`/modelos-relatorio/${result.id}`);
+      router.refresh();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível importar o rascunho.'); }
+    finally { setBusy(false); }
+  }
+
+  return <form className={s.catalogForm} onSubmit={submit}>
+    <label>Arquivo JSON do rascunho<input type="file" name="draft" accept=".json,application/json" required disabled={busy} /></label>
+    <button className="button secondary" disabled={busy}>{busy ? 'Importando…' : 'Importar rascunho'}</button>
     {error && <p role="alert" className={s.status}>{error}</p>}
   </form>;
 }

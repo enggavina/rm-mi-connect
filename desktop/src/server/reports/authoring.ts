@@ -55,8 +55,18 @@ const title = z.string().trim().min(1).max(160);
 const revision = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const version = z.number().int().positive().max(2147483647);
 
+export const reportDraftImportSchema = z.object({
+  formatVersion: z.literal(1),
+  id: uuid,
+  workshop: z.string().regex(/^[A-Z0-9][A-Z0-9_-]{0,39}$/),
+  title,
+  category: reportCategorySchema,
+  draft: reportAuthoringSchema,
+}).strict();
+
 export const reportCatalogCommandSchema = z.discriminatedUnion('operation', [
   z.object({ operation: z.literal('create'), id: uuid, title, category: reportCategorySchema, useStarter: z.boolean() }).strict(),
+  reportDraftImportSchema.extend({ operation: z.literal('import') }),
   z.object({ operation: z.literal('duplicate'), id: uuid, sourceId: uuid, title }).strict(),
   z.object({ operation: z.literal('save'), id: uuid, title, revision, draft: reportAuthoringSchema }).strict(),
   z.object({ operation: z.literal('publish'), id: uuid, revision }).strict(),

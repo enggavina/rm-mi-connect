@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { ReportDesigner } from '@/components/web/reports/report-designer';
-import { CreateReportTemplate } from '@/components/web/reports/report-catalog-client';
+import { CreateReportTemplate, ImportReportTemplate } from '@/components/web/reports/report-catalog-client';
 import { Empty, PageHeading, date } from '@/components/web/ui';
 import { readReportLabSample, reportLabAccess, reportLabConfig, reportLabSamples } from '@/server/reports/lab';
 import { reportCatalogAccess, reportCatalogOperation } from '@/server/reports/catalog';
@@ -20,6 +20,7 @@ export default async function ReportModels({ searchParams }: { searchParams: Pro
     return <>
       <PageHeading title="Modelos de relatório" description="Crie modelos PDF e atribua suas versões aos tipos de equipamento da oficina." />
       <section className="panel"><div className="panel-header"><h2>Novo modelo</h2></div><div className="panel-content"><CreateReportTemplate /></div></section>
+      <section className="panel"><div className="panel-header"><h2>Importação de rascunho</h2></div><div className="panel-content"><ImportReportTemplate /></div></section>
       <section className="panel"><div className="panel-header"><h2>Modelos da oficina</h2></div>
         {models.length ? <div className="table-scroll"><table className="data-table">
           <thead><tr><th>Modelo</th><th>Categoria</th><th>Publicação</th><th>Atualização</th></tr></thead>

@@ -135,7 +135,14 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "binding_evidence_bma": {
+        "form": "Testes Elétricos Finais Para Motores AC-BT",
+        "matching_tags": 130,
+        "legacy_scalar_fields": 133,
+        "approved_records_on_classified_equipment": 23,
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "path": "templates_docx/3 - FM/1 - [IA-IP] Teste Eletrico Final AC-BT V6.docx",
@@ -821,7 +828,12 @@
         "templates_docx/Ficha de delineamento 1.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 108,
+        "candidates": [],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Mecânica Inicial Standard",
@@ -838,7 +850,12 @@
         "templates_docx/INSPEÇÃO MECÂNICA INICIAL STANDARD.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 50,
+        "candidates": [],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Inspeção elétrica Inicial ( Ex-d )",
@@ -855,7 +872,19 @@
         "templates_docx/ELÉTRICA Ex D inicial.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 13,
+        "candidates": [
+          {
+            "form": "INSPEÇÃO ELÉTRICA Ex D",
+            "version": 1,
+            "matching_unique_tags": 13,
+            "has_approved_records_on_classified_equipment": true
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Teste elétrico Inicial AC-BT",
@@ -872,7 +901,25 @@
         "templates_docx/Teste Eletrico Inicial AC-BT V4.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 125,
+        "candidates": [
+          {
+            "form": "Testes Eletricos Iniciais",
+            "version": 1,
+            "matching_unique_tags": 92,
+            "has_approved_records_on_classified_equipment": true
+          },
+          {
+            "form": "Testes Elétricos Iniciais v2",
+            "version": 1,
+            "matching_unique_tags": 92,
+            "has_approved_records_on_classified_equipment": false
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Inspeção elétrica Ex DE - E - N - T",
@@ -889,7 +936,25 @@
         "templates_docx/ELÉTRICA Ex DE e  Ex -e -n -t inicial.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 35,
+        "candidates": [
+          {
+            "form": "INSPEÇÃO ELÉTRICA Ex D",
+            "version": 1,
+            "matching_unique_tags": 12,
+            "has_approved_records_on_classified_equipment": true
+          },
+          {
+            "form": "INSPEÇÃO ELÉTRICA  Ex- De / Ex- E(eb) -n(ec) -t",
+            "version": 1,
+            "matching_unique_tags": 1,
+            "has_approved_records_on_classified_equipment": false
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Run out",
@@ -906,7 +971,19 @@
       "legacy_workspace_names_to_review": [
         "templates_docx/Run-Out.docx"
       ],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 33,
+        "candidates": [
+          {
+            "form": "Inspeção RUN OUT",
+            "version": 1,
+            "matching_unique_tags": 33,
+            "has_approved_records_on_classified_equipment": false
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "FICHA DE DELINEAMENTO (MECÂNICA)",
@@ -923,7 +1000,19 @@
       "legacy_workspace_names_to_review": [
         "templates_docx/Ficha de delineamento - mecanica.docx"
       ],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 149,
+        "candidates": [
+          {
+            "form": "FICHA DE DELINEAMENTO (MECÂNICA)",
+            "version": 1,
+            "matching_unique_tags": 141,
+            "has_approved_records_on_classified_equipment": false
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Ficha de Delineamento (elétrica e rebobinamento)",
@@ -940,7 +1029,19 @@
       "legacy_workspace_names_to_review": [
         "templates_docx/Ficha de delineamento - elétrica.docx"
       ],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 139,
+        "candidates": [
+          {
+            "form": "FICHA DE DELINEAMENTO (ELÉTRICA/REBOBINAMENTO)",
+            "version": 1,
+            "matching_unique_tags": 116,
+            "has_approved_records_on_classified_equipment": true
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Placa de Identificação",
@@ -959,7 +1060,19 @@
         "templates_docx/dados de placa geral.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 24,
+        "candidates": [
+          {
+            "form": "Placa de identificação",
+            "version": 1,
+            "matching_unique_tags": 24,
+            "has_approved_records_on_classified_equipment": false
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Inspeção Inicial Motores (Ex D / Não WEG)",
@@ -976,7 +1089,25 @@
         "templates_docx/Inspecao inicial em Motores Ex d não WEG.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 119,
+        "candidates": [
+          {
+            "form": "INSPEÇÃO FINAL DE MOTORES Ex- D - NORMA",
+            "version": 1,
+            "matching_unique_tags": 4,
+            "has_approved_records_on_classified_equipment": false
+          },
+          {
+            "form": "INSPEÇÃO ELÉTRICA Ex D",
+            "version": 1,
+            "matching_unique_tags": 1,
+            "has_approved_records_on_classified_equipment": true
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Certificado de balanceamento",
@@ -991,7 +1122,19 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 13,
+        "candidates": [
+          {
+            "form": "Placa de identificação",
+            "version": 1,
+            "matching_unique_tags": 1,
+            "has_approved_records_on_classified_equipment": false
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Teste elétrico final AC-BT",
@@ -1006,7 +1149,12 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 124,
+        "candidates": [],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Inspecao final em Motores Ex de não WEG",
@@ -1021,7 +1169,19 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 116,
+        "candidates": [
+          {
+            "form": "INSPEÇÃO FINAL DE MOTORES Ex- D - NORMA",
+            "version": 1,
+            "matching_unique_tags": 4,
+            "has_approved_records_on_classified_equipment": false
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Inspeção Final Motores Ex- D - Norma",
@@ -1034,7 +1194,12 @@
         "templates_docx/3 - FM/4 - Inspecao final em Motores Ex d não WEG.docx",
         "templates_docx/3 - FM/4 - Inspeção final em Motores Ex d WEG.docx",
         "templates_docx/3 - FM/Inspecao final em Motores Ex d não WEG.docx"
-      ]
+      ],
+      "source_recovery_evidence": {
+        "additional_legacy_zip_releases_checked": 7,
+        "confirmed_original": false,
+        "notes": "O catálogo Live está sem Word e sem Google ID. Arquivos de nome semelhante permanecem candidatos."
+      }
     },
     {
       "title": "Ordem de Serviço",
@@ -1051,7 +1216,19 @@
       ],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 150,
+        "candidates": [
+          {
+            "form": "Ordem de Serviço",
+            "version": 1,
+            "matching_unique_tags": 146,
+            "has_approved_records_on_classified_equipment": true
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Cetificado de balanceamento 2",
@@ -1060,7 +1237,12 @@
       "archive_same_content": [],
       "legacy_workspace_same_content": [],
       "disposition": "original_pending",
-      "archive_candidates_unconfirmed": []
+      "archive_candidates_unconfirmed": [],
+      "source_recovery_evidence": {
+        "additional_legacy_zip_releases_checked": 7,
+        "confirmed_original": false,
+        "notes": "O catálogo Live está sem Word e sem Google ID. Arquivos de nome semelhante permanecem candidatos."
+      }
     },
     {
       "title": "reparo em motores ex",
@@ -1077,7 +1259,19 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 5,
+        "candidates": [
+          {
+            "form": "CLASSIFICAÇÃO DE REPARO EM MOTORES Ex",
+            "version": 1,
+            "matching_unique_tags": 5,
+            "has_approved_records_on_classified_equipment": false
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     },
     {
       "title": "Inspeção Inicial Motores Ex- De - Norma",
@@ -1092,8 +1286,37 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending"
+      "disposition": "source_confirmed_mapping_pending",
+      "binding_evidence_bma": {
+        "legacy_scalar_fields": 116,
+        "candidates": [
+          {
+            "form": "INSPEÇÃO INICIAL DE MOTORES  Ex- De - NORMA",
+            "version": 1,
+            "matching_unique_tags": 39,
+            "has_approved_records_on_classified_equipment": false
+          },
+          {
+            "form": "Inspeção Inicial Motores Ex- D - Norma",
+            "version": 1,
+            "matching_unique_tags": 36,
+            "has_approved_records_on_classified_equipment": false
+          },
+          {
+            "form": "INSPEÇÃO FINAL DE MOTORES Ex- D - NORMA",
+            "version": 1,
+            "matching_unique_tags": 3,
+            "has_approved_records_on_classified_equipment": false
+          }
+        ],
+        "status": "needs_technical_confirmation"
+      }
     }
   ],
-  "operational_model_count": null
+  "operational_model_count": null,
+  "bma_form_source_inventory": {
+    "owned_active_forms": 63,
+    "forms_with_tags": 55,
+    "forms_with_approved_records_on_classified_equipment": 5
+  }
 }
