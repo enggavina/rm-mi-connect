@@ -1016,7 +1016,7 @@
         "templates_docx/INSPEÇÃO MECÂNICA INICIAL STANDARD.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_mapped_pending_editor_draft_and_approval_metadata",
+      "disposition": "editor_draft_pending_real_approval_and_signature_sources",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 50,
         "confirmed_linkable_word_slots": 46,
@@ -1026,7 +1026,9 @@
           "form": "[v2] Inspeção Mecânica Inicial -Standard",
           "version": 1,
           "occurrences": 23,
-          "approved_on_route": 0
+          "approved_on_route": 0,
+          "submissions_pending_review": 23,
+          "maximum_mapped_fields_populated": 46
         },
         "approved_metadata_without_confirmed_source": [
           "approved_by",
@@ -1040,8 +1042,32 @@
           "approved": 3,
           "approved_on_effective_route": 0
         },
-        "editor_draft_exists": false,
-        "status": "source_mapped_pending_editor_draft_and_approval_metadata"
+        "editor_draft_exists": true,
+        "status": "editor_draft_pending_real_approval_and_signature_sources",
+        "occurrence_authorship_evidence": {
+          "operator_recorded": 23,
+          "completion_date_recorded": 1,
+          "actual_reviewer_recorded": 0,
+          "recorded_approval_decision_with_actor": 0,
+          "execution_identity_or_signature_from_operator_inferred": false
+        },
+        "editor_review": {
+          "model_id": "95cc835a-1520-5694-930a-4df8d28af0fe",
+          "revision": 1,
+          "audited_technical_import": true,
+          "import_sha256": "62849f7a1a4a9e6a0fb8a6d2946d8ec7fcbf57b4b8333ddceb66cc7edbf89b1c",
+          "fixture_pdf_pages": 2,
+          "fixture_pages_visually_reviewed": 2,
+          "fixture_fields_checked": 46,
+          "dimensional_measurements_in_mm": 18,
+          "instrument_and_calibration_pairs_in_correct_rows": 9,
+          "blocked_without_approval": true,
+          "source_references_match_exact_occurrence": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        }
       }
     },
     {
@@ -1119,7 +1145,7 @@
         "templates_docx/Teste Eletrico Inicial AC-BT V4.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "reused_in_pilot_review_pending_active_route_and_unbound_fields",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 125,
         "candidates": [
@@ -1136,7 +1162,32 @@
             "has_approved_records_on_classified_equipment": false
           }
         ],
-        "status": "needs_technical_confirmation"
+        "status": "reused_in_pilot_review_pending_active_route_and_unbound_fields",
+        "pilot_review_draft": {
+          "model_id": "776fa9d5-78d6-5553-84f9-958e7e7f1d7f",
+          "title": "Peritagem inicial AC-BT Ex-D WEG",
+          "same_word_original": true,
+          "already_counted_among_reconstructed_templates": true,
+          "word_questions_verified": 107,
+          "word_fields": 125,
+          "catalog_revision": 1,
+          "production_receipt_matches_review": true
+        },
+        "pilot_route_recheck": {
+          "os": "2026-06-17019",
+          "effective_equipment_type": "MOTOR -  AC-BT - EX-D WEG",
+          "bound_form": "Testes Eletricos Iniciais",
+          "form_version": 1,
+          "exact_historical_occurrence_approved": true,
+          "current_routes_of_bound_form": [
+            "TIPO PARA TESTE"
+          ],
+          "bound_form_in_current_equipment_route": false,
+          "active_eligible_form_for_pilot_equipment": "Testes Elétricos Iniciais v2",
+          "pilot_occurrences_of_active_eligible_form": 0,
+          "form_route_or_record_modified": false,
+          "status": "awaiting_confirmed_active_route_and_sources"
+        }
       }
     },
     {
@@ -2394,7 +2445,7 @@
       "candidate_form_occurrences": 68,
       "approved_occurrences": 3,
       "approved_occurrences_on_standard_equipment_route": 0,
-      "interpretation": "Os dois formulários ativos usam tags distintas do Word e entre si. A versão exata e uma ocorrência aprovada na rota Standard ainda precisam ser confirmadas."
+      "interpretation": "O formulário [v2] da rota Standard foi confirmado pela correspondência de 46 campos. Seus 23 envios permanecem em análise. A variante anterior tem três ocorrências aprovadas fora da rota atual."
     }
   },
   "report_primary_equipment_type_release": {
@@ -2674,6 +2725,32 @@
     "verified_private_pairs_between_mechanical_inspection_and_balancing": 0,
     "pilot_form_photo_answers_in_related_fields": 0,
     "resolved_using_production_equipment_type_rule": true
+  },
+  "bma_catalog_after_standard_initial_draft": {
+    "date": "2026-11-30",
+    "workshop": "BMA",
+    "archive_files_reviewed": 71,
+    "catalog_rows_reviewed": 18,
+    "catalog_word_originals_confirmed": 16,
+    "catalog_total": 19,
+    "unrelated_entries": 2,
+    "reconstructed": 17,
+    "review_drafts": 13,
+    "published_and_assigned": 4,
+    "successful_official_issues": 0,
+    "homologated": 0,
+    "operational_model_count_confirmed": false,
+    "pilot": {
+      "expected": 3,
+      "published": 1,
+      "officially_issued": 0,
+      "homologated": 0
+    },
+    "production_catalog_read_only_verification": true,
+    "railway_deployment": "30e197b9-1cba-4451-874c-6ebaf185f9bc",
+    "railway_health_http": 200,
+    "anonymous_catalog_http": 401,
+    "change": "Rascunho Mecânica Inicial Standard validado e registrado na BMA"
   },
   "bma_catalog_after_ex_repair_publication": {
     "date": "2026-11-30",
