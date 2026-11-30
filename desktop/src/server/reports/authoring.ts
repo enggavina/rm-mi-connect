@@ -4,8 +4,9 @@ import { maxReportTableColumns, maxReportTableRows, reportDefinitionSchema, repo
 
 export const reportProjectFields = {
   ordem_servico: 'Número da OS', cliente: 'Cliente', equipamento: 'Equipamento',
-  fabricante_modelo: 'Fabricante e modelo', numero_serie: 'Número de série',
-  tensao_v: 'Tensão nominal', potencia_kw: 'Potência nominal', escopo: 'Escopo',
+  fabricante_modelo: 'Fabricante e modelo', fabricante: 'Fabricante', modelo: 'Modelo', numero_serie: 'Número de série',
+  tensao_v: 'Tensão nominal', potencia_kw: 'Potência nominal', rotacao: 'Rotação', grau_ip: 'Grau de proteção (IP)',
+  escopo: 'Escopo',
 } as const;
 
 const uuid = z.string().uuid();

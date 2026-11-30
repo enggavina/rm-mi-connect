@@ -231,9 +231,9 @@ end;
 $occurrence$;
 reset role;
 
-insert into public.rm_equipamentos(id,projeto_id,tipo_equipamento_id) values
-  (pg_temp.report_id(201),pg_temp.report_id(30),pg_temp.report_id(21)),
-  (pg_temp.report_id(202),pg_temp.report_id(31),pg_temp.report_id(21));
+insert into public.rm_equipamentos(id,projeto_id,tipo_equipamento_id,fabricante,modelo,rotacao,grau_ip) values
+  (pg_temp.report_id(201),pg_temp.report_id(30),pg_temp.report_id(21),'Fabricante A','Modelo A','1.780 rpm','IP 55'),
+  (pg_temp.report_id(202),pg_temp.report_id(31),pg_temp.report_id(21),'Fabricante B','Modelo B','3.560 rpm','IP 56');
 update public.rm_projetos set tipo_equipamento_id=null,equipamento_id=pg_temp.report_id(201)
   where id=pg_temp.report_id(30);
 update public.rm_projetos set tipo_equipamento_id=null where id=pg_temp.report_id(31);
@@ -244,6 +244,15 @@ select pg_temp.report_check(
 select pg_temp.report_check(
   pg_temp.report_occurrence(1,30,32,40)->'records'->0->'approved'->>'id'=pg_temp.report_id(32)::text,
   'existing exact occurrence can preview a model assigned through the primary equipment');
+select pg_temp.report_check(
+  pg_temp.report_occurrence(1,30,32,40)->'project'->'fields'
+    @> '{"fabricante":"Fabricante A","modelo":"Modelo A","rotacao":"1.780 rpm","grau_ip":"IP 55",
+         "fabricante_modelo":"Fabricante A / Modelo A"}',
+  'exact occurrence retains separate nameplate fields and the existing combined binding');
+select pg_temp.report_check(
+  public.rm_sso_project_report_sources_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(31),null,false,false)
+    ->'project'->'fields' @> '{"fabricante":null,"modelo":null,"rotacao":null,"grau_ip":null}',
+  'unlinked equipment does not provide nameplate values');
 select pg_temp.report_check(
   public.rm_sso_project_report_sources_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(31),null,false,false)->'models'='[]'::jsonb,
   'an equipment without the explicit OS pointer cannot select a report type');
