@@ -1,3 +1,4 @@
+import { MessageSquare } from 'lucide-react';
 import type { OperationData } from '@/server/operation/policy';
 import type { OperationResult } from '@/server/operation/service';
 import type { BrowserOperationResult } from '@/server/operation/session';
@@ -89,6 +90,10 @@ function OperationProject({ data, base }: { data: Extract<OperationData, { kind:
       <li><a className={styles.card} href={`${projectPath}/formularios`}>
         <span className={styles.cardAction}><Icon name="clipboard" size={26} /><Icon name="chevron" size={20} /></span>
         <h2>Formulários</h2><p className={styles.muted}>{data.forms.length} {data.forms.length === 1 ? 'vinculado' : 'vinculados'}</p>
+      </a></li>
+      <li><a className={styles.card} href={`${projectPath}/comentarios`}>
+        <span className={styles.cardAction}><MessageSquare size={26} aria-hidden="true" /><Icon name="chevron" size={20} /></span>
+        <h2>Comentários</h2><p className={styles.muted}>Histórico e observações da célula</p>
       </a></li>
     </ul> : <section aria-labelledby="formularios-projeto">
       <h2 id="formularios-projeto" className={styles.heading}>Formulários vinculados</h2>

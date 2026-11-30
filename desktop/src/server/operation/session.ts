@@ -11,6 +11,8 @@ import { createOperationService } from './service';
 import type { NativeMediaUpload } from './media-upload-policy';
 import { checkedProjectResult, type NativeProjectSelection, type OperationProjectPage } from './project-cache';
 import { operationCellCatalogPage, type OperationCell } from './browser-catalog';
+import { approvalsTimeline, commentTarget, commentTimeline, confirmedComment, issueCommentProof, matchesCommentProof,
+  type CommentSubmission } from './project-activity';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -84,11 +86,11 @@ export type BrowserOperationResult<T> =
   | { status: 'session' | 'forbidden' | 'unavailable' | 'missing' }
   | { status: 'ok'; data: T; workshop: { name: string; code: string }; operatorName: string };
 
-async function readBrowserOperation<T>(read: (scope: OperationScope) => Promise<T | null>): Promise<BrowserOperationResult<T>> {
+async function readBrowserOperation<T>(read: (scope: OperationScope, deviceToken: string) => Promise<T | null>): Promise<BrowserOperationResult<T>> {
   try {
-    const { scope, operatorName } = await operationService.authorizeBrowserOperation((await cookies()).get(OPERATION_COOKIE)?.value);
+    const { scope, operatorName, deviceToken } = await operationService.authorizeBrowserOperation((await cookies()).get(OPERATION_COOKIE)?.value);
     const { code, name } = scope.p_workshop_context.workshop;
-    const data = await read(scope);
+    const data = await read(scope, deviceToken);
     return data === null ? { status: 'missing' } : { status: 'ok', data, workshop: { code, name }, operatorName };
   } catch (error) {
     if (error instanceof WorkshopContextError) {
@@ -129,13 +131,80 @@ export async function loadBrowserOperationCells(): Promise<BrowserOperationResul
 }
 
 export async function loadBrowserOperationProjects(selection: NativeProjectSelection & { mode: 'list' }): Promise<BrowserOperationResult<OperationProjectPage>> {
+  return readBrowserOperation(scope => readProjectList(scope, selection));
+}
+
+async function readProjectList(scope: OperationScope, selection: NativeProjectSelection & { mode: 'list' }) {
+  const reply = await readOperationProjects(scope, selection);
+  if (reply.error) checkCatalogError(reply.error);
+  if (reply.data === null) return null;
+  const parsed = checkedProjectResult(reply.data, selection);
+  if (parsed?.mode !== 'list') throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+  return parsed;
+}
+
+type ActivityPath = { cellId: string; projectId: string };
+async function readProjectActivity(scope: OperationScope, path: ActivityPath, mode: 'project' | 'comments') {
+  const selection = { ...path, mode };
+  const reply = await readOperationProjects(scope, selection);
+  if (reply.error) checkCatalogError(reply.error);
+  if (reply.data === null) return null;
+  const result = checkedProjectResult(reply.data, selection);
+  if (result?.mode !== mode || result.unchanged) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+  return result;
+}
+
+function commentBinding(scope: OperationScope, cell: string, project: string, allocation: string) {
+  const { workshop, principals } = scope.p_workshop_context;
+  const operator = principals.find(principal => principal.kind === 'operator')?.subject;
+  if (!operator) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+  return { device: scope.p_auth_user_id, operator, workshop: workshop.id, cell, project, allocation };
+}
+
+export async function loadBrowserProjectApprovals(path: ActivityPath) {
   return readBrowserOperation(async scope => {
-    const reply = await readOperationProjects(scope, selection);
+    const result = await readProjectActivity(scope, path, 'project');
+    return result && approvalsTimeline(result.tables, result.cell_id, result.project_id);
+  });
+}
+
+export async function loadBrowserProjectComments(path: ActivityPath) {
+  return readBrowserOperation(async scope => {
+    const result = await readProjectActivity(scope, path, 'comments');
+    if (!result) return null;
+    const target = commentTarget(result.tables);
+    const proof = issueCommentProof(commentBinding(scope, result.cell_id, result.project_id, target.allocation));
+    return { cell: result.cell_name, title: target.title, proof, timeline: commentTimeline(result.tables, result.cell_id, result.project_id) };
+  });
+}
+
+export async function submitBrowserProjectComment(path: ActivityPath, input: CommentSubmission) {
+  return readBrowserOperation(async (scope, deviceToken) => {
+    const result = await readProjectActivity(scope, path, 'comments');
+    if (!result) return null;
+    const { allocation } = commentTarget(result.tables);
+    if (!matchesCommentProof(input.proof, commentBinding(scope, result.cell_id, result.project_id, allocation))) {
+      throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    }
+    const reply = await sendWorkshopMutation(scope, deviceToken, input.protocol, 'rm_add_cell_comment_v1',
+      { p_celula_projeto_id: allocation, p_comentario: input.text });
+    if (reply.error?.code === 'PT409' || reply.error?.code === '23505') return { status: 'conflict' as const };
+    if (reply.error?.code === '22023') return { status: 'invalid' as const };
     if (reply.error) checkCatalogError(reply.error);
-    if (reply.data === null) return null;
-    const parsed = checkedProjectResult(reply.data, selection);
-    if (parsed?.mode !== 'list') throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
-    return parsed;
+    const id = confirmedComment(reply.data, result.cell_id, result.project_id);
+    if (!id) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+    return { status: 'ok' as const, commentId: id, protocol: input.protocol };
+  });
+}
+
+export async function loadBrowserFrontPhoto(path: ActivityPath, thumbnail: boolean) {
+  return readBrowserOperation(async scope => {
+    const list = await readProjectList(scope, { ...path, mode: 'list' });
+    const reference = list?.items[0]?.front_photo_url;
+    if (!reference) return null;
+    const reply = await readOperationMedia(scope, [reference], thumbnail, true);
+    if (reply.error) checkCatalogError(reply.error);
+    return reply.data?.files.find(file => file.reference === reference)?.url ?? null;
   });
 }
 
@@ -155,7 +224,12 @@ export async function sendNativeReceiving(token: string, operatorToken: string, 
 export async function sendNativeWorkshopMutation(token: string, operatorToken: string, submission: string,
   operation: string, payload: Record<string, unknown>, workshopOrigin?: string) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken, workshopOrigin);
-  const input = { p_client_submission_id: submission, p_rpc_name: operation, p_params: payload, p_operator_token: operatorToken };
+  return sendWorkshopMutation(scope, token, submission, operation, payload);
+}
+
+async function sendWorkshopMutation(scope: OperationScope, token: string, submission: string,
+  operation: string, payload: Record<string, unknown>) {
+  const input = { p_client_submission_id: submission, p_rpc_name: operation, p_params: payload, p_operator_token: scope.p_operator_token };
   const permit = await operationClient(true).rpc('rm_authorize_mobile_workshop_mutation_v1', { ...scope, ...input });
   if (permit.error) return permit;
   const receipt = await operationClient(false, token).rpc('rm_mobile_workshop_mutate_v1', input);
@@ -214,6 +288,10 @@ const mediaBatch = z.object({ workshop_id: z.uuid(), files: z.array(workshopMedi
 
 export async function loadNativeWorkshopMedia(token: string, operatorToken: string, urls: string[], thumbnail = false) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken);
+  return readOperationMedia(scope, urls, thumbnail);
+}
+
+async function readOperationMedia(scope: OperationScope, urls: string[], thumbnail: boolean, photoOnly = thumbnail) {
   const service = operationClient(true);
   const { data, error } = await service.rpc('rm_mobile_workshop_media_v1', { ...scope, p_urls: urls });
   if (error) return { data: null, error };
@@ -229,7 +307,7 @@ export async function loadNativeWorkshopMedia(token: string, operatorToken: stri
     return data?.signedUrl;
   }
   const files = await Promise.all([...new Set(urls)].map(async reference => {
-    const matches = checked.data.files.filter(match => match.url === reference && (!thumbnail || match.source === 'project_photo'));
+    const matches = checked.data.files.filter(match => match.url === reference && (!photoOnly || match.source === 'project_photo'));
     const archive = matches.find(match => match.archive_path !== undefined);
     if (archive) {
       const url = await resolveWorkshopArchive(archive.archive_path, origin, sign, checked.data.workshop_id, thumbnail);

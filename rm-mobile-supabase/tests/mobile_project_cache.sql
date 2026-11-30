@@ -142,4 +142,56 @@ end
 $verify$;
 
 select 'PASS: scoped Android summaries, section hydration and offline project snapshots' result;
+
+insert into auth.users(id) values(pg_temp.mc_id(19));
+insert into public.rm_users(id,auth_user_id,nome,perfil)
+ values(pg_temp.mc_id(39),pg_temp.mc_id(19),'Gestão local','administrador');
+
+do $comments$
+declare office int; other_office int; protocol uuid; params jsonb; args jsonb; receipt jsonb; replay jsonb; actor uuid;
+ operation constant text:='rm_add_cell_comment_v1';
+begin
+ for office in 1..2 loop
+  other_office:=3-office;
+  protocol:=gen_random_uuid();
+  actor:=pg_temp.mc_id(40+office);
+  params:=jsonb_build_object('p_celula_projeto_id',pg_temp.mc_id(400+office),'p_comentario','Comentário da operação '||office);
+  perform set_config('request.jwt.claim.sub',pg_temp.mc_id(10+office)::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('session_id',pg_temp.mc_id(20+office),'aal','aal1')::text,true);
+  begin
+   perform public.rm_authorize_mobile_workshop_mutation_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+    pg_temp.mc_context(office),gen_random_uuid(),operation,jsonb_set(params,'{p_celula_projeto_id}',to_jsonb(pg_temp.mc_id(400+other_office))));
+   raise exception 'Uma oficina obteve autorização para gravar comentário na outra.';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.rm_authorize_mobile_workshop_mutation_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+   pg_temp.mc_context(office),protocol,operation,params);
+  set local role authenticated;
+  receipt:=public.rm_mobile_workshop_mutate_v1(protocol,operation,params,repeat(office::text,64));
+  reset role;
+  perform public.rm_authorize_mobile_workshop_mutation_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+   pg_temp.mc_context(office),protocol,operation,params);
+  set local role authenticated;
+  replay:=public.rm_mobile_workshop_mutate_v1(protocol,operation,params,repeat(office::text,64));
+  reset role;
+  perform pg_temp.mc_check(replay=receipt||'{"idempotent_replay":true}'::jsonb
+   and receipt->'confirmacao'->>'operador_id'=actor::text
+   and (select count(*)=1 from public.rm_comentarios where evento=params->>'p_comentario'),
+   'o protocolo confirma comentário único com o autor do dispositivo validado');
+  perform pg_temp.mc_check(exists(select 1 from jsonb_array_elements(
+   pg_temp.mc_read(office,'comments',100+office,300+office)->'tables'->'rm_comentarios') row
+   where row->>'id'=receipt->>'comentario_id' and row->>'evento'=params->>'p_comentario'),
+   'a leitura operacional recupera o comentário gravado');
+  perform set_config('request.jwt.claim.sub',pg_temp.mc_id(19)::text,true);
+  args:=jsonb_build_object('p_project_id',pg_temp.mc_id(300+office),'p_filters','{}'::jsonb);
+  perform pg_temp.mc_check(exists(select 1 from jsonb_array_elements(
+   rm_private.workshop_project_dossier_read_v1('project_comments',args,pg_temp.mc_id(office))->'items') row
+   where row->>'id'=receipt->>'comentario_id' and row->>'author_name'='Operador local '||office
+    and row->>'evento'=params->>'p_comentario')
+   and rm_private.workshop_project_dossier_read_v1('project_comments',args,pg_temp.mc_id(other_office)) is null,
+   'o dossiê da oficina exibe o comentário e o autor e a outra oficina não consulta o projeto');
+ end loop;
+end
+$comments$;
+select 'PASS: two offices share confirmed operator comments with the scoped management dossier' result;
 rollback;

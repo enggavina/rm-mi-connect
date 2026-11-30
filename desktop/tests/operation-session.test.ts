@@ -220,7 +220,7 @@ test('the browser catalog derives its RPC identity from the sealed session and f
   assert.deepEqual(calls, []);
   const { envelope } = await service.login(credentials);
   const catalog = await service.authorizeBrowserOperation(envelope);
-  assert.deepEqual(catalog, { operatorName: 'Operadora', scope: {
+  assert.deepEqual(catalog, { operatorName: 'Operadora', deviceToken: accessToken, scope: {
     p_auth_user_id: userId, p_session_id: sessionId, p_operator_token: operatorToken, p_workshop_context: exampleWorkshop,
   } });
   assert.deepEqual(calls.slice(-3), ['verify', 'identity', 'authority']);

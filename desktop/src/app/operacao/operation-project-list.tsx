@@ -1,9 +1,11 @@
+import { MessageSquare } from 'lucide-react';
 import { date, display, Pagination } from '@/components/web/ui';
 import type { BrowserProjectFilters } from '@/server/operation/browser-catalog';
 import { projectListStatuses, type OperationProjectPage } from '@/server/operation/project-cache';
 import type { BrowserOperationResult } from '@/server/operation/session';
 import { OperationBack, OperationHeading, OperationNotice, OperationScreen, operationIssue } from './operation-screen';
 import { OperationProjectQr } from './operation-project-qr';
+import { OperationApprovalsHistory, OperationFrontPhoto } from './operation-project-activity';
 import styles from './operation.module.css';
 
 function projectStatusLabel(status: string) {
@@ -56,12 +58,18 @@ export function OperationProjectList({ result, filters }: {
     {!!data.items.length && <ul className={styles.cards} aria-label="Projetos liberados">
       {data.items.map(project => {
         const title = project.number ? `OS ${project.number}` : 'Projeto em recebimento';
+        const projectPath = `${base}/projetos/${project.project_id}`;
         const expired = project.deadline && Date.parse(project.deadline) < Date.now() && project.status !== 'finalizado';
         return <li className={styles.card} key={project.allocation_id}>
-          <h2>{title}</h2>
+          <div className={styles.cardHeader}><h2>{title}</h2>
+            <a className={styles.commentShortcut} href={`${projectPath}/comentarios`} aria-label={`Comentários · ${title}`}>
+              <MessageSquare size={22} aria-hidden="true" />
+            </a>
+          </div>
           <p>{project.client}</p>
           {project.name && <p className={styles.muted}>{project.name}</p>}
           {project.equipment && project.equipment !== project.name && <p>{project.equipment}</p>}
+          {project.front_photo_url && <OperationFrontPhoto title={title} endpoint={`${projectPath}/foto-frontal`} />}
           <div className={styles.row}>
             <span className={styles.badge}>{projectStatusLabel(project.status)}</span>
             <span className={styles.badge}>{project.approved_count} {project.approved_count === 1 ? 'etapa aprovada' : 'etapas aprovadas'}</span>
@@ -69,7 +77,8 @@ export function OperationProjectList({ result, filters }: {
             {project.blocked && <span className={styles.alertBadge}>Execução bloqueada</span>}
             {project.deadline && <span className={expired ? styles.alertBadge : styles.badge}>Prazo: {date(project.deadline)}</span>}
           </div>
-          <a className={styles.primaryButton} href={`${base}/projetos/${project.project_id}`}
+          {project.approval_log_count > 0 && <OperationApprovalsHistory endpoint={`${projectPath}/historico`} />}
+          <a className={styles.primaryButton} href={projectPath}
             aria-label={`Abrir projeto · ${title}`}>Abrir projeto</a>
         </li>;
       })}

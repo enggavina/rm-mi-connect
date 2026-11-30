@@ -113,7 +113,7 @@ export function createOperationService(deps: OperationDeps) {
       if (!saved) throw invalid();
       const claims = await verifiedClaims(saved.token);
       const access = await authority(claims, saved.operatorToken, saved.expiresAt);
-      return { scope: { ...access.args, p_workshop_context: access.workshop }, operatorName: access.operatorName };
+      return { scope: { ...access.args, p_workshop_context: access.workshop }, operatorName: access.operatorName, deviceToken: saved.token };
     },
     async loadNativeCatalog(token: string, delegation: string, selection: Omit<OperationSelection, 'formId'>,
       android?: { version: string; code: number }) {

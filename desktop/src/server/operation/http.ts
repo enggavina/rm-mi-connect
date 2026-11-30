@@ -4,7 +4,8 @@ import { onlineFormSubmission, type OnlineFormSubmission } from '../../shared/on
 import { WorkshopContextError } from '../web/workshop-context';
 import { OPERATION_COOKIE, OPERATION_DEVICE_COOKIE, OPERATION_LOGIN_PATH, operationCookieOptions,
   readOperationCredentials, readOperationText, readOperatorCredentials, type OperationSelection } from './policy';
-import { operationService } from './session';
+import { operationService, submitBrowserProjectComment } from './session';
+import { commentSubmission, projectActivityPath } from './project-activity';
 
 function publicOrigin() {
   try {
@@ -127,4 +128,22 @@ export async function submitOperationForm(request: Request, envelope: string | u
   }
   const result = await operationService.submitForm(envelope, selection, input);
   return NextResponse.json(result, { status: submissionStatus[result.status], headers: SSO_HEADERS });
+}
+
+export async function submitOperationComment(request: Request, selection: { cellId: string; projectId: string }) {
+  const origin = publicOrigin();
+  if (!origin || !fixedOriginPost(request, origin)) return denied();
+  const path = projectActivityPath.safeParse(selection);
+  if (!path.success) return NextResponse.json({ status: 'missing' }, { status: 404, headers: SSO_HEADERS });
+  const text = await readOperationText(request, /^application\/json(?:\s*;|$)/i, 131_072);
+  try {
+    const input = commentSubmission.parse(JSON.parse(text ?? 'null'));
+    const result = await submitBrowserProjectComment(path.data, input);
+    const outcome = result.status === 'ok' ? result.data : { status: result.status };
+    const payload = outcome.status === 'ok' && result.status === 'ok' ? { ...outcome, author: result.operatorName } : outcome;
+    return NextResponse.json(payload, { status: outcome.status === 'missing' ? 404 : submissionStatus[outcome.status],
+      headers: SSO_HEADERS });
+  } catch {
+    return NextResponse.json({ status: 'invalid' }, { status: 422, headers: SSO_HEADERS });
+  }
 }
