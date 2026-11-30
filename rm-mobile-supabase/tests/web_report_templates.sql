@@ -211,12 +211,15 @@ declare
   model uuid:=pg_temp.report_id(40);project uuid:=pg_temp.report_id(30);created jsonb;claimed jsonb;
   payload jsonb;job_id uuid;old_lease uuid;operation jsonb;sha text:=repeat('7',64);
   path text;composition jsonb;dossier_payload jsonb;dossier jsonb;dossier_id uuid;old_document uuid;
+  first_receipt jsonb;second_receipt jsonb;dossier_receipt jsonb;second_id uuid;second_sha text:=repeat('6',64);
 begin
   payload:=jsonb_build_object('modelId',model,'requestId',pg_temp.report_id(80),'digest',repeat('d',64),'version',1,
     'values',jsonb_build_object('medicao',0,'fotos','[]'::jsonb),'sources',jsonb_build_object('medicao',jsonb_build_array(pg_temp.report_id(60))));
   created:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,payload);
   job_id:=(created->>'id')::uuid;
   perform pg_temp.report_check(created->>'status'='queued','job is persisted before execution');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_receipt_v1(%L,pg_temp.report_context(1),%L,%L,true,true)',
+    repeat('9',64),project,job_id),'PT404');
   perform pg_temp.report_check(created=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,payload),'replay same logical job');
   perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,true,%L)',
     repeat('9',64),project,'enqueue',jsonb_set(payload,'{digest}',to_jsonb(repeat('0',64)))),'PT409');
@@ -249,6 +252,18 @@ begin
     from rm_private.project_report_jobs where id=job_id),'source identifiers stay in history');
   perform pg_temp.report_check(public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'download',true,true,false,operation)->>'object_path'=path,
     'authorized reader obtains the deterministic private path');
+  first_receipt:=public.rm_sso_project_report_receipt_v1(repeat('9',64),pg_temp.report_context(1),project,job_id,true,true);
+  perform pg_temp.report_check(not ((first_receipt->'emission')?'object_path') and first_receipt->>'source_digest'=repeat('d',64)
+    and first_receipt->'emission'->>'sha256'=sha and first_receipt->'references'=payload->'sources',
+    'receipt exposes persisted references and hashes without storage paths or render values');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_receipt_v1(%L,pg_temp.report_context(1),%L,%L,false,true)',
+    repeat('9',64),project,job_id),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_receipt_v1(%L,pg_temp.report_context(1),%L,%L,true,false)',
+    repeat('9',64),project,job_id),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_receipt_v1(%L,pg_temp.report_context(1),%L,%L,true,true)',
+    repeat('9',64),pg_temp.report_id(31),job_id),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_receipt_v1(%L,pg_temp.report_context(2),%L,%L,true,true)',
+    repeat('9',64),project,job_id),'PT404');
   perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,false,false,%L)',
     repeat('9',64),project,'download',operation),'PT404');
   perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,false,%L)',
@@ -292,6 +307,29 @@ begin
     from public.rm_documentos where id=dossier_id),'published dossier points to exact source document');
   perform pg_temp.report_check(jsonb_array_length(public.rm_sso_project_dossier_sources_v1(repeat('9',64),pg_temp.report_context(1),project,true,true)->'sources')=2,
     'compiled dossier does not appear as a recursive source');
+  dossier_receipt:=public.rm_sso_project_report_receipt_v1(repeat('9',64),pg_temp.report_context(1),project,dossier_id,true,true);
+  perform pg_temp.report_check(not ((dossier_receipt->'references')?'cover')
+    and dossier_receipt->'references'->'items'->0->>'id'=old_document::text
+    and dossier_receipt->'references'->'items'->0->>'sha256'=sha,
+    'dossier receipt identifies the exact older PDF in order with its hash');
+
+  payload:=payload||jsonb_build_object('requestId',pg_temp.report_id(82),'digest',repeat('c',64),
+    'sources',jsonb_build_object('medicao',jsonb_build_array(pg_temp.report_id(61))));
+  created:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,payload);
+  second_id:=(created->>'id')::uuid;
+  claimed:=public.rm_report_job_claim_v1();
+  insert into storage.objects(bucket_id,name,metadata,user_metadata,version)
+    values('rm-documentos',claimed->>'object_path','{"mimetype":"application/pdf","size":321}',jsonb_build_object('sha256',second_sha),'fixture');
+  perform public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'finish',true,true,true,
+    jsonb_build_object('jobId',second_id,'lease',claimed->>'lease','sha256',second_sha,'bytes',321));
+  second_receipt:=public.rm_sso_project_report_receipt_v1(repeat('9',64),pg_temp.report_context(1),project,second_id,true,true);
+  perform pg_temp.report_check(second_receipt->'emission'->>'revision'='2' and second_receipt->'emission'->>'sha256'=second_sha
+    and second_receipt->'references'=payload->'sources' and second_receipt->>'source_digest'=repeat('c',64),
+    'new PDF revision has its own source receipt');
+  perform pg_temp.report_check(first_receipt=public.rm_sso_project_report_receipt_v1(repeat('9',64),pg_temp.report_context(1),
+    project,old_document,true,true) and dossier_receipt=public.rm_sso_project_report_receipt_v1(repeat('9',64),
+    pg_temp.report_context(1),project,dossier_id,true,true),
+    'reissuing leaves the original PDF hash, recorded sources and dossier selection intact');
 end;
 $reports$;
 do $references$
@@ -319,5 +357,9 @@ begin
 end;
 $references$;
 select pg_temp.report_deny('update rm_private.report_template_versions set title=''Reescrito''','42501');
+select pg_temp.report_check(not has_function_privilege('anon','public.rm_sso_project_report_receipt_v1(text,jsonb,uuid,uuid,boolean,boolean)','execute')
+  and not has_function_privilege('authenticated','public.rm_sso_project_report_receipt_v1(text,jsonb,uuid,uuid,boolean,boolean)','execute')
+  and has_function_privilege('service_role','public.rm_sso_project_report_receipt_v1(text,jsonb,uuid,uuid,boolean,boolean)','execute'),
+  'only the portal can request persisted receipts from the database');
 select 'catalog report SQL passed' as proof;
 rollback;

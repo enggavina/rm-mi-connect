@@ -10,7 +10,7 @@ import { reportDatabase } from './database';
 import { reportDefinitionSchema } from './definition';
 import { renderReportPdf } from './pdf';
 import { projectReportsEnabled, type ReportAccess } from './project-report-data';
-import { frozenDossierSchema, resolveDossierSelection } from './project-dossier-data';
+import { dossierManifestItemSchema, frozenDossierSchema, resolveDossierSelection } from './project-dossier-data';
 import { composeProjectDossier } from './project-dossier-pdf';
 
 const uuid = z.string().uuid();
@@ -29,6 +29,33 @@ const claimedJob = reportJobSchema.extend({
   definition: reportDefinitionSchema.nullable(), values: z.unknown(),
 });
 const reportValues = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.array(z.string())), z.null()]));
+const timestamp = z.string().datetime({ offset: true });
+const sourceReference = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('project'), key: z.string(), updatedAt: timestamp,
+    equipmentUpdatedAt: timestamp.nullable(), clientUpdatedAt: timestamp.nullable() }),
+  z.object({ kind: z.literal('form'), id: uuid, formId: uuid, cellId: uuid, updatedAt: timestamp,
+    reviewedAt: timestamp.nullable(), answers: z.array(z.object({ id: uuid, questionId: uuid, updatedAt: timestamp })) }),
+  z.object({ kind: z.literal('photo'), id: uuid, updatedAt: timestamp, sha256: digest, renderedSha256: digest.optional() }),
+]);
+const reportReferences = z.record(z.string().min(1).max(100), z.array(z.union([
+  sourceReference, uuid.transform(id => ({ kind: 'legacy' as const, id })),
+])));
+const dossierReferences = z.object({ items: z.array(dossierManifestItemSchema).max(60) });
+const publishedEmission = reportJobSchema.extend({
+  status: z.literal('succeeded'), sha256: digest, completed_at: timestamp, document_id: uuid,
+});
+const receiptEnvelope = z.object({ emission: publishedEmission, source_digest: digest, references: z.unknown() });
+
+export function serializeProjectReportReceipt(raw: unknown, project: string, job: string) {
+  const data = receiptEnvelope.parse(raw);
+  if (data.emission.id !== job || data.emission.document_id !== job) {
+    throw new ReportCatalogError(404, 'Comprovante indisponível nesta OS.');
+  }
+  const references = data.emission.category === 'dossie'
+    ? dossierReferences.parse(data.references)
+    : reportReferences.parse(data.references);
+  return { format_version: 1 as const, project_id: project, ...data, references };
+}
 
 export function reportJobsEnabled() {
   return projectReportsEnabled() && process.env.EM_PROJECT_REPORT_JOBS_ENABLED === 'true';
@@ -61,6 +88,18 @@ export async function projectReportJobOperation(access: ReportAccess, project: s
     }
   }
   return result.data as unknown;
+}
+
+export async function getProjectReportReceipt(access: ReportAccess, project: string, job: string) {
+  const context = await readSsoWorkshopContext(access.sso);
+  const result = await reportDatabase().rpc('rm_sso_project_report_receipt_v1', {
+    p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_job: job,
+    p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'),
+  }).abortSignal(AbortSignal.timeout(20_000));
+  if (result.error?.code === 'PT404') throw new ReportCatalogError(404, 'Comprovante indisponível nesta OS.');
+  if (result.error?.code === '42501') throw new ReportCatalogError(403, 'A oficina atual não tem acesso a esta emissão.');
+  if (result.error) throw new ReportCatalogError(503, 'Não foi possível consultar o comprovante de fontes.');
+  return serializeProjectReportReceipt(result.data, project, job);
 }
 
 export async function projectDossierJobOperation(access: ReportAccess, project: string,

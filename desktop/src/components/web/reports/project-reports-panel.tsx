@@ -195,7 +195,12 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
           <tbody>{history.jobs.map(job => <tr key={job.id}>
             <td><strong>{job.title}</strong><span className="table-subtitle">Revisão {job.revision}{job.model_version && ` · Modelo v${job.model_version}`} · {new Date(job.created_at).toLocaleString('pt-BR')}</span></td>
             <td>{jobsStatus[job.status]}{job.error && <span className="table-subtitle">{jobsError[job.error]}</span>}</td>
-            <td>{job.document_id && <a className="text-link" href={`${endpoint}/jobs/${job.id}/pdf`}>Abrir PDF</a>}
+            <td>{job.document_id && <>
+              <a className="text-link" href={`${endpoint}/jobs/${job.id}/pdf`}>Abrir PDF</a>
+              <span className="table-subtitle">
+                <a className="text-link" href={`${endpoint}/jobs/${job.id}/fontes`}>Baixar comprovante de fontes</a>
+              </span>
+            </>}
               {canIssue && job.status === 'failed' && <button type="button" className="button small secondary" disabled={!!jobBusy}
                 onClick={() => void submitJob(job.id)}>{jobBusy === job.id ? 'Enviando…' : 'Tentar novamente'}</button>}</td>
           </tr>)}</tbody>
