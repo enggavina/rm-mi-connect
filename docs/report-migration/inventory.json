@@ -1494,8 +1494,32 @@
           "review_date_present": false,
           "completion_date_present": false
         },
+        "legacy_approval_trace": {
+          "exact_record_confirmed_in_bubble_live": true,
+          "operator_matches_em": true,
+          "legacy_reviewer_assignment_found_in_em": true,
+          "completed_approval_decisions_in_em": 0,
+          "review_actor_present": false,
+          "execution_date_present": false,
+          "legacy_pdf_or_word_attachment_registered_for_same_os": false
+        },
+        "editor_review": {
+          "model_id": "760f6d57-1169-5858-84f5-f2313f40a481",
+          "workshop": "BMA",
+          "revision": 1,
+          "exact_approved_occurrence": true,
+          "distinct_linked_answers_resolved": 146,
+          "status_and_observation_pairs_verified_in_pdf": 72,
+          "technical_preview_pages": 5,
+          "import_sha256": "7fb4356530aaef045fd79dec00b7d5846db855af2a501c7115895c96baed49b5",
+          "audited_technical_import": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
         "metadata_fields_pending": ["ords_approved_by", "ords_tested_by", "ords_tested_date", "ords_verified_by"],
-        "status": "needs_technical_confirmation"
+        "status": "editor_draft_pending_signature_sources"
       }
     },
     {
@@ -1880,6 +1904,19 @@
       "pdf_sha256": "b1161577d12f7b9ea6f5173b83d62ae4867439edfe384fa0f105b7f0baec95a9",
       "render_mode": "Rascunho de revisão executado em memória com respostas do envio aprovado da OS. A coluna de avaliação lê as escolhas daquele envio.",
       "published": false,
+      "issued": false,
+      "engineering_accepted": false
+    },
+    "editor_review": {
+      "model_id": "776fa9d5-78d6-5553-84f9-958e7e7f1d7f",
+      "workshop": "BMA",
+      "revision": 1,
+      "distinct_linked_answers_resolved": 107,
+      "assessment_rows": 11,
+      "import_sha256": "bc3b523a1d9cf99165cfe1ff42d8edf2ae4920e46117590d83af9cd1310ed32c",
+      "audited_technical_import": true,
+      "published": false,
+      "assigned": false,
       "issued": false,
       "engineering_accepted": false
     },
