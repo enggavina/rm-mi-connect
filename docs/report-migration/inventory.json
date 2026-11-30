@@ -11,7 +11,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "equipments_type/Relatorio final - com tudo.docx",
@@ -22,7 +23,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "equipments_type/Teste.docx",
@@ -34,7 +36,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "test_label_usage_unconfirmed"
+      "disposition": "test_label_usage_unconfirmed",
+      "migration_destination": "retain_test_until_usage_evidence"
     },
     {
       "path": "equipments_type/Testeee.docx",
@@ -46,7 +49,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "test_label_usage_unconfirmed"
+      "disposition": "test_label_usage_unconfirmed",
+      "migration_destination": "retain_test_until_usage_evidence"
     },
     {
       "path": "equipments_type/tesee2.docx",
@@ -58,7 +62,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "test_label_usage_unconfirmed"
+      "disposition": "test_label_usage_unconfirmed",
+      "migration_destination": "retain_test_until_usage_evidence"
     },
     {
       "path": "templates_docx/1 - ORÇAMENTOS/Peritagem para Orçamentos.docx",
@@ -69,7 +74,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/2 - ESCOPO/INICIAL-PT-EN.docx",
@@ -80,7 +86,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/2 - ESCOPO/REBOBINAMENTO-PT-EN.docx",
@@ -91,7 +98,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/2 - ESCOPO/REJUVENESCIMENTO-PT-EN.docx",
@@ -102,7 +110,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/1 - ELÉTRICA Ex D inicial.docx",
@@ -113,7 +122,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "compare_with_confirmed_bubble_original",
+      "catalog_comparison_titles": [
+        "Inspeção elétrica Inicial ( Ex-d )"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/1 - ELÉTRICA Ex DE e  Ex -e -n -t inicial.docx",
@@ -124,7 +137,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "compare_with_confirmed_bubble_original",
+      "catalog_comparison_titles": [
+        "Inspeção elétrica Ex DE - E - N - T"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/1 - Teste Eletrico Final AC-BT V6.docx",
@@ -152,7 +169,8 @@
           "imbalance_02_ohm_1",
           "imbalance_02_ohm_2"
         ]
-      }
+      },
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/1 - [IA-IP] Teste Eletrico Final AC-BT V6.docx",
@@ -163,7 +181,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "compare_with_confirmed_bubble_original",
+      "catalog_comparison_titles": [
+        "Teste elétrico final AC-BT"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/1 - [old] Teste Eletrico Final AC-BT V6.docx",
@@ -175,7 +197,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "variant_label_usage_unconfirmed"
+      "disposition": "variant_label_usage_unconfirmed",
+      "migration_destination": "retain_marked_variant_for_comparison"
     },
     {
       "path": "templates_docx/3 - FM/10 - Ficha de delineamento - elétrica.docx",
@@ -186,7 +209,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "compare_with_confirmed_bubble_original",
+      "catalog_comparison_titles": [
+        "Ficha de Delineamento (elétrica e rebobinamento)"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/10 - [old] Ficha de delineamento - elétrica.docx",
@@ -198,7 +225,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "variant_label_usage_unconfirmed"
+      "disposition": "variant_label_usage_unconfirmed",
+      "migration_destination": "retain_marked_variant_for_comparison"
     },
     {
       "path": "templates_docx/3 - FM/11 - Ficha de delineamento - mecanica.docx",
@@ -209,7 +237,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "compare_with_confirmed_bubble_original",
+      "catalog_comparison_titles": [
+        "FICHA DE DELINEAMENTO (MECÂNICA)"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/2 - Teste Eletrico Inicial AC-BT V6.docx",
@@ -220,7 +252,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/2 - [IA-IP, old] Teste Eletrico Inicial AC-BT V6.docx",
@@ -232,7 +265,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "variant_label_usage_unconfirmed"
+      "disposition": "variant_label_usage_unconfirmed",
+      "migration_destination": "retain_marked_variant_for_comparison"
     },
     {
       "path": "templates_docx/3 - FM/2 - [IA-IP] Teste Eletrico Inicial AC-BT V6.docx",
@@ -243,7 +277,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/2 - [old] Teste Eletrico Inicial AC-BT V6.docx",
@@ -255,7 +290,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "variant_label_usage_unconfirmed"
+      "disposition": "variant_label_usage_unconfirmed",
+      "migration_destination": "retain_marked_variant_for_comparison",
+      "catalog_comparison_titles": [
+        "Teste elétrico Inicial AC-BT"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/3 - Inspecao inicial Motores Ex- e -n -t.docx",
@@ -266,7 +305,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/3 - Inspeção Mecânica Inicial Standard.docx",
@@ -277,7 +317,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex d  WEG.docx",
@@ -288,7 +329,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex d não WEG - Copia.docx",
@@ -300,7 +342,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "variant_label_usage_unconfirmed"
+      "disposition": "variant_label_usage_unconfirmed",
+      "migration_destination": "retain_marked_variant_for_comparison"
     },
     {
       "path": "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex de WEG.docx",
@@ -311,7 +354,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex de não WEG.docx",
@@ -322,7 +366,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "compare_with_confirmed_bubble_original",
+      "catalog_comparison_titles": [
+        "Inspeção Inicial Motores Ex- De - Norma"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/4 - Inspecao final em Motores Ex d não WEG.docx",
@@ -335,7 +383,8 @@
         "templates_docx/3 - FM/Inspecao final em Motores Ex d não WEG.docx"
       ],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/4 - Inspecao final em Motores Ex de não WEG.docx",
@@ -346,7 +395,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "compare_with_confirmed_bubble_original",
+      "catalog_comparison_titles": [
+        "Inspecao final em Motores Ex de não WEG"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/4 - Inspecao final em Motores Ex- e(eb) -n(ec) -t__.docx",
@@ -357,7 +410,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/4 - Inspeção final Standard.docx",
@@ -368,7 +422,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/4 - Inspeção final em Motores Ex d WEG.docx",
@@ -379,7 +434,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/4 - Inspeção final em Motores Ex de WEG.docx",
@@ -390,7 +446,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/4 - [Tv2] Inspecao final em Motores Ex- e.docx",
@@ -401,7 +458,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/5 - BALANCEAMENTO.docx",
@@ -414,7 +472,8 @@
         "templates_docx/5 - RM v2/[v2] Balanceamento.docx"
       ],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/5 - Balanceamento (Vertical).docx",
@@ -425,7 +484,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/5 - Run-Out.docx",
@@ -436,7 +496,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "compare_with_confirmed_bubble_original",
+      "catalog_comparison_titles": [
+        "Run out"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/5 - balanceamento do impelidor (1).docx",
@@ -447,7 +511,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/5 - balanceamento impelidor 2.docx",
@@ -458,7 +523,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/Conclusão-ex.docx",
@@ -471,7 +537,11 @@
       ],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "linked_catalog_source"
+      "disposition": "linked_catalog_source",
+      "migration_destination": "catalog_source",
+      "catalog_comparison_titles": [
+        "reparo em motores ex"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/Elétrica AC-BT 10min/Teste Eletrico Final AC-BT V6 IA-IP.docx",
@@ -482,7 +552,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/Elétrica AC-BT 10min/Teste Eletrico Inicial AC-BT V6 IA-IP.docx",
@@ -493,7 +564,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/Embuchamento de tampas Motor - Gerador.docx",
@@ -504,7 +576,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/Inspecao final em Motores Ex d não WEG.docx",
@@ -517,7 +590,9 @@
         "templates_docx/3 - FM/4 - Inspecao final em Motores Ex d não WEG.docx"
       ],
       "generated_outputs_in_workspace": 0,
-      "disposition": "identical_copy"
+      "disposition": "identical_copy",
+      "migration_destination": "consolidate_identical_copy",
+      "migration_source_path": "templates_docx/3 - FM/4 - Inspecao final em Motores Ex d não WEG.docx"
     },
     {
       "path": "templates_docx/3 - FM/Ordem de serviço.docx",
@@ -528,7 +603,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "compare_with_confirmed_bubble_original",
+      "catalog_comparison_titles": [
+        "Ordem de Serviço"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/Orçamentos.docx",
@@ -539,7 +618,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/VERIFICAÇÃO DA CAMADA SECA.docx",
@@ -550,7 +630,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/dados de placa geral.docx",
@@ -561,7 +642,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "compare_with_confirmed_bubble_original",
+      "catalog_comparison_titles": [
+        "Placa de Identificação"
+      ]
     },
     {
       "path": "templates_docx/3 - FM/~$- [IA-IP] Teste Eletrico Final AC-BT V6.docx",
@@ -571,7 +656,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "word_lock_file"
+      "disposition": "word_lock_file",
+      "migration_destination": "exclude_word_lock"
     },
     {
       "path": "templates_docx/4 - FINAL/Final MOTOR - AC-BT - EX-DE - NORMA.docx",
@@ -582,7 +668,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/4 - FINAL/Final Motores Ex d WEG.docx",
@@ -593,7 +680,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/4 - FINAL/Final Motores Ex d não WEG.docx",
@@ -604,7 +692,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/4 - FINAL/Final em Motores Ex de WEG.docx",
@@ -615,7 +704,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/4 - FINAL/Final motores AC_BT Ex e.docx",
@@ -626,7 +716,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/4 - FINAL/Final motores AC_BT STANDARD.docx",
@@ -637,7 +728,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx",
@@ -661,7 +753,8 @@
         "fixture_pdf_pages": 1,
         "published": false,
         "status": "needs_approved_occurrence_and_technical_confirmation"
-      }
+      },
+      "migration_destination": "review_as_operational_migration_candidate"
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Balanceamento.docx",
@@ -674,7 +767,9 @@
         "templates_docx/3 - FM/5 - BALANCEAMENTO.docx"
       ],
       "generated_outputs_in_workspace": 0,
-      "disposition": "identical_copy"
+      "disposition": "identical_copy",
+      "migration_destination": "consolidate_identical_copy",
+      "migration_source_path": "templates_docx/3 - FM/5 - BALANCEAMENTO.docx"
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Final -Standard.docx",
@@ -685,7 +780,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Final Ex de -Norma.docx",
@@ -696,7 +792,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Final Ex de WEG.docx",
@@ -707,7 +804,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Final Ex- E -N -T.docx",
@@ -718,7 +816,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Inicial -Standard.docx",
@@ -729,7 +828,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Inicial Ex -E -N -T.docx",
@@ -740,7 +840,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Run-Out.docx",
@@ -751,7 +852,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_until_usage_evidence"
     },
     {
       "path": "templates_docx/Balanceamento (Vertical) v2.docx",
@@ -765,7 +867,9 @@
       ],
       "generated_outputs_in_workspace": 0,
       "disposition": "identical_copy",
-      "reuse_model_from": "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx"
+      "reuse_model_from": "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx",
+      "migration_destination": "consolidate_identical_copy",
+      "migration_source_path": "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx"
     },
     {
       "path": "templates_html/relatorio_fotos - predefinido (auto).docx",
@@ -776,7 +880,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_photo_variant_for_comparison"
     },
     {
       "path": "templates_html/relatorio_fotos - predefinido.docx",
@@ -787,7 +892,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_photo_variant_for_comparison"
     },
     {
       "path": "templates_html/relatorio_fotos.docx",
@@ -798,7 +904,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_photo_variant_for_comparison"
     },
     {
       "path": "templates_html/relatorio_fotos_mi_estruturado.html",
@@ -809,7 +916,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 5,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_photo_variant_for_comparison"
     },
     {
       "path": "templates_html/relatorio_fotos_moderno.html",
@@ -820,7 +928,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 9,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_photo_variant_for_comparison"
     },
     {
       "path": "templates_html/relatorio_fotos_padrao.html",
@@ -831,7 +940,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 3,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "usage_or_variation_to_confirm",
+      "migration_destination": "retain_photo_variant_for_comparison"
     }
   ],
   "bubble_live": [
@@ -894,7 +1004,7 @@
         "templates_docx/ELÉTRICA Ex D inicial.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "published_bma_ex_d_weg",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 13,
         "candidates": [
@@ -911,7 +1021,32 @@
         "pilot_occurrence_status": "em_an_lise",
         "approved_occurrences_with_all_13_questions_answered": 1,
         "approved_occurrences_for_this_form_in_pilot": 0,
-        "status": "needs_technical_confirmation"
+        "publication": {
+          "workshop": "BMA",
+          "equipment_type": "MOTOR -  AC-BT - EX-D WEG",
+          "model_id": "becd99e4-8beb-520b-b050-c183f7d27f31",
+          "version": 1,
+          "assignments": 1,
+          "form_version": 1,
+          "active_equipment_form_route_verified": true,
+          "legacy_report_section_evidence_in_pilot": true,
+          "real_approved_occurrence_distinct_from_pilot": true,
+          "question_links_verified_in_pdf": 13,
+          "os_fields_verified_in_pdf": 3,
+          "approval_fields_blocked_without_approved_submission": 3,
+          "technical_preview_pages": 1,
+          "import_sha256": "c3ddc5cdd6a46f08d4697532fe4a30af2c693b6434faada01b5c3728788956c7",
+          "rolled_back_rehearsal_verified": true,
+          "technical_import_audited": true,
+          "portal_health_http_status": 200,
+          "anonymous_catalog_api_http_status": 401,
+          "anonymous_report_jobs_api_http_status": 401,
+          "official_pdf_issued": false,
+          "private_download_verified": false,
+          "dossier_inclusion_verified": false,
+          "engineering_accepted": false
+        },
+        "status": "published_pending_official_emission_and_engineering_acceptance"
       }
     },
     {
@@ -1455,6 +1590,187 @@
       }
     }
   ],
+  "archive_word_reconciliation": {
+    "archive_items_with_disposition": 71,
+    "readable_archive_word_files": 67,
+    "verified_bubble_word_files": 16,
+    "word_pairs_compared": 1072,
+    "method": "SHA-256, texto dos parágrafos, conjunto de expressões e rótulos fixos no corpo Word. A contagem exclui cabeçalhos e rodapés.",
+    "counts_by_destination": {
+      "catalog_source": 1,
+      "compare_with_confirmed_bubble_original": 10,
+      "consolidate_identical_copy": 3,
+      "exclude_word_lock": 1,
+      "retain_marked_variant_for_comparison": 5,
+      "retain_photo_variant_for_comparison": 6,
+      "retain_test_until_usage_evidence": 3,
+      "retain_until_usage_evidence": 41,
+      "review_as_operational_migration_candidate": 1
+    },
+    "manual_pairs": [
+      {
+        "bubble_title": "Inspeção elétrica Inicial ( Ex-d )",
+        "archive_path": "templates_docx/3 - FM/1 - ELÉTRICA Ex D inicial.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 13,
+        "archive_field_expressions": 13,
+        "bubble_field_expressions": 13,
+        "fixed_labels_in_common": 6,
+        "archive_fixed_labels": 7,
+        "bubble_fixed_labels": 7
+      },
+      {
+        "bubble_title": "Teste elétrico Inicial AC-BT",
+        "archive_path": "templates_docx/3 - FM/2 - [old] Teste Eletrico Inicial AC-BT V6.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 120,
+        "archive_field_expressions": 121,
+        "bubble_field_expressions": 125,
+        "fixed_labels_in_common": 174,
+        "archive_fixed_labels": 182,
+        "bubble_fixed_labels": 185
+      },
+      {
+        "bubble_title": "Inspeção elétrica Ex DE - E - N - T",
+        "archive_path": "templates_docx/3 - FM/1 - ELÉTRICA Ex DE e  Ex -e -n -t inicial.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 1,
+        "archive_field_expressions": 32,
+        "bubble_field_expressions": 35,
+        "fixed_labels_in_common": 26,
+        "archive_fixed_labels": 30,
+        "bubble_fixed_labels": 28
+      },
+      {
+        "bubble_title": "Run out",
+        "archive_path": "templates_docx/3 - FM/5 - Run-Out.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 33,
+        "archive_field_expressions": 34,
+        "bubble_field_expressions": 33,
+        "fixed_labels_in_common": 21,
+        "archive_fixed_labels": 49,
+        "bubble_fixed_labels": 21
+      },
+      {
+        "bubble_title": "FICHA DE DELINEAMENTO (MECÂNICA)",
+        "archive_path": "templates_docx/3 - FM/11 - Ficha de delineamento - mecanica.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 145,
+        "archive_field_expressions": 182,
+        "bubble_field_expressions": 150,
+        "fixed_labels_in_common": 29,
+        "archive_fixed_labels": 34,
+        "bubble_fixed_labels": 33
+      },
+      {
+        "bubble_title": "Ficha de Delineamento (elétrica e rebobinamento)",
+        "archive_path": "templates_docx/3 - FM/10 - Ficha de delineamento - elétrica.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 135,
+        "archive_field_expressions": 151,
+        "bubble_field_expressions": 155,
+        "fixed_labels_in_common": 27,
+        "archive_fixed_labels": 27,
+        "bubble_fixed_labels": 31
+      },
+      {
+        "bubble_title": "Placa de Identificação",
+        "archive_path": "templates_docx/3 - FM/dados de placa geral.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 24,
+        "archive_field_expressions": 26,
+        "bubble_field_expressions": 24,
+        "fixed_labels_in_common": 37,
+        "archive_fixed_labels": 42,
+        "bubble_fixed_labels": 41
+      },
+      {
+        "bubble_title": "Teste elétrico final AC-BT",
+        "archive_path": "templates_docx/3 - FM/1 - [IA-IP] Teste Eletrico Final AC-BT V6.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 0,
+        "archive_field_expressions": 144,
+        "bubble_field_expressions": 124,
+        "fixed_labels_in_common": 112,
+        "archive_fixed_labels": 153,
+        "bubble_fixed_labels": 139
+      },
+      {
+        "bubble_title": "Inspecao final em Motores Ex de não WEG",
+        "archive_path": "templates_docx/3 - FM/4 - Inspecao final em Motores Ex de não WEG.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 106,
+        "archive_field_expressions": 135,
+        "bubble_field_expressions": 115,
+        "fixed_labels_in_common": 45,
+        "archive_fixed_labels": 68,
+        "bubble_fixed_labels": 58
+      },
+      {
+        "bubble_title": "Ordem de Serviço",
+        "archive_path": "templates_docx/3 - FM/Ordem de serviço.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 146,
+        "archive_field_expressions": 147,
+        "bubble_field_expressions": 150,
+        "fixed_labels_in_common": 70,
+        "archive_fixed_labels": 71,
+        "bubble_fixed_labels": 74
+      },
+      {
+        "bubble_title": "reparo em motores ex",
+        "archive_path": "templates_docx/3 - FM/Conclusão-ex.docx",
+        "sha256_equal": true,
+        "document_text_equal": true,
+        "field_expressions_in_common": 5,
+        "archive_field_expressions": 5,
+        "bubble_field_expressions": 5,
+        "fixed_labels_in_common": 8,
+        "archive_fixed_labels": 8,
+        "bubble_fixed_labels": 8
+      },
+      {
+        "bubble_title": "Inspeção Inicial Motores Ex- De - Norma",
+        "archive_path": "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex de não WEG.docx",
+        "sha256_equal": false,
+        "document_text_equal": false,
+        "field_expressions_in_common": 42,
+        "archive_field_expressions": 113,
+        "bubble_field_expressions": 115,
+        "fixed_labels_in_common": 51,
+        "archive_fixed_labels": 59,
+        "bubble_fixed_labels": 58
+      }
+    ],
+    "missing_bubble_originals_live_checked": [
+      {
+        "bubble_title": "Inspeção Final Motores Ex- D - Norma",
+        "word_reference_present": false,
+        "google_reference_present": false,
+        "description_present": false,
+        "modified_since_creation": false
+      },
+      {
+        "bubble_title": "Cetificado de balanceamento 2",
+        "word_reference_present": false,
+        "google_reference_present": false,
+        "description_present": false,
+        "modified_since_creation": false
+      }
+    ],
+    "interpretation": "Só a igualdade do arquivo comprova o mesmo original. O catálogo Bubble orienta a migração dos originais confirmados. Versões de mesmo assunto podem mudar fontes e critérios. A contagem de uso operacional depende da seleção real do legado."
+  },
   "operational_model_count": null,
   "legacy_dossier_reconciliation": {
     "date": "2026-11-30",
@@ -1532,6 +1848,18 @@
       "completion_present": false,
       "responsible_present": false,
       "assigned_evaluator_present": false
+    },
+    "bubble_occurrence_metadata_parity": {
+      "os": "2026-06-17019",
+      "bubble_submissions": 9,
+      "bubble_approved_submissions": 1,
+      "same_project_cell_form_and_occurrence": true,
+      "operator_and_review_date_match": true,
+      "bubble_assigned_evaluator_present": true,
+      "assigned_evaluator_imported_in_em_occurrence": false,
+      "assigned_evaluator_has_corresponding_em_user": true,
+      "reviewer_or_execution_date_in_bubble": false,
+      "interpretation": "O campo Aprovador identifica a atribuição para revisar no RM. A ocorrência não registra quem efetivamente revisou nem a data de execução. A relação com os campos de autoria do Word aguarda confirmação da Engenharia."
     },
     "recorded_forms_with_hipot_data_candidates": 0,
     "sectioned_review_draft": {
