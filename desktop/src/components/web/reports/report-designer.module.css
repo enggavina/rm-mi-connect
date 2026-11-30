@@ -229,6 +229,15 @@
   width: auto;
 }
 
+.measurementQuestions {
+  display: grid;
+  gap: 6px;
+  max-height: 240px;
+  min-width: 0;
+  overflow: auto;
+  padding: 8px;
+}
+
 @media (max-width: 920px) {
   .workbench {
     grid-template-columns: minmax(0, 1fr);

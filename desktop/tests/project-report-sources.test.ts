@@ -88,6 +88,23 @@ test('a peritagem usa as respostas aprovadas da versão exata e omite pendência
     ['Pergunta', '20', '°C'], ['Pergunta', '3', 'mΩ'], ['Pergunta', '100', 'rpm interno'],
   ]);
   assert.deepEqual(definition.layout.schemas[0].find(block => block.name === 'ensaios')?.head, ['Medição', 'Valor', 'Unidade']);
+
+  const selectedBinding = { kind: 'measurements' as const, field: 'ensaios', required: true,
+    cellId: id(3), formId: id(4), questionIds: [id(24), id(20), id(22)] };
+  const selected = resolveProjectReport({ ...sources, blueprint: { definition, bindings: [selectedBinding] } }, new Map());
+  assert.deepEqual(selected.values.ensaios, [['Pergunta', '2.5', 'MΩ'], ['Pergunta', '0', 'mΩ']]);
+  const [reference] = selected.references.ensaios;
+  assert.ok(reference.kind === 'form');
+  assert.deepEqual(reference.answers.map(item => item.questionId), [id(24), id(20)]);
+  assert.equal(selected.checks[0].state, 'blocked');
+  assert.match(selected.checks[0].message, /1 de 3 perguntas/);
+  const optional = resolveProjectReport({ ...sources, blueprint: {
+    definition, bindings: [{ ...selectedBinding, required: false }],
+  } }, new Map());
+  assert.equal(optional.checks[0].state, 'warning');
+  assert.equal(projectReportSourcesSchema.safeParse({ ...sources, blueprint: {
+    definition, bindings: [{ ...selectedBinding, questionIds: [id(20), id(20)] }],
+  } }).success, false);
 });
 
 test('o anexo fotográfico pagina vinte fotos com retrato e paisagem sem repetição', async () => {

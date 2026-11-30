@@ -33,7 +33,9 @@ insert into public.rm_tipos_equipamento(id,nome) values(pg_temp.report_id(21),'M
 insert into public.rm_forms(id,titulo,celulas_ids) values(pg_temp.report_id(22),'Versão local',array[pg_temp.report_id(20)]),
   (pg_temp.report_id(26),'Outra versão local',array[pg_temp.report_id(20)]);
 insert into public.rm_questoes(id,form_id,enunciado,tipo) values(pg_temp.report_id(23),pg_temp.report_id(22),'Medição','numero'),
-  (pg_temp.report_id(24),pg_temp.report_id(26),'Medição','numero');
+  (pg_temp.report_id(24),pg_temp.report_id(26),'Medição','numero'),
+  (pg_temp.report_id(25),pg_temp.report_id(22),'Segunda medição','numero'),
+  (pg_temp.report_id(27),pg_temp.report_id(22),'Foto de teste','foto');
 insert into public.rm_projetos(id,numero,tipo_equipamento_id) values
   (pg_temp.report_id(30),'LOCAL-01',pg_temp.report_id(21)),(pg_temp.report_id(31),'LOCAL-02',pg_temp.report_id(21));
 insert into public.rm_registros_formulario(id,projeto_id,celula_id,form_id,status,preenchido,revisado,data_revisao,data_conclusao) values
@@ -59,7 +61,7 @@ do $$
 declare
   first_id uuid:=pg_temp.report_id(40);second_id uuid:=pg_temp.report_id(41);
   type_id uuid:=pg_temp.report_id(21);draft jsonb;
-  created jsonb;response jsonb;bad jsonb;assignment jsonb;photo_request jsonb;
+  created jsonb;response jsonb;bad jsonb;assignment jsonb;photo_request jsonb;table_source jsonb;
 begin
   draft:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"medicao"}]]}}'::jsonb,
     'bindings',jsonb_build_array(jsonb_build_object('field','medicao','kind','answer','required',true,
@@ -75,6 +77,23 @@ begin
   perform pg_temp.report_deny(format('select pg_temp.report_call(2,''questions'',%L)',jsonb_build_object('cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22))),'42501');
   bad:=jsonb_set(draft,'{bindings,0,questionId}',to_jsonb(pg_temp.report_id(24)));
   perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',bad)),'42501');
+  table_source:=jsonb_build_object('field','medicao','kind','measurements','required',true,
+    'cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22),
+    'questionIds',jsonb_build_array(pg_temp.report_id(25),pg_temp.report_id(23)));
+  bad:=jsonb_set(draft,'{bindings,0}',table_source);
+  perform pg_temp.report_call(1,'create',created||jsonb_build_object('id',pg_temp.report_id(43),'draft',bad));
+  perform pg_temp.report_check(pg_temp.report_call(1,'detail',jsonb_build_object('id',pg_temp.report_id(43)))
+    ->'draft'->'bindings'->0->'questionIds'=table_source->'questionIds','selected questions are kept in the authored order');
+  bad:=jsonb_set(bad,'{bindings,0,questionIds,0}',to_jsonb(pg_temp.report_id(24)));
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',bad)),'42501');
+  bad:=jsonb_set(bad,'{bindings,0,questionIds,0}',to_jsonb(pg_temp.report_id(27)));
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',bad)),'42501');
+  bad:=jsonb_set(bad,'{bindings,0,questionIds,0}',to_jsonb(pg_temp.report_id(23)));
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',bad)),'22023');
+  bad:=jsonb_set(bad,'{bindings,0,questionIds}','[]'::jsonb);
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',bad)),'22023');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(2,''create'',%L)',created||jsonb_build_object('id',pg_temp.report_id(44),
+    'draft',jsonb_set(draft,'{bindings,0}',table_source))),'42501');
   response:=pg_temp.report_call(1,'publish',jsonb_build_object('id',first_id,'revision',1));
   perform pg_temp.report_check(response->>'version'='1','first publication');
   perform pg_temp.report_check(response=pg_temp.report_call(1,'publish',jsonb_build_object('id',first_id,'revision',1)),'publication replay');

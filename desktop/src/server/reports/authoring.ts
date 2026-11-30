@@ -12,10 +12,16 @@ const field = z.string().min(1).max(100);
 const optionalLabel = z.string().trim().min(1).max(140).optional();
 const answerSource = { cellId: uuid, formId: uuid };
 const base = { field, required: z.boolean() };
+const measurementQuestions = z.array(uuid.toLowerCase()).min(1).refine(ids => new Set(ids).size === ids.length);
+
+export function isReportAnswerType(type: string | null) {
+  return type !== 'subt_tulo' && type !== 'assinatura' && type !== 'foto' && type !== 'foto_antes_depois';
+}
+
 export const reportBindingSchema = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('project'), key: z.enum(Object.keys(reportProjectFields) as [keyof typeof reportProjectFields, ...(keyof typeof reportProjectFields)[]]) }).strict(),
   z.object({ ...base, kind: z.literal('answer'), ...answerSource, questionId: uuid }).strict(),
-  z.object({ ...base, kind: z.literal('measurements'), ...answerSource }).strict(),
+  z.object({ ...base, kind: z.literal('measurements'), ...answerSource, questionIds: measurementQuestions.optional() }).strict(),
   z.object({ ...base, kind: z.literal('photo'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel }).strict(),
   z.object({ ...base, kind: z.literal('gallery'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel,
     selectedOnly: z.boolean().optional() }).strict(),

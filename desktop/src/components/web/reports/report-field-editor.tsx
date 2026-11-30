@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { reportBindingSchema, reportProjectFields, type ReportBinding, type ReportQuestions, type ReportSources } from '@/server/reports/authoring';
+import { isReportAnswerType, reportBindingSchema, reportProjectFields, type ReportBinding, type ReportQuestions, type ReportSources } from '@/server/reports/authoring';
 import { reportConditionSchema, type ReportDefinition } from '@/server/reports/definition';
 import type { ReportLayoutBlock } from './report-layout-editor';
 import { date } from '../ui';
@@ -27,6 +27,8 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
   const [cell, setCell] = useState(binding && 'cellId' in binding ? binding.cellId ?? '' : '');
   const [form, setForm] = useState(binding && 'formId' in binding ? binding.formId : '');
   const [question, setQuestion] = useState(binding?.kind === 'answer' ? binding.questionId : '');
+  const [selectMeasurements, setSelectMeasurements] = useState(binding?.kind === 'measurements' && Boolean(binding.questionIds));
+  const [measurementQuestions, setMeasurementQuestions] = useState<string[]>(binding?.kind === 'measurements' ? binding.questionIds ?? [] : []);
   const [questions, setQuestions] = useState<ReportQuestions>([]);
   const [questionError, setQuestionError] = useState('');
   const [sourceError, setSourceError] = useState('');
@@ -35,11 +37,12 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
   const [operand, setOperand] = useState(typeof condition?.value === 'number' ? 'number' : typeof condition?.value === 'boolean' ? 'boolean' : 'text');
   const isForm = kind === 'answer' || kind === 'measurements';
   const isPhoto = kind === 'photo' || kind === 'gallery' || kind === 'comparison';
+  const needsQuestions = kind === 'answer' || (kind === 'measurements' && selectMeasurements);
 
   useEffect(() => {
     setQuestions([]);
     setQuestionError('');
-    if (kind !== 'answer' || !cell || !form) return;
+    if (!needsQuestions || !cell || !form) return;
     const controller = new AbortController();
     const params = new URLSearchParams({ celula: cell, formulario: form });
     void fetch(`/api/reports/templates?${params}`, { signal: controller.signal }).then(async response => {
@@ -48,7 +51,13 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
       if (!controller.signal.aborted) setQuestions(result);
     }).catch(() => { if (!controller.signal.aborted) setQuestionError('Não foi possível listar as perguntas.'); });
     return () => controller.abort();
-  }, [cell, form, kind]);
+  }, [cell, form, needsQuestions]);
+
+  function changeForm(value: string) {
+    setForm(value);
+    setQuestion('');
+    setMeasurementQuestions([]);
+  }
 
   function bind(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,12 +69,16 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
     const photo = { ...basic, ...scoped, title: blank(data.get('title')) };
     const input = kind === 'project' ? { ...basic, key: data.get('key') }
       : kind === 'answer' ? { ...basic, cellId: cell, formId: form, questionId: data.get('question') }
-      : kind === 'measurements' ? { ...basic, cellId: cell, formId: form }
+      : kind === 'measurements' ? { ...basic, cellId: cell, formId: form, questionIds: selectMeasurements ? measurementQuestions : undefined }
       : kind === 'comparison' ? { ...photo, beforeStage: blank(data.get('before')), afterStage: blank(data.get('after')) }
       : kind === 'gallery' ? { ...photo, stage: blank(data.get('stage')), selectedOnly: data.get('selectedOnly') === 'on' }
       : { ...photo, stage: blank(data.get('stage')) };
     const parsed = reportBindingSchema.safeParse(input);
-    if (!parsed.success) { setSourceError('Preencha a origem do bloco.'); return; }
+    if (!parsed.success) {
+      setSourceError(kind === 'measurements' && selectMeasurements && !measurementQuestions.length
+        ? 'Escolha pelo menos uma pergunta para a tabela.' : 'Preencha a origem do bloco.');
+      return;
+    }
     onBind(parsed.data);
   }
 
@@ -90,11 +103,11 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
       {kind === 'project' && <label>Campo do projeto<select name="key" defaultValue={binding?.kind === 'project' ? binding.key : 'ordem_servico'}>
         {Object.entries(reportProjectFields).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>}
-      {(isForm || isPhoto) && <label>Célula<select value={cell} onChange={event => { setCell(event.target.value); setForm(''); setQuestion(''); }} required={isForm}>
+      {(isForm || isPhoto) && <label>Célula<select value={cell} onChange={event => { setCell(event.target.value); changeForm(''); }} required={isForm}>
         <option value="">{isForm ? 'Selecione' : 'Qualquer célula do projeto'}</option>
         {sources.cells.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>}
-      {isForm && <label>Versão do formulário<select value={form} onChange={event => { setForm(event.target.value); setQuestion(''); }} required>
+      {isForm && <label>Versão do formulário<select value={form} onChange={event => changeForm(event.target.value)} required>
         <option value="">Selecione</option>
         {sources.forms.filter(item => item.cell_id === cell).map(item => <option key={item.form_id} value={item.form_id}>
           {item.form_title} · Versão {item.version} · {date(item.created_at)}
@@ -104,6 +117,23 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
         <option value="">Selecione</option>
         {questions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>}
+      {kind === 'measurements' && form && <>
+        <label className={s.checkbox}><input type="checkbox" checked={selectMeasurements}
+          onChange={event => setSelectMeasurements(event.target.checked)} /> Selecionar perguntas da tabela</label>
+        {selectMeasurements && <fieldset className={s.measurementQuestions}>
+          <legend>Marque na ordem das linhas</legend>
+          {questions.filter(item => isReportAnswerType(item.type)).map(item => {
+            const index = measurementQuestions.indexOf(item.id);
+            return <label key={item.id} className={s.checkbox}>
+              <input type="checkbox" checked={index >= 0} onChange={event => {
+                const checked = event.target.checked;
+                setMeasurementQuestions(current => checked ? [...current, item.id] : current.filter(id => id !== item.id));
+              }} />
+              {index >= 0 ? `${index + 1}. ${item.name}` : item.name}
+            </label>;
+          })}
+        </fieldset>}
+      </>}
       {questionError && <p role="alert" className={s.status}>{questionError}</p>}
       {isPhoto && <label>Título da foto<input name="title" maxLength={140} defaultValue={binding && 'title' in binding ? binding.title : ''} /></label>}
       {(kind === 'photo' || kind === 'gallery') && <label>Etapa<input name="stage" maxLength={140} defaultValue={binding && 'stage' in binding ? binding.stage : ''} /></label>}

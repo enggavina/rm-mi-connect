@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import type { questionDimensions } from '../web/form-template-policy';
-import { reportAuthoringSchema, reportCategorySchema, reportProjectFields, type ReportBinding } from './authoring';
+import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportProjectFields, type ReportBinding } from './authoring';
 import { prepareReport } from './pdf';
 import type { ReportValue } from './definition';
 
@@ -122,7 +122,7 @@ function formattedDate(value: string, formatter: Intl.DateTimeFormat) {
 }
 
 function answerValue(answer: Answer): string | number | null {
-  if (answer.type === 'subt_tulo' || answer.type === 'assinatura' || answer.type === 'foto' || answer.type === 'foto_antes_depois') return null;
+  if (!isReportAnswerType(answer.type)) return null;
   if (answer.type === 'data' && answer.date) {
     const dates = [answer.date, ...(answer.end_date ? [answer.end_date] : [])];
     return dates.map(value => formattedDate(value, dateFormatter)).join(' a ');
@@ -151,9 +151,11 @@ type ResolvedBinding = {
 
 function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kind: 'answer' | 'measurements' }>): ResolvedBinding {
   const form = sources.records.find(item => item.cell_id === binding.cellId && item.form_id === binding.formId);
+  const questionIds = binding.kind === 'measurements' ? binding.questionIds : undefined;
   const answer = binding.kind === 'answer' ? form?.answers.find(item => item.question_id === binding.questionId) : undefined;
   const question = binding.kind === 'answer' ? form?.questions.find(item => item.id === binding.questionId) : undefined;
-  const label = [form?.cell_name, form?.form_name, question?.label || answer?.label].filter(Boolean).join(' · ') || humanize(binding.field);
+  const label = [form?.cell_name, form?.form_name, questionIds ? humanize(binding.field) : question?.label || answer?.label]
+    .filter(Boolean).join(' · ') || humanize(binding.field);
   const approvedId = form?.approved?.id;
   const openRecord = approvedId || form?.latest?.id;
   const destination = openRecord ? `/formularios/${openRecord}${answer ? `?resposta=${answer.id}#resposta-${answer.id}` : ''}`
@@ -163,7 +165,18 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
     return { ...base, value: binding.kind === 'answer' ? null : [],
       notice: form?.latest ? 'Formulário enviado e sem registro aprovado nesta versão.' : 'Nenhum registro enviado nesta versão do formulário.' };
   }
-  const resolved = (binding.kind === 'answer' ? answer ? [answer] : [] : form.answers).flatMap(item => {
+  let entries = answer ? [answer] : binding.kind === 'measurements' ? form.answers : [];
+  if (questionIds) {
+    const byQuestion = new Map<string, Answer>();
+    for (const item of form.answers) {
+      if (!byQuestion.has(item.question_id)) byQuestion.set(item.question_id, item);
+    }
+    entries = questionIds.flatMap(id => {
+      const item = byQuestion.get(id);
+      return item ? [item] : [];
+    });
+  }
+  const resolved = entries.flatMap(item => {
     const value = answerValue(item);
     return value === null ? [] : [{ item, value }];
   });
@@ -174,8 +187,10 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
   const reference: SourceRef = { kind: 'form', id: form.approved.id, formId: form.form_id, cellId: form.cell_id, updatedAt: form.approved.updated_at,
     reviewedAt: form.approved.reviewed_at ?? null,
     answers: resolved.map(({ item }) => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at })) };
+  const missing = questionIds ? questionIds.length - resolved.length : 0;
   return { ...base, value, references: [reference],
-    notice: resolved.length ? undefined : 'Resposta ausente no registro aprovado.',
+    notice: missing ? `Faltam respostas para ${missing} de ${questionIds?.length} perguntas selecionadas no registro aprovado.`
+      : resolved.length ? undefined : 'Resposta ausente no registro aprovado.',
     warning: form.latest && form.latest.id !== form.approved.id ? 'Existe um envio mais recente. A prévia usa o último registro aprovado.' : undefined };
 }
 
