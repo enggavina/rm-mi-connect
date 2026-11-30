@@ -111,7 +111,7 @@ test('form evidence freezes retained slots and requires every asset receipt from
   try {
     const detail = fixture();
     const record = formRecord(detail, id(8))!;
-    const file = { id: id(70), mime: 'image/jpeg', size: 100, sha256: 'a'.repeat(64) };
+    const file = { id: id(70), mime: 'image/jpeg' as const, size: 100, sha256: 'a'.repeat(64) };
     const proposal = proposedForm.parse({ cellId: target.cell, projectId: target.project, formId: id(6),
       recordId: id(8), proof: 'fixture', protocol: id(90), duration: 0,
       fields: [{ question: id(24), na: false, text: '', choices: [], start: null, end: null, evidence: [file, { slot: 1 }] }] });
