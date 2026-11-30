@@ -1208,7 +1208,11 @@
       "source_recovery_evidence": {
         "additional_legacy_zip_releases_checked": 7,
         "confirmed_original": false,
-        "notes": "O catálogo Live está sem Word e sem Google ID. Arquivos de nome semelhante permanecem candidatos."
+        "notes": "O catálogo Live está sem Word e sem Google ID. Arquivos de nome semelhante permanecem candidatos.",
+        "nested_archive_docx_reviewed": 68,
+        "compared_archive_candidates": 2,
+        "matching_tags_max": 0,
+        "catalog_attachment_identity_confirmed": false
       }
     },
     {
@@ -1251,7 +1255,11 @@
       "source_recovery_evidence": {
         "additional_legacy_zip_releases_checked": 7,
         "confirmed_original": false,
-        "notes": "O catálogo Live está sem Word e sem Google ID. Arquivos de nome semelhante permanecem candidatos."
+        "notes": "O catálogo Live está sem Word e sem Google ID. Arquivos de nome semelhante permanecem candidatos.",
+        "nested_archive_docx_reviewed": 68,
+        "compared_archive_candidates": 7,
+        "matching_tags_max": 15,
+        "catalog_attachment_identity_confirmed": false
       }
     },
     {
