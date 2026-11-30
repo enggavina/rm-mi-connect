@@ -16,7 +16,7 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 08 | Foto frontal e histórico (`projetos.tsx`) | Ausentes no cartão | Cartão da lista · ampliar foto frontal, ver histórico de aprovações e abrir comentários |
 | 09 | Alterar status (`projetos.tsx`, `cell-status-action.tsx`) | Status somente leitura | `operation-cell-status.tsx` e subrota `status` · buscar as opções, cancelar, conferir os pré-requisitos, reusar o protocolo e exibir o novo status |
 | 10 | Resumo e navegação (`projeto.tsx`) | Resumo básico e formulários na mesma página | Detalhe do projeto · dados da célula, progresso de fotos e cartões para todas as atividades |
-| 11 | Informações (`informacoes-projeto.tsx`) | Cliente e descrição | Subrota `informacoes` · identificação, datas, dados elétricos, construção e execução por célula |
+| 11 | Informações (`informacoes-projeto.tsx`) | Cliente e descrição | Subrota `informacoes`, `operation-project-overview.tsx` e `project-information.ts` · abrir os seis grupos com identificação, datas, dados elétricos, construção e execução por célula |
 | 12 | Apontamentos (`execucao.tsx`) | Ausentes | Subrota de execução · iniciar, pausar, retomar e encerrar, com histórico e regras de concorrência |
 | 13 | Lista de formulários (`formularios.tsx`) | Modelos vinculados consultáveis no resumo | Subrota `formularios` · separar preenchimento e registros, incluir status, revisão solicitada e modelo ativo |
 | 14 | Texto e seleções (`registro-form.tsx`) | Parte dos controles e visual diferentes | Editor · texto curto/longo, número, datas, opções simples/múltiplas, seções recolhidas e recolhimento durante a rolagem |
@@ -24,11 +24,11 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 16 | Enviar e confirmar (`registro-form.tsx`, `confirmacao.tsx`) | Envio com subconjunto de tipos | Editor e confirmação · todos os tipos, obrigatoriedade, código, protocolo reutilizável e registro no portal |
 | 17 | Consultar e corrigir resposta (`revisao-form.tsx`) | Ausente | Registro do formulário · ver respostas e mídias anteriores e reenviar correções permitidas com autoria |
 | 18 | Peritagem (`peritagem.tsx`) | Ausente | Lista e editor · exibir os formulários de peritagem da alocação e exercitar o ciclo aplicável |
-| 19 | Galeria (`galeria.tsx`) | Ausente | Subrota de galeria · abrir somente fotos da OS na oficina, com ampliação e metadados |
+| 19 | Galeria (`galeria.tsx`) | Ausente | Subrota `galeria`, `operation-project-library.tsx` e `project-library.ts` · paginar, filtrar e ampliar fotos registradas da OS autorizada com as legendas e os metadados |
 | 20 | Foto obrigatória (`registro-fotos.tsx`) | Ausente | Registro de fotos · escolher slot e título, incluir comentário opcional e atualizar o progresso confirmado |
 | 21 | Foto complementar (`registro-fotos.tsx`) | Ausente | Registro de fotos · título livre, mídia e comentário, sem consumir slot obrigatório |
 | 22 | Aprovações de etapa (`aprovacao.tsx`) | Ausentes | Subrota de aprovações · aplicar ações liberadas no estado atual, exigir justificativa quando aplicável e mostrar histórico |
-| 23 | Documentos (`documentos.tsx`) | Ausentes | Subrota de documentos · consultar anexos e pastas, abrir nota fiscal e relatórios com proteção por oficina |
+| 23 | Documentos (`documentos.tsx`) | Ausentes | Subrota `documentos`, `operation-library-controls.tsx` e `project-library.ts` · buscar anexos, nota fiscal, proposta e relatórios e abrir os arquivos autorizados |
 | 24 | Comentários (`comentarios.tsx`) | Ausentes | Subrota e atalho do cartão · comentar, mostrar protocolo e conferir persistência, autor e leitura por outro operador autorizado |
 | 25 | Recebimento com OS (`recebimento.tsx`) | Ausente | Menu do operador · localizar a OS autorizada, preencher as etapas, anexar e conferir o protocolo em Recebimentos |
 | 26 | Recebimento sem OS (`recebimento.tsx`) | Ausente | Menu do operador · abrir protocolo e concluir as etapas e anexos, com registro imediato no portal |
@@ -70,4 +70,16 @@ A gravação usa o RPC do Android e só confirma após receber o comprovante da 
 
 Passaram 751 testes web, o CI web e Android, 24 verificações no Chromium em celular e tablet e dez verificações públicas em produção. O PostgreSQL isolado confirmou nas duas oficinas o bloqueio por requisitos pendentes, uma única alteração por protocolo, a autoria e a visibilidade do status no Planejamento da oficina de origem. A homologação autenticada com o APK e dados reais continua no roteiro integral.
 
-O progresso publicado é de **10 de 27 cenários (37,0%)**. A próxima prioridade é ampliar **Informações do projeto** e o resumo da célula. O ensaio isolado confirmou que o catálogo do Android já fornece identificação, datas, equipamento vinculado e execução. Também confirmou as fontes da nota fiscal e dos anexos e a recusa da assinatura de arquivos de outra oficina, para a futura tela de documentos.
+Ao fim da entrega de status, **10 de 27 cenários (37,0%)** estavam publicados.
+
+## Informações, galeria e documentos do projeto
+
+Os cenários **11, 19 e 23** foram publicados em 30/11/2026 no commit `47a4d4462864882b9162244a3fe9589f10c41a1b`, implantação Railway `2a5e2ca9-0e70-463b-a90d-f7d49d74965f` com estado `SUCCESS`. A implantação combinou o Operacional Web com o piloto de relatórios que já estava em produção. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46458901448)
+
+Informações do projeto reúne cliente e OS, prazos, identificação, dados elétricos, construção e execução. A galeria exibe fotos registradas com filtros, paginação e ampliação do original. Documentos oferece busca e abertura da nota fiscal, da proposta, dos anexos e dos relatórios disponíveis. Os arquivos abrem por uma referência do projeto e o servidor revalida a célula, a oficina e a mídia antes de autorizar a abertura.
+
+O resumo agora apresenta o escopo, o bloqueio da alocação e o progresso confirmado de fotos obrigatórias. O cenário **10** continua em andamento. Faltam os atalhos para apontamentos, registro de fotos e aprovações e a contagem de revisões no resumo.
+
+Passaram **754 testes web**, o CI web e Android, **32 verificações no Chromium** em celular e tablet e **16 verificações públicas em produção**. O PostgreSQL isolado e o teste de navegador confirmaram a recusa de fotos e documentos entre duas oficinas. O teste de navegador também abriu um PDF de ensaio em nova aba. A homologação autenticada com o APK e dados reais continua no roteiro integral.
+
+O progresso publicado é de **13 de 27 cenários (48,1%)**. A próxima prioridade é o registro de fotos obrigatórias e complementares, cenários **20 e 21**. O ensaio isolado da próxima entrega confirmou a reserva do arquivo, a autoria e a gravação única ao repetir o protocolo do Android, com armazenamento simulado.
