@@ -3,11 +3,9 @@ import type { OperationResult } from '@/server/operation/service';
 import type { BrowserOperationResult } from '@/server/operation/session';
 import type { OperationCell } from '@/server/operation/browser-catalog';
 import { templateSections } from '@/components/web/form-template-model';
-import { canFillOnline } from '@/shared/online-form';
 import { Empty, Pagination, Status } from '@/components/web/ui';
 import { OperationBack, OperationHeading, OperationNotice, OperationScreen, operationIssue, projectTitle, type OperationRoute } from './operation-screen';
 import { SwitchOperator } from './operation-menu';
-import { OperationFormEditor } from './operation-form-editor';
 import styles from './operation.module.css';
 
 export function operationPageNumber(page?: string | string[]) {
@@ -98,10 +96,9 @@ function OperationFormLinks({ data, projectPath }: { data: Extract<OperationData
   </ul> : <OperationNotice>Nenhum formulário vinculado a este projeto na célula.</OperationNotice>;
 }
 
-function OperationForm({ data, base, proof }: { data: Extract<OperationData, { kind: 'form' }>; base: OperationRoute; proof?: string }) {
+function OperationForm({ data, base }: { data: Extract<OperationData, { kind: 'form' }>; base: OperationRoute }) {
   const { cell, project, form, questions } = data;
   const projectPath = `${base}/celulas/${cell.id}/projetos/${project.id}`;
-  const canEdit = base === '/operacao' && proof && canFillOnline(questions);
   const sections = templateSections(questions);
   return <>
     <OperationBack href={base === '/operacao' ? `${projectPath}/formularios` : projectPath}>
@@ -109,8 +106,7 @@ function OperationForm({ data, base, proof }: { data: Extract<OperationData, { k
     </OperationBack>
     <OperationHeading eyebrow={`${cell.nome} · ${projectTitle(project)}`}
       title={form.titulo || 'Formulário sem título'} description={form.descricao ?? undefined} />
-    {canEdit ? <OperationFormEditor data={data} endpoint={`${projectPath}/formularios/${form.id}/enviar`} proof={proof} /> : <>
-    <p className={styles.readOnly}>{proof && questions.length ? 'Para preencher este modelo, use o app mobile.' : 'Somente leitura'}</p>
+    <p className={styles.readOnly}>Somente leitura</p>
     {sections.length ? <div className={styles.sections}>
       {sections.map(section => <details key={section.id} className={`panel ${styles.section}`}>
         <summary>{section.title}</summary>
@@ -131,7 +127,6 @@ function OperationForm({ data, base, proof }: { data: Extract<OperationData, { k
     </div> : <section className="panel">
       <Empty icon="clipboard" title="Formulário sem perguntas" />
     </section>}
-    </>}
   </>;
 }
 
@@ -143,6 +138,6 @@ export function OperationView({ result, kind, base = '/operacao' }: { result: Op
     {data.kind === 'cells' && <OperationCells items={data.items} base={base} operatorName={operatorName} />}
     {data.kind === 'projects' && <OperationProjects data={data} base={base} />}
     {data.kind === 'project' && <OperationProject data={data} base={base} />}
-    {data.kind === 'form' && <OperationForm data={data} base={base} proof={result.submissionProof} />}
+    {data.kind === 'form' && <OperationForm data={data} base={base} />}
   </OperationScreen>;
 }

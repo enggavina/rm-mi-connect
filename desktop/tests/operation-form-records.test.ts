@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { confirmedFormRevision, formRecord, formRevisionSubmission, matchesRevisionProof, operationFormCatalog,
   operationFormRecord, prepareFormRevision, recordMedia } from '../src/server/operation/form-records';
 import type { OperationProjectDetail, OperationProjectRow as Row } from '../src/server/operation/project-cache';
+import { checksFormAssets, confirmedEvidenceForm, formMediaUpload, issueFormAssetReceipt, openFormPlan, prepareFormEvidence,
+  preparedFormPayload, proposedForm } from '../src/server/operation/form-evidence';
 
 const id = (value: number) => `79100000-0000-4000-8000-${String(value).padStart(12, '0')}`;
 const at = '2026-11-30T12:00:00.000Z';
@@ -101,4 +103,40 @@ test('scalar revision builds the Android payload and rejects foreign choices, di
     novo_status: 'direcionado', confirmacao: { projeto_id: id(3) } };
   assert.equal(confirmedFormRevision(receipt, target, valid)?.pending, 1);
   assert.equal(confirmedFormRevision({ ...receipt, confirmacao: { projeto_id: id(99) } }, target, valid), null);
+});
+
+test('form evidence freezes retained slots and requires every asset receipt from the same issued plan', () => {
+  const previousKey = process.env.EM_SSO_ENCRYPTION_KEY;
+  process.env.EM_SSO_ENCRYPTION_KEY = Buffer.alloc(32, 11).toString('base64url');
+  try {
+    const detail = fixture();
+    const record = formRecord(detail, id(8))!;
+    const file = { id: id(70), mime: 'image/jpeg' as const, size: 100, sha256: 'a'.repeat(64) };
+    const proposal = proposedForm.parse({ cellId: target.cell, projectId: target.project, formId: id(6),
+      recordId: id(8), proof: 'fixture', protocol: id(90), duration: 0,
+      fields: [{ question: id(24), na: false, text: '', choices: [], start: null, end: null, evidence: [file, { slot: 1 }] }] });
+    const actor = { device: target.device, operator: target.operator, workshop: target.workshop };
+    const ticket = prepareFormEvidence(detail, record, proposal, actor)!;
+    assert.ok(ticket && !ticket.includes('example.invalid'));
+    const plan = openFormPlan(ticket, actor)!;
+    assert.equal(openFormPlan(ticket, { ...actor, operator: id(13) }), null);
+    assert.equal(formMediaUpload(plan, file.id)?.reference, `file:///browser-operation/${file.id}.jpg`);
+    assert.equal(formMediaUpload(plan, id(71)), null);
+    const receipt = issueFormAssetReceipt(ticket, file.id);
+    assert.equal(checksFormAssets(plan, ticket, []), false);
+    assert.equal(checksFormAssets(plan, ticket, [issueFormAssetReceipt('other issued ticket', file.id)]), false);
+    assert.equal(checksFormAssets(plan, ticket, [receipt]), true);
+    const payload = preparedFormPayload(plan, 'https://storage.invalid');
+    assert.deepEqual((payload.p_respostas_corrigidas as Record<string, unknown>[])[0].fotos_urls, [
+      `https://storage.invalid/storage/v1/object/authenticated/rm-documentos/mobile-oficina/${actor.workshop}/${proposal.protocol}/${file.id}.jpg`,
+      'https://example.invalid/depois.jpg',
+    ]);
+    assert.equal(prepareFormEvidence(detail, record, { ...proposal,
+      fields: [{ ...proposal.fields[0], evidence: [{ slot: 1 }, file] }] }, actor), null);
+    assert.equal(confirmedEvidenceForm(plan, { registro_formulario_id: id(8), respostas_corrigidas: 1, pendentes_revisao: 0,
+      novo_status: 'em_an_lise', confirmacao: { projeto_id: id(3) } })?.protocol, proposal.protocol);
+  } finally {
+    if (previousKey === undefined) delete process.env.EM_SSO_ENCRYPTION_KEY;
+    else process.env.EM_SSO_ENCRYPTION_KEY = previousKey;
+  }
 });

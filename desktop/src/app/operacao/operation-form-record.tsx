@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { executionInputInstant, executionSaoPauloInput } from '@/components/web/execution-model';
-import type { OperationFormRecord as RecordView, FormRevisionSubmission } from '@/server/operation/form-records';
+import type { OperationFormRecord as RecordView, OperationFormEntry } from '@/server/operation/form-records';
 import { projectLabel } from '@/server/operation/project-information';
 import { OperationPhotoPreview } from './operation-project-activity';
+import { FormEvidenceField, type EvidenceValue } from './operation-form-evidence';
+import { FormSubmissionProblem, prepareFormDraft, sendFormDraft, type FormEvidenceDraft, type FormReceipt } from './operation-form-submit';
 import s from './operation.module.css';
 
 type Answer = RecordView['sections'][number]['rows'][number];
-type Field = FormRevisionSubmission['fields'][number];
 const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short' });
 const hour = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', timeStyle: 'short' });
 const format = (value: string, isTime: boolean) => Number.isNaN(Date.parse(value)) ? value : (isTime ? hour : date).format(new Date(value));
@@ -20,9 +21,21 @@ const messages = {
   changed: 'A edição foi bloqueada pelo planejamento. Atualize a consulta.',
   conflict: 'O protocolo já está associado a outro envio. Reabra o registro.',
   unavailable: 'A correção ainda não foi confirmada. Mantenha esta aba aberta e tente o mesmo envio.',
+  format: 'Selecione uma imagem JPEG ou PNG e salve a assinatura na área de desenho.',
+  tooLarge: 'O arquivo excede o limite. Escolha uma imagem menor.',
 };
 type Problem = keyof typeof messages;
-type Receipt = { id: string; protocol: string; pending: number; status: 'direcionado' | 'em_an_lise' };
+type Selection = { cellId: string; projectId: string; formId: string; recordId: string | null };
+
+function isEvidence(row: Answer): row is Answer & { kind: 'photo' | 'pair' | 'signature' } {
+  return row.kind === 'photo' || row.kind === 'pair' || row.kind === 'signature';
+}
+
+function existingEvidence(row: Answer): EvidenceValue[] {
+  if (row.kind === 'signature') return row.signature ? [{ slot: 0 }] : [];
+  if (row.kind === 'pair') return [0, 1].map(slot => row.media.some(item => Number(item.slot) === slot) ? { slot } : null);
+  return row.media.map(item => ({ slot: Number(item.slot) }));
+}
 
 function selectedDates(row: Answer) {
   const time = row.kind === 'time';
@@ -31,7 +44,7 @@ function selectedDates(row: Answer) {
     end: executionSaoPauloInput(row.end).slice(time ? 11 : 0, time ? undefined : 10) };
 }
 
-function answerField(fields: FormData, row: Answer): Field | string {
+function answerField(fields: FormData, row: Answer, evidence: EvidenceValue[]): FormEvidenceDraft | string {
   const { id, kind, questionId, required } = row;
   const na = fields.has(`na-${id}`);
   const selected = fields.getAll(`choice-${id}`).map(String).filter(Boolean);
@@ -40,6 +53,11 @@ function answerField(fields: FormData, row: Answer): Field | string {
   const until = String(fields.get(`fim-${id}`) ?? '');
   const field = { question: questionId!, na, text, choices: selected, start: null as string | null, end: null as string | null };
   if (na) return field;
+  if (isEvidence(row)) {
+    const present = evidence.filter(Boolean).length;
+    if (kind === 'pair' && present === 1) return 'Registre as fotos de antes e depois.';
+    return required && !present ? 'Preencha esta pergunta.' : { ...field, evidence };
+  }
   if (kind === 'date' || kind === 'time') {
     const original = selectedDates(row);
     const baseDay = executionSaoPauloInput(original.original || row.end || new Date().toISOString()).slice(0, 10);
@@ -59,19 +77,30 @@ function answerField(fields: FormData, row: Answer): Field | string {
   return field;
 }
 
-export function OperationFormRecord({ data, href, correction, focus }: { data: RecordView; href: string; correction: boolean; focus?: string }) {
-  const editing = correction && !!data.proof;
+export function OperationFormRecord({ data, href, catalog, selection, correction, focus }: {
+  data: RecordView | OperationFormEntry; href: string; catalog: string; selection: Selection; correction: boolean; focus?: string;
+}) {
+  const record = data.record;
+  const editing = (!record || correction) && !!data.proof;
   const editable = data.sections.flatMap(section => section.rows).filter(row => row.editable);
   const focusId = focus && editable.find(row => row.questionId === focus)?.id;
-  const needsFiles = data.sections.some(section => section.rows.some(row => row.flagged && ['foto', 'foto_antes_depois', 'assinatura'].includes(row.type)));
   const [opened, setOpened] = useState(data.sections.find(section => focus && section.rows.some(row => row.questionId === focus))?.id);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const body = useRef<string | null>(null);
+  const [receipt, setReceipt] = useState<FormReceipt | null>(null);
+  const [evidence, setEvidence] = useState<Record<string, EvidenceValue[]>>({});
+  const [na, setNa] = useState<Record<string, boolean>>({});
+  const [preparing, setPreparing] = useState<Set<string>>(() => new Set());
+  const [progress, setProgress] = useState('');
+  const draft = useRef<Awaited<ReturnType<typeof prepareFormDraft>> | null>(null);
   const lock = useRef(false);
   const feedback = useRef<HTMLDivElement>(null);
+  const started = useRef(0);
+  const editor = useRef<HTMLFormElement>(null);
+  const filesFor = (row: Answer) => evidence[row.id] ?? existingEvidence(row);
+
+  useEffect(() => { started.current = Date.now(); }, []);
 
   useEffect(() => {
     if (editing && focusId) document.getElementById(`resposta-${focusId}`)?.scrollIntoView({ block: 'start' });
@@ -85,12 +114,13 @@ export function OperationFormRecord({ data, href, correction, focus }: { data: R
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lock.current || receipt || !editing || !data.proof) return;
-    if (!body.current) {
+    if (lock.current || receipt || !editing || !data.proof || preparing.size) return;
+    let fields: FormEvidenceDraft[] = [];
+    if (!draft.current) {
       const form = new FormData(event.currentTarget);
       const issues: Record<string, string> = {};
-      const fields = editable.flatMap(row => {
-        const field = answerField(form, row);
+      fields = editable.flatMap(row => {
+        const field = answerField(form, row, filesFor(row));
         if (typeof field === 'string') { issues[row.id] = field; return []; }
         return [field];
       });
@@ -101,65 +131,94 @@ export function OperationFormRecord({ data, href, correction, focus }: { data: R
         requestAnimationFrame(() => document.getElementById(`resposta-${first}`)?.scrollIntoView({ block: 'start' }));
         return;
       }
-      body.current = JSON.stringify({ proof: data.proof, protocol: crypto.randomUUID(), fields });
+      if (!fields.length) return;
     }
     lock.current = true;
     setBusy(true);
     setProblem(null);
+    setProgress('Preparando o envio…');
     try {
-      const response = await fetch(`${href}/enviar`, { method: 'POST', cache: 'no-store', redirect: 'error',
-        headers: { 'Content-Type': 'application/json' }, body: body.current, signal: AbortSignal.timeout(45_000) });
-      const result = await response.json();
-      if (response.ok && result.status === 'ok' && result.receipt?.id === data.record.id
-        && result.receipt.protocol === JSON.parse(body.current).protocol) return setReceipt(result.receipt);
-      const issue: Problem = typeof result.status === 'string' && Object.hasOwn(messages, result.status) ? result.status : 'unavailable';
-      if (issue === 'invalid') body.current = null;
+      draft.current ??= await prepareFormDraft({ ...selection, proof: data.proof, duration: Math.max(0, Math.floor((Date.now() - started.current) / 1000)) }, fields);
+      const result = await sendFormDraft(draft.current, (current, total) =>
+        setProgress(current < total ? `Enviando arquivo ${current + 1} de ${total}…` : 'Confirmando o formulário…'));
+      setReceipt(result);
+    } catch (error) {
+      const issue = error instanceof FormSubmissionProblem && Object.hasOwn(messages, error.status) ? error.status as Problem : 'unavailable';
+      if (issue === 'invalid' || issue === 'format' || issue === 'tooLarge') draft.current = null;
       setProblem(issue);
-    } catch {
-      setProblem('unavailable');
     } finally {
       lock.current = false;
       setBusy(false);
     }
   }
 
+  function fillNA() {
+    if (!editor.current || busy || draft.current || preparing.size) return;
+    const form = new FormData(editor.current);
+    setNa(previous => {
+      const next = { ...previous };
+      for (const row of editable) {
+        const field = answerField(form, { ...row, required: false }, filesFor(row));
+        if (typeof field !== 'string' && !field.text && !field.choices.length && !field.start && !field.end
+          && !field.evidence?.some(Boolean)) next[row.id] = true;
+      }
+      return next;
+    });
+  }
+
   return <>
-    <section className={s.card} aria-label="Situação do registro">
-      <div className={s.row}><span className={data.record.status === 'direcionado' ? s.alertBadge : s.badge}>
-        {projectLabel(receipt?.status ?? data.record.status)}
-      </span><span className={s.muted}>{editing && !receipt ? 'Correção de respostas' : 'Consulta do registro'}</span></div>
-      {data.record.status === 'direcionado' && data.record.reviewNote && <p className={s.notice}>{data.record.reviewNote}</p>}
+    <section className={s.card} aria-label={record ? 'Situação do registro' : 'Preenchimento do formulário'}>
+      <div className={s.row}>{record && <span className={record.status === 'direcionado' ? s.alertBadge : s.badge}>
+        {projectLabel(receipt?.status ?? record.status)}
+      </span>}<span className={s.muted}>{record ? editing && !receipt ? 'Correção de respostas' : 'Consulta do registro'
+        : `${data.sections.reduce((total, section) => total + section.rows.length, 0)} questões`}</span></div>
+      {record?.status === 'direcionado' && record.reviewNote && <p className={s.notice}>{record.reviewNote}</p>}
       {data.blocked && <p className={s.errorNotice}>Execução bloqueada pelo planejamento. A consulta permanece disponível.</p>}
-      {!editing && data.proof && !correction && <a className={s.primaryButton} href={`${href}?modo=corrigir`}>Corrigir revisão</a>}
-      {editing && !receipt && <a className={s.secondaryButton} href={href}>Visualizar respostas</a>}
-      {correction && needsFiles && <p className={s.notice}>Use o app Android para corrigir as fotos e assinaturas sinalizadas neste registro.</p>}
-      {correction && !data.proof && !needsFiles && !data.blocked && <p className={s.notice}>Nenhuma resposta disponível para correção neste registro.</p>}
+      {record && !editing && data.proof && !correction && <a className={s.primaryButton} href={`${href}?modo=corrigir`}>Corrigir revisão</a>}
+      {record && editing && !receipt && <a className={s.secondaryButton} href={href}>Visualizar respostas</a>}
+      {correction && !data.proof && !data.blocked && <p className={s.notice}>Nenhuma resposta disponível para correção neste registro.</p>}
+      {!record && !data.proof && !data.blocked && <p className={s.notice}>O preenchimento deste modelo está indisponível nesta alocação.</p>}
+      {editing && !receipt && <button type="button" className={s.secondaryButton} disabled={busy || !!draft.current || !!preparing.size}
+        onClick={fillNA}>Preencher N/A nas questões vazias</button>}
     </section>
     {!data.sections.length && <p className={s.notice}>Nenhuma resposta registrada.</p>}
-    <form onSubmit={submit} noValidate className={s.sections}>
-      <fieldset className={s.editorFields} disabled={busy || !!body.current || !!receipt}>
+    <form ref={editor} onSubmit={submit} noValidate className={s.sections}>
+      <fieldset className={s.editorFields} disabled={busy || !!draft.current || !!receipt || !!preparing.size}>
         {data.sections.map(section => <details key={section.id} className={`panel ${s.section}`} open={opened === section.id}>
-          <summary onClick={event => { event.preventDefault(); setOpened(opened === section.id ? undefined : section.id); }}>{section.title}</summary>
+          <summary onClick={event => { event.preventDefault(); if (!preparing.size) setOpened(opened === section.id ? undefined : section.id); }}>{section.title}</summary>
           <div className={s.sectionContent}>
             {section.description && <p className={s.questionNote}>{section.description}</p>}
             <button className={`${s.secondaryButton} ${s.recordCollapse}`} type="button" onClick={() => setOpened(undefined)}>Recolher seção</button>
             {section.rows.map(row => editing && row.editable
-              ? <RevisionField row={row} error={errors[row.id]} key={row.id} />
+              ? <AnswerField row={row} error={errors[row.id]} key={row.id} na={na[row.id] ?? row.na}
+                setNa={value => setNa(previous => ({ ...previous, [row.id]: value }))}
+                evidence={isEvidence(row) ? <FormEvidenceField kind={row.kind} values={filesFor(row)}
+                  setValues={values => setEvidence(previous => ({ ...previous, [row.id]: values }))}
+                  endpoint={record ? `${href}/midia/${row.id}` : null} disabled={busy || !!draft.current || !!receipt}
+                  preparing={(part, active) => setPreparing(previous => {
+                    const next = new Set(previous), key = `${row.id}:${part}`;
+                    if (active) next.add(key); else next.delete(key);
+                    return next;
+                  })} /> : null} />
               : <RecordedAnswer row={row} href={href} canCorrect={!correction && row.editable} key={row.id} />)}
           </div>
         </details>)}
       </fieldset>
       <div ref={feedback} tabIndex={-1} className={s.executionFeedback} aria-live="polite">
-        {receipt && <div className={s.notice} role="status"><strong>Correções enviadas</strong>
-          <p>{receipt.pending ? `Respostas pendentes de revisão · ${receipt.pending}` : 'O registro voltou para análise no portal.'}</p>
+        {receipt && <div className={s.notice} role="status"><strong>{record ? 'Correções enviadas' : 'Formulário enviado'}</strong>
+          <p>{record ? receipt.pending ? `Respostas pendentes de revisão · ${receipt.pending}` : 'O registro voltou para análise no portal.'
+            : `Registro ${receipt.code} em análise no portal EM.`}</p>
           <p className={s.statusProtocol}>Protocolo {receipt.protocol}</p>
-          <a className={s.secondaryButton} href={href}>Consultar registro atualizado</a>
+          <a className={s.secondaryButton} href={record ? href : `${catalog}/registros/${receipt.id}`}>Consultar registro{record && ' atualizado'}</a>
+          {!record && <a className={s.secondaryButton} href={href}>Iniciar novo preenchimento</a>}
         </div>}
-        {problem && <div className={s.errorNotice} role="alert">{messages[problem]}</div>}
+        {problem && <div className={s.errorNotice} role="alert">{problem === 'unavailable' && !record
+          ? 'O formulário ainda não foi confirmado. Mantenha esta aba aberta e tente o mesmo envio.' : messages[problem]}</div>}
       </div>
       {editing && !receipt && <div className={s.submissionActions}>
         {problem === 'changed' || problem === 'conflict' ? <a className={s.secondaryButton} href={href}>Atualizar registro</a>
-          : <button type="submit" className={s.primaryButton} disabled={busy}>{busy ? 'Enviando correções…' : body.current ? 'Tentar o mesmo envio' : 'Enviar correções'}</button>}
+          : <button type="submit" className={s.primaryButton} disabled={busy || !!preparing.size}>{busy ? progress : draft.current
+            ? 'Tentar o mesmo envio' : record ? 'Enviar correções' : 'Concluir e enviar'}</button>}
         {problem === 'session' && <a href="/operacao/login" className={s.secondaryButton} target="_blank" rel="noreferrer">Entrar em nova aba</a>}
       </div>}
     </form>
@@ -193,16 +252,18 @@ function RecordedAnswer({ row, href, canCorrect }: { row: Answer; href: string; 
   </article>;
 }
 
-function RevisionField({ row, error }: { row: Answer; error?: string }) {
-  const [na, setNa] = useState(row.na);
+function AnswerField({ row, error, na, setNa, evidence }: {
+  row: Answer; error?: string; na: boolean; setNa(value: boolean): void; evidence: React.ReactNode;
+}) {
   const { id, kind, selected, options } = row;
   const dates = selectedDates(row);
   return <fieldset className={s.answer} id={`resposta-${id}`}>
     <legend>{row.index === null ? '' : `${row.index}. `}{row.title}{row.required ? ' *' : ''}</legend>
     {row.description && <p className={s.muted}>{row.description}</p>}
     {row.unit && <p className={s.muted}>Unidade · {row.unit.replace(/_/g, ' ')}</p>}
-    <span className={s.alertBadge}>Correção solicitada</span>
-    <fieldset className={s.answerFields} disabled={na} aria-label={row.title}>
+    {row.flagged && <span className={s.alertBadge}>Correção solicitada</span>}
+    <fieldset className={s.answerFields} disabled={na} hidden={na} aria-label={row.title}>
+      {evidence}
       {(kind === 'date' || kind === 'time') && <>
         <label>{row.interval ? 'Início' : kind === 'time' ? 'Horário' : 'Data'}
           <input type={kind} name={`inicio-${id}`} defaultValue={row.na ? '' : dates.start} />
