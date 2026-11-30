@@ -71,6 +71,7 @@ function galleryPhotos(sources: Sources, binding: PhotoBinding) {
   const photos = sources.photos.filter(item => item.projeto_id === sources.project.id
     && (!binding.cellId || item.celula_id === binding.cellId)
     && (!binding.title || key(photoTitle(item)) === key(binding.title))
+    && (binding.kind !== 'gallery' || !binding.selectedOnly || item.selecao_relatorio === true)
     && (binding.kind === 'comparison'
       ? matchesStage(item, binding.beforeStage) !== matchesStage(item, binding.afterStage)
       : !binding.stage || matchesStage(item, binding.stage)));
@@ -144,7 +145,7 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
   });
   const value = binding.kind === 'answer' ? resolved[0]?.value ?? null : resolved.map(({ item, value: reading }) => [
     (item.label || 'Resposta do formulário').slice(0, valueLength),
-    String(reading), humanize(item.unit ?? ''),
+    String(reading), (item.unit ?? '').trim().slice(0, valueLength),
   ]);
   const reference: SourceRef = { kind: 'form', id: form.approved.id, formId: form.form_id, cellId: form.cell_id, updatedAt: form.approved.updated_at,
     reviewedAt: form.approved.reviewed_at ?? null,
@@ -173,7 +174,8 @@ function readPhotoBinding(sources: Sources, binding: PhotoBinding, assets: Reado
   }
   if (binding.kind === 'gallery') {
     return { ...base, value: photos.map(item => [photoCaption(item), image(item)]), references: photos.map(reference),
-      notice: !candidates.length ? 'Nenhuma foto encontrada para este vínculo.'
+      notice: !candidates.length ? binding.selectedOnly ? 'Marque na galeria as fotos que devem entrar neste relatório.'
+        : 'Nenhuma foto encontrada para este vínculo.'
         : photos.length !== candidates.length ? 'Há fotos indisponíveis ou em formato ilegível nesta seleção.' : undefined };
   }
   const titles = new Map<string, { before: Photo[]; after: Photo[] }>();

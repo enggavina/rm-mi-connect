@@ -54,7 +54,7 @@ function initialDraft({ title, category, useStarter }: Extract<ReportCatalogComm
         bindings.push({ field: key, key, kind: 'project', required: false });
       }
     } else if (category === 'fotos') {
-      bindings.push({ field: 'fotos', kind: 'gallery', required: true });
+      bindings.push({ field: 'fotos', kind: 'gallery', required: true, selectedOnly: true });
     } else {
       bindings.push({ field: 'comparativo', kind: 'comparison', beforeStage: 'Recebimento', afterStage: 'Expedição', required: true });
     }

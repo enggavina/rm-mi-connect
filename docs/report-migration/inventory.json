@@ -1,0 +1,1099 @@
+{
+  "as_of": "2026-11-30",
+  "scope": "Acervo de layouts RM Report Builder e registros Templates do Bubble Live",
+  "archive": [
+    {
+      "path": "equipments_type/FINAL REBOBINAMENTO.docx",
+      "sha256": "bffa3134be7a1e70c25ad2b2d93d34f3232bfab7038fd3a21c5c934b40a8e673",
+      "bytes": 4954941,
+      "template_expressions": 383,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "equipments_type/Relatorio final - com tudo.docx",
+      "sha256": "623249bc0ab8b79ede1636e5be200eeea109cdc69cfe4e0e4a2fe273ec43fb0d",
+      "bytes": 3885845,
+      "template_expressions": 630,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "equipments_type/Teste.docx",
+      "sha256": "46dd457c08e6719636c66f4ac970e6ebdb4087eafeb92d6c56ff3c6c62988f51",
+      "bytes": 3157842,
+      "template_expressions": 235,
+      "source_status": "readable",
+      "indication": "test_label",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "test_label_usage_unconfirmed"
+    },
+    {
+      "path": "equipments_type/Testeee.docx",
+      "sha256": "a44002049266a2eb1c76113653022fedf6f0376ed707d4cfa0deb897753a3562",
+      "bytes": 3998578,
+      "template_expressions": 690,
+      "source_status": "readable",
+      "indication": "test_label",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "test_label_usage_unconfirmed"
+    },
+    {
+      "path": "equipments_type/tesee2.docx",
+      "sha256": "f3d3c21a70fd21f080cad0f15e229dd02c345cb3d33dcf4c082848410d7f9fec",
+      "bytes": 1044148,
+      "template_expressions": 382,
+      "source_status": "readable",
+      "indication": "test_label",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "test_label_usage_unconfirmed"
+    },
+    {
+      "path": "templates_docx/1 - ORÇAMENTOS/Peritagem para Orçamentos.docx",
+      "sha256": "58f90acd24883e6a893f4b6def29df4e627dc26e8fd408916a72939849b4827d",
+      "bytes": 67565,
+      "template_expressions": 469,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/2 - ESCOPO/INICIAL-PT-EN.docx",
+      "sha256": "b7c9fe3112ab697a10e50e0377fd5d41458c1bfa85ede063123280bb070abb6f",
+      "bytes": 1621496,
+      "template_expressions": 12,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/2 - ESCOPO/REBOBINAMENTO-PT-EN.docx",
+      "sha256": "7cedb97eaa6c625ba7ba8d464dbb39d57a33211f0737ff15088ba8916ac3cef9",
+      "bytes": 6416179,
+      "template_expressions": 17,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/2 - ESCOPO/REJUVENESCIMENTO-PT-EN.docx",
+      "sha256": "0be118afd4c2ffdcfd5db3c0f1f451295a8429738ac4fc60438c7631aaff8592",
+      "bytes": 1622633,
+      "template_expressions": 17,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/1 - ELÉTRICA Ex D inicial.docx",
+      "sha256": "b26fadf49f654155d45f1f3aba7358546da4f5f055a7493f77476ecf300b4f0c",
+      "bytes": 58763,
+      "template_expressions": 13,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/1 - ELÉTRICA Ex DE e  Ex -e -n -t inicial.docx",
+      "sha256": "afec25266e86be1941b706aea3640b4c085e75fea7e31e35bbb98f2b06d5f64e",
+      "bytes": 57142,
+      "template_expressions": 32,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/1 - Teste Eletrico Final AC-BT V6.docx",
+      "sha256": "3010f8e37744a794245ddd4923eff637ab72c785210e1627e6d82ce5f1085eec",
+      "bytes": 266713,
+      "template_expressions": 133,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/1 - [IA-IP] Teste Eletrico Final AC-BT V6.docx",
+      "sha256": "3e2eee22bbe28f6c3aa9dafed56d45f370a0c7afd834765dcf87fb98ef8205fc",
+      "bytes": 256323,
+      "template_expressions": 144,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/1 - [old] Teste Eletrico Final AC-BT V6.docx",
+      "sha256": "c0b0ecae2072bdd16b829ed18488ee5b7721f4bef9e558eb46a55ea18dfa2a8a",
+      "bytes": 266801,
+      "template_expressions": 131,
+      "source_status": "readable",
+      "indication": "variant_label",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "variant_label_usage_unconfirmed"
+    },
+    {
+      "path": "templates_docx/3 - FM/10 - Ficha de delineamento - elétrica.docx",
+      "sha256": "2c9bd0a26358d63d8c7908b4f8fdec15ad198b823f77fbbcb7e0db33512ec4c7",
+      "bytes": 31055,
+      "template_expressions": 151,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/10 - [old] Ficha de delineamento - elétrica.docx",
+      "sha256": "4be3b3504eaeab42f063bef61d39b4018837cb220174d38a79991ae8e12497d7",
+      "bytes": 27082,
+      "template_expressions": 150,
+      "source_status": "readable",
+      "indication": "variant_label",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "variant_label_usage_unconfirmed"
+    },
+    {
+      "path": "templates_docx/3 - FM/11 - Ficha de delineamento - mecanica.docx",
+      "sha256": "0cbaa385b26720da2fbace86b44cbbc9c488800b76468e8fe7ab31da49ae43d8",
+      "bytes": 34515,
+      "template_expressions": 182,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/2 - Teste Eletrico Inicial AC-BT V6.docx",
+      "sha256": "d945ecd8889197c0a7d67cb1a1587cc354d5f6e84a7a6f04de499cea7581f35a",
+      "bytes": 58574,
+      "template_expressions": 122,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/2 - [IA-IP, old] Teste Eletrico Inicial AC-BT V6.docx",
+      "sha256": "59b897737bab73cc8a9fd5e57418965cbdf34aaf6e28517f200a5412d45a7d18",
+      "bytes": 47959,
+      "template_expressions": 133,
+      "source_status": "readable",
+      "indication": "variant_label",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "variant_label_usage_unconfirmed"
+    },
+    {
+      "path": "templates_docx/3 - FM/2 - [IA-IP] Teste Eletrico Inicial AC-BT V6.docx",
+      "sha256": "a91f1f9a218e0c4482f4fd42c2a24c68a78e214d561fb0edb0dd36cc208bb3e1",
+      "bytes": 47590,
+      "template_expressions": 135,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/2 - [old] Teste Eletrico Inicial AC-BT V6.docx",
+      "sha256": "35505da76325f9d8d349be4e278d23f43810e351ac550a97efeec00fff0800b0",
+      "bytes": 58573,
+      "template_expressions": 121,
+      "source_status": "readable",
+      "indication": "variant_label",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "variant_label_usage_unconfirmed"
+    },
+    {
+      "path": "templates_docx/3 - FM/3 - Inspecao inicial Motores Ex- e -n -t.docx",
+      "sha256": "870983387a8c1591e9184401c020f013b0186bd3bafcbe309588397962d44e58",
+      "bytes": 65271,
+      "template_expressions": 63,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/3 - Inspeção Mecânica Inicial Standard.docx",
+      "sha256": "861b42e7cd508ab0bcd81eb409c8f516deef0df1e4dbbb79b72655ed63e590af",
+      "bytes": 29759,
+      "template_expressions": 41,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex d  WEG.docx",
+      "sha256": "d33a2a9c9a2179b7a698a5be1c0b06cbf1f859dc59bf3f1dd64f15b188e59a05",
+      "bytes": 77322,
+      "template_expressions": 206,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex d não WEG - Copia.docx",
+      "sha256": "73aa471e58664639c08425aed64c071d2e06c51378afcfe8ddc3758a7896a15f",
+      "bytes": 70574,
+      "template_expressions": 121,
+      "source_status": "readable",
+      "indication": "variant_label",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "variant_label_usage_unconfirmed"
+    },
+    {
+      "path": "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex de WEG.docx",
+      "sha256": "6e5e32c65a48e8c88c72732a254a95a43b1a229cd2cd1f1ae5d73e292508d599",
+      "bytes": 76672,
+      "template_expressions": 198,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex de não WEG.docx",
+      "sha256": "6cdfc0f5e5411b85b30ffcab438a4c278380a6bd14d22fc04a91a3c17aa31b0d",
+      "bytes": 67955,
+      "template_expressions": 113,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/4 - Inspecao final em Motores Ex d não WEG.docx",
+      "sha256": "93bc59d89d71224a15b0880db771c2395e44fcfee582042073c4bb1f43d8e674",
+      "bytes": 71267,
+      "template_expressions": 144,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [
+        "templates_docx/3 - FM/Inspecao final em Motores Ex d não WEG.docx"
+      ],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/4 - Inspecao final em Motores Ex de não WEG.docx",
+      "sha256": "18133422761f207b17a5030f80775a851b4ae9ea0b7be87aa6bc243d627fb92f",
+      "bytes": 68138,
+      "template_expressions": 135,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/4 - Inspecao final em Motores Ex- e(eb) -n(ec) -t__.docx",
+      "sha256": "7150cccc378695108d126db3a61fa7be4fc6f56a56913c9b8c1c5ed26df90933",
+      "bytes": 61798,
+      "template_expressions": 62,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/4 - Inspeção final Standard.docx",
+      "sha256": "8ea03819fdb85a6412183f2314ac4dba2f3c7619c9a28e5df24d2a447e173cf6",
+      "bytes": 25731,
+      "template_expressions": 38,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/4 - Inspeção final em Motores Ex d WEG.docx",
+      "sha256": "a792bd2d6c6f423a36afc49ba0266217986d7752e3eac252ef3bd374b40543f8",
+      "bytes": 78891,
+      "template_expressions": 228,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/4 - Inspeção final em Motores Ex de WEG.docx",
+      "sha256": "8f923ce3d5c4c0be19c3048ee31d7d5a82f020a9a454e9efffe685fdaf259d27",
+      "bytes": 76240,
+      "template_expressions": 194,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/4 - [Tv2] Inspecao final em Motores Ex- e.docx",
+      "sha256": "1bb38b3a14ca0a004482f417ae4cb93f625a7b4bc8b3cc8734130e6d11af41ec",
+      "bytes": 61557,
+      "template_expressions": 62,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/5 - BALANCEAMENTO.docx",
+      "sha256": "5178c8acc68e4b68f6e704b5b1813ec51b82004aeb682756088b2b6136404662",
+      "bytes": 2951310,
+      "template_expressions": 15,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [
+        "templates_docx/5 - RM v2/[v2] Balanceamento.docx"
+      ],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/5 - Balanceamento (Vertical).docx",
+      "sha256": "b33d8f53d39abf5f8516df9aab7f1adbb2470aec836867d53dcecb118cbc51c2",
+      "bytes": 2882671,
+      "template_expressions": 15,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/5 - Run-Out.docx",
+      "sha256": "f4955e194d0d3e773e15c237a68b50bda7a9f6503d5da5d8e8f2cac12101a3b0",
+      "bytes": 158972,
+      "template_expressions": 34,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/5 - balanceamento do impelidor (1).docx",
+      "sha256": "5318a06fbc300e8fbfe260ce4ef735aa44d6fe762b99dff2acced75a083a94ef",
+      "bytes": 2951382,
+      "template_expressions": 15,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/5 - balanceamento impelidor 2.docx",
+      "sha256": "fd2cc39a657459134c6111b428dcc92bc928f39d2b03a0bca0576ab138cd16f3",
+      "bytes": 2951494,
+      "template_expressions": 15,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/Conclusão-ex.docx",
+      "sha256": "0ae80b201f5dfd8271756b983d02be6ee438b80983d7ed218ce1c5f6d834d5e7",
+      "bytes": 17041,
+      "template_expressions": 5,
+      "source_status": "readable",
+      "bubble_catalog_titles": [
+        "reparo em motores ex"
+      ],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "linked_catalog_source"
+    },
+    {
+      "path": "templates_docx/3 - FM/Elétrica AC-BT 10min/Teste Eletrico Final AC-BT V6 IA-IP.docx",
+      "sha256": "35bfdb36baec909fcb1b993a96b3a42c60878066bbf5110798c805ae8758afbb",
+      "bytes": 256104,
+      "template_expressions": 143,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/Elétrica AC-BT 10min/Teste Eletrico Inicial AC-BT V6 IA-IP.docx",
+      "sha256": "fe4208bd02dc6d946a492fa14e2a99b2b472cb47514c63cc893824775ed2d354",
+      "bytes": 47056,
+      "template_expressions": 133,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/Embuchamento de tampas Motor - Gerador.docx",
+      "sha256": "2d42353ed00a444daf7858a3ae17569a356ac599c4bd1154f81daf6be77e1696",
+      "bytes": 38148,
+      "template_expressions": 51,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/Inspecao final em Motores Ex d não WEG.docx",
+      "sha256": "93bc59d89d71224a15b0880db771c2395e44fcfee582042073c4bb1f43d8e674",
+      "bytes": 71267,
+      "template_expressions": 144,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [
+        "templates_docx/3 - FM/4 - Inspecao final em Motores Ex d não WEG.docx"
+      ],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "identical_copy"
+    },
+    {
+      "path": "templates_docx/3 - FM/Ordem de serviço.docx",
+      "sha256": "88cb7aae17af19fcf02d8c97316fdd0a603728c4b070e04e65187e76ab8e3a74",
+      "bytes": 39203,
+      "template_expressions": 147,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/Orçamentos.docx",
+      "sha256": "a3befb6af5e1db3eb921576d54a87a1012bd100c4aaeef6e80dc3e3007290b90",
+      "bytes": 56221,
+      "template_expressions": 322,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/VERIFICAÇÃO DA CAMADA SECA.docx",
+      "sha256": "af0ef2148ef102354774d7ecf7a43de92d56809e377518ab841fcd8417e3f368",
+      "bytes": 45159,
+      "template_expressions": 10,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/dados de placa geral.docx",
+      "sha256": "6abba42466935c9203c03fae0b7bdb9df9ea1406ee132087be0c2a2668a693d4",
+      "bytes": 23853,
+      "template_expressions": 26,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/3 - FM/~$- [IA-IP] Teste Eletrico Final AC-BT V6.docx",
+      "sha256": "54515350774f2a6a13924fec01f1753680fd462f6b03d98ff5228fe2ce12d7dc",
+      "bytes": 162,
+      "source_status": "invalid_template",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "word_lock_file"
+    },
+    {
+      "path": "templates_docx/4 - FINAL/Final MOTOR - AC-BT - EX-DE - NORMA.docx",
+      "sha256": "4a14fa7ad577310fa9b756bcebd61940323e3c8e781c4ea8cbf62cd0a57356dd",
+      "bytes": 3356507,
+      "template_expressions": 614,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/4 - FINAL/Final Motores Ex d WEG.docx",
+      "sha256": "48a2a7bfe4a9e31920d60985942f4354da92e1b9359692e42aa64af09808dc0c",
+      "bytes": 3398659,
+      "template_expressions": 784,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/4 - FINAL/Final Motores Ex d não WEG.docx",
+      "sha256": "d1d02451a11ad4034cd76ed15cc7d95f5aebdd3a0c73194e1bbf1cc83c5dad5a",
+      "bytes": 3388077,
+      "template_expressions": 613,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/4 - FINAL/Final em Motores Ex de WEG.docx",
+      "sha256": "7e098eca32f81344aa6d03e93216ee1036f352aa72cb495d66989b81d95c3d87",
+      "bytes": 3374192,
+      "template_expressions": 761,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/4 - FINAL/Final motores AC_BT Ex e.docx",
+      "sha256": "4980b01f66799b986104cb7f6d9941a6a366473651a335ee1d405eb9a46e78ec",
+      "bytes": 3342737,
+      "template_expressions": 493,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/4 - FINAL/Final motores AC_BT STANDARD.docx",
+      "sha256": "12e4e3f7eeb5f4b1b250bd64c90c53caef046d8ddec130e0b0a8283d500c8cb6",
+      "bytes": 3354457,
+      "template_expressions": 403,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx",
+      "sha256": "8c416c2e3b8b7f41da297c0ce1028b1eaf73377268f8b5190bb7a14ec231189c",
+      "bytes": 2882367,
+      "template_expressions": 15,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [
+        "templates_docx/Balanceamento (Vertical) v2.docx"
+      ],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/5 - RM v2/[v2] Balanceamento.docx",
+      "sha256": "5178c8acc68e4b68f6e704b5b1813ec51b82004aeb682756088b2b6136404662",
+      "bytes": 2951310,
+      "template_expressions": 15,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [
+        "templates_docx/3 - FM/5 - BALANCEAMENTO.docx"
+      ],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "identical_copy"
+    },
+    {
+      "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Final -Standard.docx",
+      "sha256": "9a8e77015ae1915ca04e52f0403185a08f60fea05ba45c37a412dbe2c088f76b",
+      "bytes": 25709,
+      "template_expressions": 38,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Final Ex de -Norma.docx",
+      "sha256": "b604f89778846583b7473421e42b2d72874f1a4889c03c04e4fdc74e81671079",
+      "bytes": 67296,
+      "template_expressions": 134,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Final Ex de WEG.docx",
+      "sha256": "36b6a9fe222c0b008e1615eea2f364dfb6dd4e4c00fe0dd0d8c906bdb75460b9",
+      "bytes": 74496,
+      "template_expressions": 193,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Final Ex- E -N -T.docx",
+      "sha256": "9804d86b73f0eed95d22d678cabb92bfacac238e41f1063337ffafc1da03b72b",
+      "bytes": 61351,
+      "template_expressions": 62,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Inicial -Standard.docx",
+      "sha256": "6385b10c548cf1bd955466aedeee75aa71519e94c22e2c1696879eb95c9a422d",
+      "bytes": 29618,
+      "template_expressions": 47,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/5 - RM v2/[v2] Inspeção Mecânica Inicial Ex -E -N -T.docx",
+      "sha256": "d28d8d24b74fd9011be641fe780bb4cd08be5c9288fb950781677c4fb9c0b695",
+      "bytes": 63864,
+      "template_expressions": 62,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/5 - RM v2/[v2] Run-Out.docx",
+      "sha256": "01a61f10f8635ac9c4d4a4638cc8b61486106a434781a4e84c9722972a238978",
+      "bytes": 159800,
+      "template_expressions": 35,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_docx/Balanceamento (Vertical) v2.docx",
+      "sha256": "8c416c2e3b8b7f41da297c0ce1028b1eaf73377268f8b5190bb7a14ec231189c",
+      "bytes": 2882367,
+      "template_expressions": 15,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [
+        "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx"
+      ],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "identical_copy"
+    },
+    {
+      "path": "templates_html/relatorio_fotos - predefinido (auto).docx",
+      "sha256": "7502b4f5133012a7f6e0606363f04f03e260582cd3661e9bb5b61e01f7727ed2",
+      "bytes": 67615,
+      "template_expressions": 28,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_html/relatorio_fotos - predefinido.docx",
+      "sha256": "b47472ae8f2d05bdb2974a9e66ac1ea35ccca7a7fb38d79175ac9d4df1ef3d92",
+      "bytes": 67769,
+      "template_expressions": 10,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_html/relatorio_fotos.docx",
+      "sha256": "e63d125ab34abf75e56a03f188661b5b401de76bb6d7d0fafe1a7d49acdd82f2",
+      "bytes": 62938,
+      "template_expressions": 10,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 0,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_html/relatorio_fotos_mi_estruturado.html",
+      "sha256": "4dcd5ee00067c3731ef29e5b9ec27bb27d90626fbf06cfa212cb49caf381b89b",
+      "bytes": 5178,
+      "template_expressions": 23,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 5,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_html/relatorio_fotos_moderno.html",
+      "sha256": "d4ac44cecf149928b91c7fcb899eae9b0471f79a3b1b4cab15ab2706a7f2a200",
+      "bytes": 4256,
+      "template_expressions": 21,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 9,
+      "disposition": "usage_or_variation_to_confirm"
+    },
+    {
+      "path": "templates_html/relatorio_fotos_padrao.html",
+      "sha256": "c1765d816cbd063bcf08ec1314cea75b1f478a49055ad70a3f65b9ac95abc704",
+      "bytes": 1403,
+      "template_expressions": 16,
+      "source_status": "readable",
+      "bubble_catalog_titles": [],
+      "byte_identical_to": [],
+      "generated_outputs_in_workspace": 3,
+      "disposition": "usage_or_variation_to_confirm"
+    }
+  ],
+  "bubble_live": [
+    {
+      "title": "Ficha de delineamento",
+      "has_google_reference": true,
+      "filename": "Ficha de delineamento 1.docx",
+      "sha256": "7ac7f045f550c165c07d63f20888e0d763f37c887a49ce3a2562d71dd3330449",
+      "bytes": 50143,
+      "template_expressions": 152,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [
+        "templates_docx/Ficha de delineamento 1.docx"
+      ],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Mecânica Inicial Standard",
+      "has_google_reference": false,
+      "filename": "INSPEÇÃO MECÂNICA INICIAL STANDARD.docx",
+      "sha256": "6846f2133dc63519124c6408183fddc9c94ab7463c0bff83e3ec973f0383473d",
+      "bytes": 29356,
+      "template_expressions": 50,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [
+        "templates_docx/INSPEÇÃO MECÂNICA INICIAL STANDARD.docx"
+      ],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Inspeção elétrica Inicial ( Ex-d )",
+      "has_google_reference": true,
+      "filename": "ELÉTRICA Ex D inicial.docx",
+      "sha256": "60da3ac211db7e37b3ec85d40da95dc83d9c053c9b7610685aaa6bf366d81aa5",
+      "bytes": 58841,
+      "template_expressions": 13,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 1,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [
+        "templates_docx/ELÉTRICA Ex D inicial.docx"
+      ],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Teste elétrico Inicial AC-BT",
+      "has_google_reference": true,
+      "filename": "Teste Eletrico Inicial AC-BT V4.docx",
+      "sha256": "05af5b611aaacb3d7d219dc6d036ac4898e45138ce24b41e3bcd540cd9b5d762",
+      "bytes": 58965,
+      "template_expressions": 125,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 2,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [
+        "templates_docx/Teste Eletrico Inicial AC-BT V4.docx"
+      ],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Inspeção elétrica Ex DE - E - N - T",
+      "has_google_reference": false,
+      "filename": "ELÉTRICA Ex DE e  Ex -e -n -t inicial.docx",
+      "sha256": "308e741c1dcda115534c8867e5a4c702839acea707d2b91717cb8c3524e8a0f1",
+      "bytes": 58968,
+      "template_expressions": 35,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [
+        "templates_docx/ELÉTRICA Ex DE e  Ex -e -n -t inicial.docx"
+      ],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Run out",
+      "has_google_reference": false,
+      "filename": "Run-Out.docx",
+      "sha256": "1f5c4ef840d453f41f231464184bf5529470793e72968bedb9399cd08949a072",
+      "bytes": 189965,
+      "template_expressions": 33,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [],
+      "legacy_workspace_names_to_review": [
+        "templates_docx/Run-Out.docx"
+      ],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "FICHA DE DELINEAMENTO (MECÂNICA)",
+      "has_google_reference": false,
+      "filename": "Ficha de delineamento - mecanica.docx",
+      "sha256": "c9f838df8275afb54ab95bd38eeba0d95f08623d07a38524fb981eb82b59eb29",
+      "bytes": 33696,
+      "template_expressions": 150,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [],
+      "legacy_workspace_names_to_review": [
+        "templates_docx/Ficha de delineamento - mecanica.docx"
+      ],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Ficha de Delineamento (elétrica e rebobinamento)",
+      "has_google_reference": false,
+      "filename": "Ficha de delineamento - elétrica.docx",
+      "sha256": "0900b85b2dd5285eeee042afef731e40927d84aaeff89279d29a2d0a9b98e55f",
+      "bytes": 31707,
+      "template_expressions": 155,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 2,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [],
+      "legacy_workspace_names_to_review": [
+        "templates_docx/Ficha de delineamento - elétrica.docx"
+      ],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Placa de Identificação",
+      "has_google_reference": true,
+      "filename": "dados de placa geral.docx",
+      "sha256": "37fce7101d8d25eb04a168bbe688cb7d35096cf13ca0ec267f8e169cf536992b",
+      "bytes": 41461,
+      "template_expressions": 24,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [
+        "templates_docx/3 - FM/dados de placa geral.docx"
+      ],
+      "legacy_workspace_same_content": [
+        "templates_docx/dados de placa geral.docx"
+      ],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Inspeção Inicial Motores (Ex D / Não WEG)",
+      "has_google_reference": true,
+      "filename": "Inspecao inicial em Motores Ex d não WEG.docx",
+      "sha256": "0b44ca728895ee5aa19fd79ad886295aa4f165a931a6753c27da3d0cbe180df4",
+      "bytes": 69382,
+      "template_expressions": 119,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [
+        "templates_docx/Inspecao inicial em Motores Ex d não WEG.docx"
+      ],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Certificado de balanceamento",
+      "has_google_reference": false,
+      "filename": "BALANCEAMENTO.docx",
+      "sha256": "04e1629cc13619b97dab300878c8e5fa30bfff95a1df85a872c7907040527896",
+      "bytes": 2951147,
+      "template_expressions": 13,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Teste elétrico final AC-BT",
+      "has_google_reference": false,
+      "filename": "Testes Eletricos Finais para Motores AC-BT.docx",
+      "sha256": "bd4252f4d88444613f55cfc4c81372268b0e730fcafb97faaba5920fb2eaf633",
+      "bytes": 283865,
+      "template_expressions": 124,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Inspecao final em Motores Ex de não WEG",
+      "has_google_reference": false,
+      "filename": "Inspecao final em Motores Ex de não WEG.docx",
+      "sha256": "21afe73ac41dc99d0ecf6de32e27747e31c1d774152ec818c7b41fb37a6f1445",
+      "bytes": 69512,
+      "template_expressions": 116,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Inspeção Final Motores Ex- D - Norma",
+      "has_google_reference": false,
+      "source_status": "original_unconfirmed",
+      "archive_same_content": [],
+      "legacy_workspace_same_content": [],
+      "disposition": "original_pending",
+      "archive_candidates_unconfirmed": [
+        "templates_docx/3 - FM/4 - Inspecao final em Motores Ex d não WEG.docx",
+        "templates_docx/3 - FM/4 - Inspeção final em Motores Ex d WEG.docx",
+        "templates_docx/3 - FM/Inspecao final em Motores Ex d não WEG.docx"
+      ]
+    },
+    {
+      "title": "Ordem de Serviço",
+      "has_google_reference": false,
+      "filename": "Ordem de serviço.docx",
+      "sha256": "1171261e36d819f74712b675ec101d436b342b586ccbe313955a68df73c25e9a",
+      "bytes": 38569,
+      "template_expressions": 150,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [
+        "templates_docx/3 - FM/Ordem de serviço.docx"
+      ],
+      "legacy_workspace_same_content": [],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Cetificado de balanceamento 2",
+      "has_google_reference": false,
+      "source_status": "original_unconfirmed",
+      "archive_same_content": [],
+      "legacy_workspace_same_content": [],
+      "disposition": "original_pending",
+      "archive_candidates_unconfirmed": []
+    },
+    {
+      "title": "reparo em motores ex",
+      "has_google_reference": false,
+      "filename": "Conclusão-ex.docx",
+      "sha256": "0ae80b201f5dfd8271756b983d02be6ee438b80983d7ed218ce1c5f6d834d5e7",
+      "bytes": 17041,
+      "template_expressions": 5,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [
+        "templates_docx/3 - FM/Conclusão-ex.docx"
+      ],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    },
+    {
+      "title": "Inspeção Inicial Motores Ex- De - Norma",
+      "has_google_reference": false,
+      "filename": "Inspecao inicial em Motores Ex de não WEG.docx",
+      "sha256": "fc6da7e2e503b6e73ee07cb21f6ac2510dcf0eed390129f4b2ec9fecc951bef7",
+      "bytes": 72371,
+      "template_expressions": 116,
+      "source_status": "verified_docx",
+      "generated_outputs_in_workspace": 0,
+      "archive_same_content": [],
+      "archive_names_to_review": [],
+      "legacy_workspace_same_content": [],
+      "legacy_workspace_names_to_review": [],
+      "disposition": "source_confirmed_mapping_pending"
+    }
+  ],
+  "operational_model_count": null
+}

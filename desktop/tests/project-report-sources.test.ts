@@ -56,7 +56,7 @@ test('a peritagem usa as respostas aprovadas da versão exata e omite pendência
   const definition = starterReport('peritagem');
   const answer = (index: number, question: number, value: string, type: string) => ({
     id: id(index), question_id: id(question), label: 'Pergunta', type, answer: value, items: [],
-    date: null, end_date: null, time: null, unit: null, updated_at: updated,
+    date: null, end_date: null, time: null, unit: question === 20 ? ' mΩ ' : null, updated_at: updated,
   });
   const versions = (form: number, index: number) => ({
     cell_id: id(3), form_id: id(form), cell_name: 'Ensaios', form_name: `Ensaio ${form}`, questions: [],
@@ -69,28 +69,45 @@ test('a peritagem usa as respostas aprovadas da versão exata e omite pendência
     kind: 'answer', field, required: true, cellId: id(3), formId: id(4), questionId: id(question),
   });
   const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Peritagem', version: 1, category: 'peritagem' },
-    blueprint: { definition, bindings: [binding('instrumento', 20), binding('resultado', 21), binding('parecer', 22)] },
+    blueprint: { definition, bindings: [binding('instrumento', 20), binding('resultado', 21), binding('parecer', 22),
+      { kind: 'measurements', field: 'ensaios', required: true, cellId: id(3), formId: id(4) }] },
     records: [versions(5, 40), versions(4, 30)], photos: [] });
   const report = resolveProjectReport(sources, new Map());
   assert.equal(report.values.instrumento, 0);
-  assert.equal(report.checks.length, 2);
+  assert.equal(report.checks.length, 3);
   assert.equal(report.checks[0].state, 'warning');
   assert.match(report.checks[0].href, /formularios\/14000000-0000-4000-8000-000000000030\?resposta=.*000032/);
   assert.equal(report.checks.some(check => check.field === 'parecer'), false);
+  assert.deepEqual(report.values.ensaios, [['Pergunta', '0', 'mΩ'], ['Pergunta', 'Aprovado', '']]);
+  assert.deepEqual(definition.layout.schemas[0].find(block => block.name === 'ensaios')?.head, ['Medição', 'Valor', 'Unidade']);
 });
 
 test('o anexo fotográfico pagina vinte fotos com retrato e paisagem sem repetição', async () => {
   const definition = starterReport('fotos');
-  const photos = Array.from({ length: 20 }, (_, index) => photo(100 + index, `Vista ${index + 1}`, 'Ensaios'));
+  const selected = Array.from({ length: 20 }, (_, index) => ({ ...photo(100 + index, `Vista ${index + 1}`, 'Ensaios'), selecao_relatorio: true }));
+  const unselected = photo(140, 'Evidência fora da seleção', 'Ensaios');
+  const photos = [unselected, ...selected];
   const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Anexo fotográfico', version: 1, category: 'fotos' },
-    blueprint: { definition, bindings: [{ kind: 'gallery', field: 'fotos', required: true, stage: 'Ensaios' }] }, records: [], photos });
+    blueprint: { definition, bindings: [{ kind: 'gallery', field: 'fotos', required: true, stage: 'Ensaios', selectedOnly: true }] }, records: [], photos });
   const assets = await photoAssets(photos);
   const report = resolveProjectReport(sources, assets);
+  assert.deepEqual(collectReportPhotos(sources).map(item => item.id), selected.map(item => item.id));
   const rows = report.values.fotos;
   assert.ok(Array.isArray(rows));
   assert.equal(rows.length, 20);
   assert.equal(new Set(rows.map(row => row[1])).size, 20);
+  assert.deepEqual(rows.map(row => row[1]), selected.map(item => assets.get(item.id)?.image));
   assert.deepEqual(report.checks.map(check => check.state), ['ready']);
   const pdf = await PDFDocument.load(await renderReportPdf(definition, report.values));
   assert.ok(pdf.getPageCount() > 1);
+
+  const emptySelection = resolveProjectReport({ ...sources, photos: [unselected] }, assets);
+  assert.deepEqual(emptySelection.values.fotos, []);
+  assert.equal(emptySelection.checks[0].state, 'blocked');
+  assert.match(emptySelection.checks[0].message, /Marque na galeria/);
+
+  const previousBinding = { kind: 'gallery', field: 'fotos', required: true, stage: 'Ensaios' } as const;
+  const previousReport = resolveProjectReport({ ...sources, blueprint: { definition, bindings: [previousBinding] } }, assets);
+  assert.ok(Array.isArray(previousReport.values.fotos));
+  assert.equal(previousReport.values.fotos.length, 21);
 });
