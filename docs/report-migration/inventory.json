@@ -916,8 +916,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 5,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_photo_variant_for_comparison"
+      "disposition": "historical_photo_use_confirmed",
+      "migration_destination": "review_for_migration_against_bma_photo_annex"
     },
     {
       "path": "templates_html/relatorio_fotos_moderno.html",
@@ -928,8 +928,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 9,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_photo_variant_for_comparison"
+      "disposition": "historical_photo_use_confirmed",
+      "migration_destination": "review_for_migration_against_bma_photo_annex"
     },
     {
       "path": "templates_html/relatorio_fotos_padrao.html",
@@ -940,8 +940,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 3,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_photo_variant_for_comparison"
+      "disposition": "historical_photo_use_confirmed",
+      "migration_destination": "review_for_migration_against_bma_photo_annex"
     }
   ],
   "bubble_live": [
@@ -1723,7 +1723,8 @@
       "consolidate_identical_copy": 3,
       "exclude_word_lock": 1,
       "retain_marked_variant_for_comparison": 5,
-      "retain_photo_variant_for_comparison": 6,
+      "retain_photo_variant_for_comparison": 3,
+      "review_for_migration_against_bma_photo_annex": 3,
       "retain_test_until_usage_evidence": 3,
       "retain_until_usage_evidence": 41,
       "review_as_operational_migration_candidate": 1
@@ -1893,6 +1894,104 @@
     "interpretation": "Só a igualdade do arquivo comprova o mesmo original. O catálogo Bubble orienta a migração dos originais confirmados. Versões de mesmo assunto podem mudar fontes e critérios. A contagem de uso operacional depende da seleção real do legado."
   },
   "operational_model_count": null,
+  "legacy_model_usage_reconciliation": {
+    "date": "2026-11-30",
+    "bubble_live_generation": {
+      "app": "rmmi",
+      "page": "projeto",
+      "template_dropdown": "coiwU",
+      "template_dropdown_has_catalog_filter": false,
+      "exact_form_occurrence_extraction_action": "cojAt",
+      "generator_action": "cojAu",
+      "document_save_action": "cojAy",
+      "catalog_records_visible_to_dropdown_query": 18,
+      "catalog_configured_google_template_ids": 5,
+      "catalog_with_word_but_without_google_template_id": 11,
+      "catalog_without_word_and_google_template_id": 2,
+      "configured_templates": [
+        "Ficha de delineamento",
+        "Inspeção elétrica Inicial ( Ex-d )",
+        "Teste elétrico Inicial AC-BT",
+        "Placa de Identificação",
+        "Inspeção Inicial Motores (Ex D / Não WEG)"
+      ],
+      "dossier_records_read": 66,
+      "dossier_records_matching_report_filename_convention": 43,
+      "matching_dossier_records_with_pdf_name": 34,
+      "dossier_records_with_template_reference": 0,
+      "interpretation": "A ação na página projeto recebe as respostas de uma ocorrência específica e envia o Google_iD do modelo selecionado. O PDF fica registrado com nome composto a partir da OS e do equipamento. O registro não guarda o modelo de origem. O ID preenchido comprova configuração para esse caminho web. O aplicativo local também emitiu modelos Word e HTML."
+    },
+    "local_outputs": {
+      "filename_has_template_stem_project_timestamp_and_revision": true,
+      "recognized_generation_files": 25,
+      "distinct_projects": 6,
+      "distinct_report_filename_stems": 8,
+      "word_outputs_checked": 8,
+      "word_original_files_compared": 107,
+      "distinct_word_original_hashes_compared": 85,
+      "word_outputs_matching_same_filename_fixed_labels_table_structure_and_images": 7,
+      "word_source_families_with_multiple_independent_signals": 4,
+      "word_source_families_with_current_bubble_word_hash": 2,
+      "word_photo_output_stem_without_source_structure_confirmation": "foto",
+      "matched_word_sources": [
+        {
+          "name": "ELÉTRICA Ex D inicial.docx",
+          "outputs": 1,
+          "bma_projects": 1,
+          "shared_current_bubble_attachment": true,
+          "same_order_has_bound_exd_form_occurrence": false,
+          "same_order_effective_equipment_type": "MOTOR - AC-BT - STANDARD"
+        },
+        {
+          "name": "Teste Eletrico Inicial AC-BT V4.docx",
+          "outputs": 2,
+          "bma_projects": 1,
+          "shared_current_bubble_attachment": true
+        },
+        {
+          "name": "Ficha de delineamento - elétrica.docx",
+          "outputs": 2,
+          "bma_projects": 2,
+          "shared_current_bubble_attachment": false,
+          "local_word_sha256": "0b13a9ba2f58723dd2f88986610c872ac0db86bc3c9d751f8418cb1fd555df64",
+          "disposition": "compare_historical_local_revision_with_bma_review_draft"
+        },
+        {
+          "name": "Relatório Inicial.docx",
+          "outputs": 2,
+          "bma_projects": 2,
+          "shared_current_bubble_attachment": false,
+          "local_word_sha256": "cd30021b42c5ee8baa371a792fe6caf7ae117e9e24296602577eda1799c8eee2",
+          "legacy_scalar_fields": 274,
+          "shared_electrical_initial_v4_fields": 125,
+          "extra_electrical_scoping_fields": 149,
+          "extra_fields_with_label_and_column_candidate": 125,
+          "extra_fields_without_candidate": 24,
+          "historical_bma_orders_with_both_expected_form_occurrences": 0,
+          "disposition": "historical_composite_candidate_pending_exact_form_and_applicability_confirmation"
+        }
+      ]
+    },
+    "historical_photo_layouts": {
+      "distinct_pdf_files": 17,
+      "original_html_sources_verified": 3,
+      "representative_pdf_pages_rendered_and_visually_compared": 3,
+      "archive_layouts": [
+        { "path": "templates_html/relatorio_fotos_mi_estruturado.html", "pdfs": 5, "projects": 2, "bma_projects": 2, "pages_with_photo_blocks": 25 },
+        { "path": "templates_html/relatorio_fotos_moderno.html", "pdfs": 9, "projects": 3, "bma_projects": 2, "pages_with_photo_blocks": 36 },
+        { "path": "templates_html/relatorio_fotos_padrao.html", "pdfs": 3, "projects": 3, "bma_projects": 2, "pages_with_photo_blocks": 20 }
+      ],
+      "interpretation": "Os três HTML têm evidência de uso histórico e os PDFs mostram diferenças de cabeçalho, rodapé e colocação das fotos. Confirmar com a Engenharia quais variantes seguem operacionais e a equivalência com o anexo publicado."
+    },
+    "mechanical_standard_source_review": {
+      "original_word_fields": 50,
+      "active_bma_form_candidates": 2,
+      "candidate_form_occurrences": 68,
+      "approved_occurrences": 3,
+      "approved_occurrences_on_standard_equipment_route": 0,
+      "interpretation": "Os dois formulários ativos usam tags distintas do Word e entre si. A versão exata e uma ocorrência aprovada na rota Standard ainda precisam ser confirmadas."
+    }
+  },
   "report_primary_equipment_type_release": {
     "migration": "153_rm_report_primary_equipment_type.sql",
     "web_portal": "https://em-web-production.up.railway.app",
