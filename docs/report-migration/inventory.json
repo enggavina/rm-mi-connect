@@ -1602,11 +1602,90 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "editor_draft_with_real_preview_pending_temperature_rule_and_sources",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 124,
-        "candidates": [],
-        "status": "needs_technical_confirmation"
+        "word_slots_reviewed": 125,
+        "word_fragments_recovered": [
+          "1_ohmica_data"
+        ],
+        "word_questions_bound": 110,
+        "word_fields_without_confirmed_source": [
+          "1_equipament_situation",
+          "1_ohmica_desiquilibrio",
+          "1_heat_test_instrument",
+          "1_temp_rise_la_vv_instrument",
+          "1_temp_rise_la_vv_calibration",
+          "1_temp_rise_la_vh_instrument",
+          "1_temp_rise_la_vh_calibration",
+          "1_temp_rise_la_va_instrument",
+          "1_temp_rise_la_va_calibration",
+          "1_temp_rise_loa_vv_instrument",
+          "1_temp_rise_loa_vv_calibration",
+          "1_temp_rise_loa_vh_instrument",
+          "1_temp_rise_loa_vh_calibration",
+          "1_temp_rise_loa_va_instrument",
+          "1_temp_rise_loa_va_calibration"
+        ],
+        "scope": {
+          "workshop": "BMA",
+          "cell": "Testes Finais",
+          "form": "Testes Elétricos Finais Para Motores AC-BT",
+          "version": 1,
+          "equipment_routes": [
+            "MOTOR -  AC-BT - EX-D WEG",
+            "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t",
+            "MOTOR - AC-BT - EX-D - NORMA",
+            "MOTOR - AC-BT - EX-DE - NORMA",
+            "MOTOR - AC-BT - Ex-de WEG",
+            "MOTOR - AC-BT - STANDARD",
+            "MOTOR FAST - AC-BT - STANDARD"
+          ],
+          "approved_on_current_routes": 31,
+          "approved_by_equipment_type": {
+            "MOTOR - AC-BT - STANDARD": 18,
+            "MOTOR - AC-BT - EX-D - NORMA": 1,
+            "MOTOR - AC-BT - EX-DE - NORMA": 3,
+            "MOTOR FAST - AC-BT - STANDARD": 1,
+            "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t": 8
+          },
+          "approved_on_pilot_os": 0
+        },
+        "measurement_review": {
+          "source_fields_for_temperature_review": 15,
+          "insulation_and_ohmic_values_printed_as_recorded": true,
+          "temperature_correction_applied": false,
+          "explicit_ohmic_imbalance_source_confirmed": false,
+          "distinct_vibration_axis_instrument_source_confirmed": false,
+          "vibration_instrument_fields_per_axis_pending": 12,
+          "form_records_shared_vibration_instrument_and_calibration": true,
+          "legacy_limit_word_cited_in_layout_without_automatic_classification": true,
+          "decision_needed": "Confirmar se as leituras salvas já receberam correção térmica e qual grupo de terminais alimenta o percentual único a 25 °C. Confirmar situação do equipamento, instrumento do aquecimento e uso do mesmo instrumento nas seis posições de vibração."
+        },
+        "real_review": {
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "approved_exact_form_occurrence": true,
+          "values_verified_in_pdf": 110,
+          "legacy_documents_linked_to_same_occurrence": 0,
+          "pages": 5,
+          "pdf_sha256": "b5ae79f9d8851852fdab71753f46fde4e4136040486ec86ede0a8ef96dccb136"
+        },
+        "editor_review": {
+          "model_id": "2c41044d-c766-572e-808c-7271da411cbf",
+          "revision": 1,
+          "audited_technical_import": true,
+          "import_sha256": "f4c0a83d83941d74b2c2ffb5b8f10c185d2b2119a1d667c6214a8d3d92f5f132",
+          "fixture_pdf_pages": 5,
+          "fixture_pages_visually_reviewed": 5,
+          "fixture_fields_checked": 110,
+          "blocked_without_approval": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
+        "distinction_from_archived_model": "A variante do Bubble usa os campos 1_ e tem lógica e estrutura próprias. O V6 arquivado segue como rascunho independente.",
+        "status": "editor_draft_with_real_preview_pending_temperature_rule_and_sources"
       }
     },
     {
@@ -2545,6 +2624,32 @@
     "verified_private_pairs_between_mechanical_inspection_and_balancing": 0,
     "pilot_form_photo_answers_in_related_fields": 0,
     "resolved_using_production_equipment_type_rule": true
+  },
+  "bma_catalog_after_acbt_final_draft": {
+    "date": "2026-11-30",
+    "workshop": "BMA",
+    "archive_files_reviewed": 71,
+    "catalog_rows_reviewed": 18,
+    "catalog_word_originals_confirmed": 16,
+    "catalog_total": 18,
+    "unrelated_entries": 2,
+    "reconstructed": 16,
+    "review_drafts": 13,
+    "published_and_assigned": 3,
+    "successful_official_issues": 0,
+    "homologated": 0,
+    "operational_model_count_confirmed": false,
+    "pilot": {
+      "expected": 3,
+      "published": 1,
+      "officially_issued": 0,
+      "homologated": 0
+    },
+    "production_catalog_read_only_verification": true,
+    "railway_deployment": "30e197b9-1cba-4451-874c-6ebaf185f9bc",
+    "railway_health_http": 200,
+    "anonymous_catalog_http": 401,
+    "change": "Rascunho Teste elétrico final AC-BT, variante Word do Bubble"
   },
   "bma_catalog_after_exde_inspection_drafts": {
     "date": "2026-11-30",
