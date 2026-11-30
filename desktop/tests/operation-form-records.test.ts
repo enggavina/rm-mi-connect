@@ -69,7 +69,8 @@ test('peritagem keeps only assigned models and their records in the selected pro
   assert.deepEqual(catalog.records.map(record => [record.code, record.status]), [['PER-01', 'direcionado']]);
   assert.equal(formRecord(detail, id(50))?.model.tipo, 'peritagem');
   assert.deepEqual(operationFormCatalog(detail).records.map(record => record.code), ['PER-01', 'REG-01']);
-  detail.tables.rm_celulas![0].nome = 'PERITAGEM DE TRAFOS';
+  detail.cell_name = 'PERITAGEM DE TRAFOS';
+  detail.tables.rm_celulas![0].nome = detail.cell_name;
   detail.tables.rm_forms![0].tipo = 'teste_eletrico_inicial';
   detail.tables.rm_forms![1].tipo = null;
   const stage = operationFormCatalog(detail, true);
