@@ -30,7 +30,7 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 22 | Aprovações de etapa (`aprovacao.tsx`) | Ausentes | Subrota `aprovacao` e `operation-stage-approvals.tsx` · escolher ações pelo estado e pela autorização, justificar retorno, confirmar e consultar o histórico |
 | 23 | Documentos (`documentos.tsx`) | Ausentes | Subrota `documentos`, `operation-library-controls.tsx` e `project-library.ts` · buscar anexos, nota fiscal, proposta e relatórios e abrir os arquivos autorizados |
 | 24 | Comentários (`comentarios.tsx`) | Ausentes | Subrota e atalho do cartão · comentar, mostrar protocolo e conferir persistência, autor e leitura por outro operador autorizado |
-| 25 | Recebimento com OS (`recebimento.tsx`) | Ausente | `/operacao/recebimento` · localizar uma OS autorizada por número ou etiqueta, preencher as etapas, anexar e confirmar no projeto existente |
+| 25 | Recebimento associado a uma OS (`recebimento.tsx` preserva o projeto dos rascunhos que já têm vínculo) | Ausente | `/operacao/recebimento` · localizar uma OS autorizada por número ou etiqueta, preencher as etapas, anexar e confirmar no projeto existente |
 | 26 | Recebimento sem OS (`recebimento.tsx`) | Ausente | `/operacao/recebimento` · solicitar abertura, conferir o registro em Recebimentos e concluir os anexos com o mesmo protocolo |
 | 27 | Isolamento e confirmações (`confirmacao.tsx`, catálogos e operações) | Rotas atuais conferidas em piloto, novos fluxos precisam de aceite | Em duas oficinas, testar os mesmos fluxos no Android e web, recusar acessos cruzados e verificar a visão administrativa e os reenvios |
 
@@ -153,3 +153,28 @@ O operador preenche **Cliente e projeto**, registra as **Fotos** com os títulos
 No banco isolado, foram executados os dois fluxos em cada uma das duas oficinas, com confirmação de projeto, autoria da foto, nota fiscal, origem e retentativas. Passaram 773 testes web, 192 testes Android, 14 verificações dos contratos do banco, 76 verificações no navegador em 390 e 800 pixels, seis verificações focadas em câmera e etiqueta e 61 verificações públicas em produção.
 
 O progresso publicado é de **26 de 27 cenários (96,3%)**. Falta a homologação integral lado a lado com o Android e o portal administrativo em duas oficinas. O perfil Android `EM_Paridade_Online_QA` foi criado para essa rodada.
+
+## Homologação integrada em BMA e BRJ
+
+A rodada de 30/11/2026 executou o código da implantação `cb3c807` com PostgreSQL na migração 151 e uma compilação separada do Android 1.2.39/código 42 apontada para o mesmo ambiente isolado. O adaptador local simulou os serviços externos de identidade, Acessos e Storage. A aplicação executou seus fluxos de autenticação e autorização e os procedimentos publicados do PostgreSQL.
+
+- No EM Operacional em 390 e 800 pixels, a conta técnica e a identidade do operador abriram as células da oficina correta. Foram confirmados comentários com autoria, leitura posterior das mensagens e abertura de fotos e PDFs da própria oficina. Os endereços de células, projetos, fotos e PDFs da outra oficina retornaram HTTP 404 nas duas direções.
+- No portal, o fluxo SSO do EM com provedor de teste abriu duas sessões de gestão. Cada gestor visualizou os comentários e arquivos da sua oficina, com recusas cruzadas em projetos e nos endereços diretos de fotos e PDFs.
+- Em cada oficina, foi simulada a perda da primeira confirmação após o servidor aceitar um formulário. A interface permitiu reenviar o mesmo pedido e mostrou o recibo. O PostgreSQL confirmou um único registro em cada caso, com a oficina e o operador corretos. A consulta do portal devolveu a resposta e o autor para a própria gestão e HTTP 404 para a outra oficina.
+- No emulador Android, as contas técnicas BMA e BRJ concluíram a identificação do operador e abriram as respectivas células e projetos. O Android exibiu o comentário enviado pelo navegador e confirmou um novo envio ao banco em cada oficina. O gestor viu a mensagem criada no Android com a autoria correta. O PostgreSQL confirmou uma linha por comentário e o vínculo com o projeto da respectiva oficina.
+
+### Recebimento e registro de fotos
+
+- No navegador, BMA e BRJ concluíram os recebimentos com e sem OS com uma vista frontal e um PDF de nota fiscal. A primeira resposta de conclusão foi descartada depois de a transação ser aceita. A retentativa retornou o mesmo protocolo e os mesmos identificadores, com uma única gravação por protocolo e sem retransmitir os arquivos.
+- Na BRJ, o envio do primeiro anexo web foi retido para conferir Recebimentos. A gestão da BRJ encontrou o projeto antes de o arquivo ser transmitido. A mesma consulta na BMA não exibiu o registro.
+- A tela de início do Android 1.2.39 abre um recebimento novo sem OS. Para receber em uma OS existente, o ensaio iniciou o rascunho pelo navegador e retomou o mesmo rascunho no Android. Em BMA e BRJ, o Android concluiu os dois caminhos com foto e PDF. Nos rascunhos compartilhados, o banco confirmou o mesmo projeto e protocolo. Nos recebimentos iniciados sem OS, o banco confirmou a abertura de novos projetos nas respectivas oficinas.
+- A gestão encontrou os oito recebimentos nas respectivas oficinas e baixou as fotos e os PDFs. O SHA-256 dos arquivos baixados coincidiu com o registrado no armazenamento. Em ambas as direções, os projetos da outra oficina ficaram fora de Recebimentos e os endereços diretos da foto e do PDF retornaram HTTP 404.
+- O navegador registrou uma foto obrigatória e uma complementar em cada oficina. A BMA usou o fluxo de câmera com dispositivo emulado e a BRJ selecionou um arquivo. O banco confirmou a oficina, a célula e o operador de cada foto. A foto obrigatória atualizou o item já previsto, com o operador da atualização preservado no registro. A galeria exibiu as miniaturas e abriu as quatro fotos ampliadas. O servidor devolveu HTTP 404 para as miniaturas e originais da outra oficina.
+
+### Formulários com evidências e correção
+
+- Em celular e tablet, o navegador enviou 15 respostas de 14 tipos em cada oficina, entre texto, número, datas, horários, seleções, cadastros, foto simples, antes e depois, assinatura e uma resposta marcada como **Não se aplica**. A primeira confirmação foi descartada após a gravação. A retentativa recuperou o mesmo registro sem retransmitir os arquivos.
+- A gestão de cada oficina devolveu três perguntas. O operador corrigiu o texto, a foto de antes e a assinatura. O registro voltou para análise com as demais respostas e a foto de depois preservadas. O portal e a operação abriram as evidências da própria oficina, e os endereços diretos das fotos e da assinatura da outra oficina retornaram HTTP 404. A auditoria conferiu a autoria, o recibo único e a integridade dos arquivos.
+- No Android da BMA, o formulário reduzido confirmou a transmissão de texto, foto simples, antes e depois e assinatura. A gestão devolveu as três perguntas e o operador as corrigiu no Android. O PostgreSQL confirmou a revisão com a autoria original, a substituição das duas evidências e a preservação das respostas e mídias mantidas.
+
+O cenário **27** segue em homologação. Restam o ensaio Android de formulário com evidências na BRJ, registro de fotos no Android, documentos, apontamentos, peritagem e aprovações no roteiro integrado.

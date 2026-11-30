@@ -5,6 +5,7 @@ import { projectListStatuses, type OperationProjectPage } from '@/server/operati
 import type { BrowserOperationResult } from '@/server/operation/session';
 import { cellStatusLabels, type CellStatus } from '@/server/web/cell-statuses';
 import { OperationBack, OperationHeading, OperationNotice, OperationScreen, operationIssue } from './operation-screen';
+import { OperationProjectFilters } from './operation-project-filters';
 import { OperationProjectQr } from './operation-project-qr';
 import { OperationApprovalsHistory, OperationFrontPhoto } from './operation-project-activity';
 import { OperationCellStatus } from './operation-cell-status';
@@ -35,21 +36,9 @@ export function OperationProjectList({ result, filters }: {
     {filters.qr && <OperationNotice error>{filters.qr === 'invalido'
       ? 'Use o QR Code de uma etiqueta EM ou digite o código do projeto.'
       : 'Este projeto não está disponível nesta célula.'}</OperationNotice>}
-    <form action={base} className={styles.filters}>
-      <label className={styles.field}>Buscar projeto / OS, cliente ou equipamento
-        <input name="q" type="search" maxLength={120} defaultValue={filters.q} />
-      </label>
-      <label className={styles.field}>Status
-        <select name="status" defaultValue={filters.status ?? ''}>
-          {([...projectListStatuses.filter(status => status !== 'waiting'), 'waiting'] as const).map(status =>
-            <option key={status} value={status}>{projectStatusLabel(status)}</option>)}
-        </select>
-      </label>
-      <div className={styles.row}>
-        <button type="submit" className={styles.primaryButton}>Buscar</button>
-        {filtered && <a className={styles.secondaryButton} href={base}>Limpar filtros</a>}
-      </div>
-    </form>
+    <OperationProjectFilters base={base} search={filters.q ?? ''} status={filters.status ?? ''}
+      options={([...projectListStatuses.filter(status => status !== 'waiting'), 'waiting'] as const)
+        .map(status => ({ value: status, label: projectStatusLabel(status) }))} />
     {beyondLastPage && <a className={styles.secondaryButton} href={firstPage}>Ir à primeira página</a>}
     {!beyondLastPage && !data.items.length && <OperationNotice>{filtered
       ? 'Nenhum projeto corresponde à busca e ao status selecionados.'
