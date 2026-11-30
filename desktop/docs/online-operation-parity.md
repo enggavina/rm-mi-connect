@@ -186,11 +186,13 @@ Ajuste do cenário **06** publicado no commit `d7c2d02ddd43ef40833680c26fbaa7053
 
 Passaram 774 testes web, o CI web e Android, o roteiro da busca em BMA a 390 pixels e BRJ a 800 pixels e sete verificações públicas. As duas oficinas receberam HTTP 404 na consulta direta à célula alheia. No Android, o seletor de status abre uma lista com busca e botão de cancelar. O navegador ainda apresenta o seletor do próprio navegador.
 
-### Apontamentos no navegador
+### Apontamentos
 
 BMA e BRJ concluíram início, pausa, retomada e encerramento no navegador. A conferência descartou a primeira confirmação de cada envio e verificou que o mesmo protocolo recuperava o evento já gravado. O PostgreSQL confirmou uma sessão encerrada por oficina, com quatro eventos em sequência, 32 minutos declarados e autoria do operador correto. As verificações cruzadas de apontamento receberam HTTP 404 para consulta e HTTP 403 para gravação.
 
 O portal administrativo exibiu os quatro eventos e o autor para cada gestão. Ao abrir diretamente a sessão de outra oficina, o portal renderizou a página de contexto indisponível sem retornar os eventos.
+
+No Android da BRJ, o operador consultou os quatro recibos confirmados de início, pausa, retomada e encerramento. O banco confirmou a sequência, a autoria e os 27 minutos declarados no encerramento. O roteiro Android da BMA e a consulta administrativa dos apontamentos do Android continuam em homologação.
 
 ### Catálogo de peritagem
 
