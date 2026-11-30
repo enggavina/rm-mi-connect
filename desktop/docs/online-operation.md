@@ -18,6 +18,10 @@ A conta corporativa `softdev05@mielectric.com.br` pode entrar pelo [portal do EM
 
 Esse acesso cobre a consulta de células, projetos ativos e modelos de formulário na BMA. A remoção de permissões de célula, a revogação do vínculo ou a mudança de oficina em Acessos altera o resultado das próximas consultas. A entrada por senha do dispositivo continua atendendo o fluxo do operador.
 
+## Projetos da célula
+
+Escolha uma célula autorizada para abrir os projetos alocados. A busca atualiza a lista enquanto você digita a OS, o cliente ou o equipamento. Em **Status**, busque e selecione uma opção para aplicar o filtro imediatamente. **Cancelar** mantém a seleção anterior. **Limpar filtros** volta à lista completa da célula. Também é possível abrir um projeto pela câmera ou digitando o código da etiqueta EM.
+
 ## Consulta de formulários
 
 No detalhe do projeto, abra **Formulários**. A busca encontra modelos vinculados e registros enviados pela descrição, pelo modelo ou pelo código do registro. **Abrir preenchimento** fica disponível em modelos ativos, quando a alocação permite edição. Os subtítulos do formulário começam recolhidos.

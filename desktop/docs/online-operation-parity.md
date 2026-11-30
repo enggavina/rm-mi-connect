@@ -184,7 +184,9 @@ A rodada de 30/11/2026 executou o código da implantação `cb3c807` com Postgre
 
 Ajuste do cenário **06** publicado no commit `d7c2d02ddd43ef40833680c26fbaa70538f3f36f`, implantação Railway `c475c86a-a6b6-4505-9a4d-851030201fe5` com estado `SUCCESS`. A busca atualiza os resultados após 250 ms sem digitação e a escolha do status aplica o filtro imediatamente. As duas entradas voltam à primeira página. A lista exibe o carregamento e conserva a abertura por QR Code. O código está em `src/app/operacao/operation-project-filters.tsx` e `src/app/operacao/operation-project-list.tsx`. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46514340709)
 
-Passaram 774 testes web, o CI web e Android, o roteiro da busca em BMA a 390 pixels e BRJ a 800 pixels e sete verificações públicas. As duas oficinas receberam HTTP 404 na consulta direta à célula alheia. No Android, o seletor de status abre uma lista com busca e botão de cancelar. O navegador ainda apresenta o seletor do próprio navegador.
+Passaram 774 testes web, o CI web e Android, o roteiro da busca em BMA a 390 pixels e BRJ a 800 pixels e sete verificações públicas. As duas oficinas receberam HTTP 404 na consulta direta à célula alheia.
+
+O seletor de status no padrão do Android foi publicado no commit `d047644dabb7a1557462fda400b6692a9be29820`, implantação Railway `381b39b6-975e-49cd-8072-f82a115c275d` com estado `SUCCESS`. A lista em tela cheia tem a mesma ordem de opções, busca, opção atual marcada e botão **Cancelar**. Selecionar aplica o filtro imediatamente. Cancelar mantém o filtro anterior. O navegador passou em 390 e 800 pixels, incluindo busca de aprovação pendente, recusa da célula de outra oficina e troca de operador na BMA com a sessão do dispositivo preservada. Passaram 775 testes web, o CI web e Android e sete verificações públicas. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46519196651)
 
 ### Apontamentos
 
@@ -192,10 +194,20 @@ BMA e BRJ concluíram início, pausa, retomada e encerramento no navegador. A co
 
 O portal administrativo exibiu os quatro eventos e o autor para cada gestão. Ao abrir diretamente a sessão de outra oficina, o portal renderizou a página de contexto indisponível sem retornar os eventos.
 
-No Android da BRJ, o operador consultou os quatro recibos confirmados de início, pausa, retomada e encerramento. O banco confirmou a sequência, a autoria e os 27 minutos declarados no encerramento. O roteiro Android da BMA e a consulta administrativa dos apontamentos do Android continuam em homologação.
+No Android da BMA e da BRJ, o operador consultou os quatro recibos de início, pausa, retomada e encerramento. O banco confirmou a sequência, a autoria e os 27 minutos declarados em cada encerramento. A gestão consultou as duas sessões Android no portal da oficina de origem. O endereço direto da sessão de outra oficina exibiu a página de contexto indisponível, sem retornar os eventos.
+
+### Aprovações de etapas
+
+Cada oficina liberou, retornou e aprovou uma etapa pelo navegador. A liberação tinha somente a ação **Liberar**. Na etapa de retorno apareceram **Retornar** e **Aprovar**, e a confirmação do retorno exigiu observação. Após a última decisão, a origem saiu da lista de projetos ativos e o histórico permaneceu disponível. O PostgreSQL confirmou a alteração na célula de destino quando aplicável, um recibo por protocolo e uma entrada de histórico por decisão, com a autoria original. O portal de gestão consultou as decisões e o autor em cada oficina, e o servidor recusou as tentativas cruzadas nas duas direções.
+
+BMA e BRJ confirmaram as três ações também pelo Android. O banco registrou uma decisão e uma entrada de histórico por protocolo, com a autoria do operador e o efeito na célula de destino quando aplicável. Cada gestão consultou as decisões feitas no Android e no navegador. Consultas diretas às decisões da outra oficina exibiram a página de contexto indisponível.
 
 ### Catálogo de peritagem
 
 Em BMA e BRJ, o navegador abriu a aba **Peritagem**, acessou o editor do modelo vinculado e o registro revisado e retornou à aba selecionada. A consulta direta ao catálogo da outra oficina retornou HTTP 404 nas duas direções. No Android de referência, os formulários das células de peritagem foram exercitados pelo cartão **Formulários** do projeto.
 
-O cenário **27** segue em homologação. Restam concluir apontamentos no Android, aprovações e a comparação dos controles de seleção no roteiro integrado.
+### Conclusão da homologação online
+
+O cenário **27** passou. A conferência reuniu os resultados das 26 entregas publicadas e o ensaio integrado em BMA e BRJ. Foram confirmados oito recebimentos com foto e nota fiscal, oito registros de foto, 16 eventos de apontamento e 12 decisões de etapa. A auditoria verificou a autoria, a leitura no portal da oficina de origem, a recuperação do mesmo protocolo após perda do recibo e as recusas cruzadas em projetos, registros, fotos e documentos. Em ambas as oficinas, a mudança de **Pendente** para **Executando** feita no cartão do navegador reapareceu após recarregar a lista e confirmou o mesmo recibo na retentativa.
+
+**27 de 27 cenários online concluídos (100%)**. O Android 1.2.39, código 42, foi a referência para as telas e o comportamento. A conferência integrada usou uma compilação de homologação no emulador e o navegador em 390 e 800 pixels. O PostgreSQL isolado executou os contratos da operação. As identidades e o armazenamento foram providos pelo ambiente de teste. A implantação Railway `381b39b6-975e-49cd-8072-f82a115c275d` ficou em `SUCCESS` e passou nas sete verificações públicas. O piloto da equipe em tablets físicos e com identidades reais segue como homologação operacional separada. [EM Operacional Web](https://em-web-production.up.railway.app/operacao)
