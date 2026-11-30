@@ -170,11 +170,26 @@ A rodada de 30/11/2026 executou o código da implantação `cb3c807` com Postgre
 - A tela de início do Android 1.2.39 abre um recebimento novo sem OS. Para receber em uma OS existente, o ensaio iniciou o rascunho pelo navegador e retomou o mesmo rascunho no Android. Em BMA e BRJ, o Android concluiu os dois caminhos com foto e PDF. Nos rascunhos compartilhados, o banco confirmou o mesmo projeto e protocolo. Nos recebimentos iniciados sem OS, o banco confirmou a abertura de novos projetos nas respectivas oficinas.
 - A gestão encontrou os oito recebimentos nas respectivas oficinas e baixou as fotos e os PDFs. O SHA-256 dos arquivos baixados coincidiu com o registrado no armazenamento. Em ambas as direções, os projetos da outra oficina ficaram fora de Recebimentos e os endereços diretos da foto e do PDF retornaram HTTP 404.
 - O navegador registrou uma foto obrigatória e uma complementar em cada oficina. A BMA usou o fluxo de câmera com dispositivo emulado e a BRJ selecionou um arquivo. O banco confirmou a oficina, a célula e o operador de cada foto. A foto obrigatória atualizou o item já previsto, com o operador da atualização preservado no registro. A galeria exibiu as miniaturas e abriu as quatro fotos ampliadas. O servidor devolveu HTTP 404 para as miniaturas e originais da outra oficina.
+- No Android, BMA e BRJ substituíram uma foto obrigatória e adicionaram uma complementar. As duas ações abriram recibos confirmados no servidor e as fotos apareceram na galeria. A auditoria confirmou a oficina, a célula, a legenda e a identidade do operador em cada protocolo.
+- Em BMA e BRJ, o Android abriu o manual PDF no visualizador do dispositivo. O serviço isolado registrou a transferência autorizada de cada arquivo, com HTTP 200.
 
 ### Formulários com evidências e correção
 
 - Em celular e tablet, o navegador enviou 15 respostas de 14 tipos em cada oficina, entre texto, número, datas, horários, seleções, cadastros, foto simples, antes e depois, assinatura e uma resposta marcada como **Não se aplica**. A primeira confirmação foi descartada após a gravação. A retentativa recuperou o mesmo registro sem retransmitir os arquivos.
 - A gestão de cada oficina devolveu três perguntas. O operador corrigiu o texto, a foto de antes e a assinatura. O registro voltou para análise com as demais respostas e a foto de depois preservadas. O portal e a operação abriram as evidências da própria oficina, e os endereços diretos das fotos e da assinatura da outra oficina retornaram HTTP 404. A auditoria conferiu a autoria, o recibo único e a integridade dos arquivos.
 - No Android da BMA, o formulário reduzido confirmou a transmissão de texto, foto simples, antes e depois e assinatura. A gestão devolveu as três perguntas e o operador as corrigiu no Android. O PostgreSQL confirmou a revisão com a autoria original, a substituição das duas evidências e a preservação das respostas e mídias mantidas.
+- Na BRJ, o Android enviou as quatro respostas e a gestão devolveu o registro. O operador concluiu a correção pelo navegador com a mesma identidade. As consultas do portal e da operação abriram as evidências revisadas do mesmo registro.
 
-O cenário **27** segue em homologação. Restam o ensaio Android de formulário com evidências na BRJ, registro de fotos no Android, documentos, apontamentos, peritagem e aprovações no roteiro integrado.
+### Busca automática na lista de projetos
+
+Ajuste do cenário **06** publicado no commit `d7c2d02ddd43ef40833680c26fbaa70538f3f36f`, implantação Railway `c475c86a-a6b6-4505-9a4d-851030201fe5` com estado `SUCCESS`. A busca atualiza os resultados após 250 ms sem digitação e a escolha do status aplica o filtro imediatamente. As duas entradas voltam à primeira página. A lista exibe o carregamento e conserva a abertura por QR Code. O código está em `src/app/operacao/operation-project-filters.tsx` e `src/app/operacao/operation-project-list.tsx`. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46514340709)
+
+Passaram 774 testes web, o CI web e Android, o roteiro da busca em BMA a 390 pixels e BRJ a 800 pixels e sete verificações públicas. As duas oficinas receberam HTTP 404 na consulta direta à célula alheia. No Android, o seletor de status abre uma lista com busca e botão de cancelar. O navegador ainda apresenta o seletor do próprio navegador.
+
+### Apontamentos no navegador
+
+BMA e BRJ concluíram início, pausa, retomada e encerramento no navegador. A conferência descartou a primeira confirmação de cada envio e verificou que o mesmo protocolo recuperava o evento já gravado. O PostgreSQL confirmou uma sessão encerrada por oficina, com quatro eventos em sequência, 32 minutos declarados e autoria do operador correto. As verificações cruzadas de apontamento receberam HTTP 404 para consulta e HTTP 403 para gravação.
+
+O portal administrativo exibiu os quatro eventos e o autor para cada gestão. Ao abrir diretamente a sessão de outra oficina, o portal renderizou a página de contexto indisponível sem retornar os eventos.
+
+O cenário **27** segue em homologação. Restam concluir apontamentos no Android, peritagem, aprovações e a comparação dos controles de seleção no roteiro integrado.
