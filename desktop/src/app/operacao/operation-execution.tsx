@@ -52,6 +52,8 @@ export function OperationExecution({ entry, endpoint, operator }: { entry: Execu
   const [validation, setValidation] = useState('');
   const lock = useRef(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const errorNotice = useRef<HTMLDivElement>(null);
+  const receiptNotice = useRef<HTMLDivElement>(null);
   const { allocation, session, running_session } = current.snapshot;
   const running = session?.state === 'running';
   const paused = session?.state === 'paused';
@@ -61,8 +63,10 @@ export function OperationExecution({ entry, endpoint, operator }: { entry: Execu
   const disabled = !fresh || !!busy || !!draft;
 
   useEffect(() => {
-    if (draft && !draft.attempted) reviewHeading.current?.focus();
-  }, [draft]);
+    const target = problem ? errorNotice.current : receipt ? receiptNotice.current : draft && !draft.attempted ? reviewHeading.current : null;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [draft, problem, receipt]);
 
   function prepare(kind: ExecutionSubmission['kind']) {
     setValidation('');
@@ -140,17 +144,18 @@ export function OperationExecution({ entry, endpoint, operator }: { entry: Execu
     lock.current = false;
   }
 
+  const feedback = problem && <div ref={errorNotice} className={`${s.errorNotice} ${s.executionFeedback}`} role="alert" tabIndex={-1}>
+    {problem === 'unavailable' && !draft ? 'Não foi possível atualizar a consulta. Tente novamente.' : problems[problem]}
+    {problem === 'session' && <a href="/operacao/login" target="_blank" rel="noreferrer"> Identificar operador em outra aba</a>}
+  </div>;
   return <>
     <button type="button" className={s.secondaryButton} disabled={!!busy || !!draft} onClick={() => {
       if (lock.current) return;
       lock.current = true;
       void refresh();
     }}>{busy === 'read' ? 'Atualizando consulta…' : 'Atualizar consulta'}</button>
-    {problem && <div className={s.errorNotice} role="alert">
-      {problem === 'unavailable' && !draft ? 'Não foi possível atualizar a consulta. Tente novamente.' : problems[problem]}
-      {problem === 'session' && <a href="/operacao/login" target="_blank" rel="noreferrer"> Identificar operador em outra aba</a>}
-    </div>}
-    {receipt && <div className={s.notice} role="status">
+    {!draft && feedback}
+    {receipt && <div ref={receiptNotice} className={`${s.notice} ${s.executionFeedback}`} role="status" tabIndex={-1}>
       <strong>{receipt.disposition === 'review' ? 'Recebido para revisão' : 'Apontamento enviado e confirmado'}</strong>
       <p className={s.statusProtocol}>Protocolo {receipt.event_id}</p>
       {receipt.disposition === 'review' && <p>{reviewLabel(receipt.review_reason)}</p>}
@@ -190,13 +195,14 @@ export function OperationExecution({ entry, endpoint, operator }: { entry: Execu
       {(running || paused) && <button type="button" className={s.primaryButton} onClick={() => prepare('finish')} disabled={disabled}>{actions.finish}</button>}
     </section>
     {draft && <section className={s.card} aria-label="Revisar antes de registrar">
-      <h2 ref={reviewHeading} tabIndex={-1}>Revisar antes de registrar</h2>
+      <h2 ref={reviewHeading} className={s.executionFeedback} tabIndex={-1}>Revisar antes de registrar</h2>
       <p>{actions[draft.submission.kind]}</p>
       <p>Horário do dispositivo {date(draft.submission.occurredAt)}</p>
       {draft.submission.reason && <p>Motivo da pausa · {reasons[draft.submission.reason]}</p>}
       {draft.submission.note && <p>{draft.submission.note}</p>}
       {draft.submission.kind === 'finish' && <p>Minutos trabalhados · {draft.submission.minutes ?? 'não informados'}</p>}
       <div className={s.notice}>Ao confirmar, o registro será enviado para a oficina.</div>
+      {feedback}
       <button type="button" className={s.primaryButton} disabled={!!busy} onClick={() => void confirm()}>
         {busy === 'write' ? 'Enviando apontamento…' : draft.attempted ? 'Confirmar com o mesmo protocolo' : 'Confirmar registro'}
       </button>
