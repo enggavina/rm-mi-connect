@@ -1027,6 +1027,30 @@
             "has_approved_records_on_classified_equipment": false
           }
         ],
+        "word_expressions_reviewed": 150,
+        "resolved_word_expressions": 146,
+        "additional_link_recovered_from_spaces": 1,
+        "conflicting_word_fields_resolved_by_question_text_and_order": ["m_i23_d", "m_i23_q", "m_s5_t", "m_s6_t"],
+        "word_cell_corrected_in_review_draft": {
+          "row": 25,
+          "column": "Cód. material",
+          "duplicate_word_expression": "m_i25_d",
+          "confirmed_question_tag": "m_i25_c"
+        },
+        "review_draft": {
+          "rows": 40,
+          "tables": 2,
+          "question_links": 147,
+          "fixture_pdf_pages": 2,
+          "fixture_rows_verified": 40,
+          "published": false
+        },
+        "approved_occurrences_without_classified_equipment": 5,
+        "occurrences_in_review_with_classified_equipment": 71,
+        "approved_occurrences_with_classified_equipment": 0,
+        "equipment_types_explicitly_linked_to_cell_and_form_in_bma": 8,
+        "standard_acbt_motor_explicitly_linked": true,
+        "approval_metadata_without_confirmed_source": ["dm_m_approved_by", "dm_m_tested_by", "dm_m_verified_by", "dm_tested_date"],
         "status": "needs_technical_confirmation"
       }
     },
@@ -1062,6 +1086,29 @@
         "remaining_word_cells_without_source": 24,
         "remaining_word_rows_without_source": ["Itens elétricos 16 a 20", "Rebobinamento, item 11"],
         "approval_metadata_without_confirmed_source": ["delin_approved_by", "delin_tested_by", "delin_verified_by", "tested_date"],
+        "equipment_types_explicitly_linked_to_cell_and_form_in_bma": 7,
+        "standard_acbt_motor_explicitly_linked": true,
+        "review_draft": {
+          "rows": 39,
+          "tables": 3,
+          "question_links": 127,
+          "fixture_pdf_pages": 3,
+          "fixture_material_and_service_rows_with_values_verified": 33,
+          "rows_with_unbound_cells": 6,
+          "published": false
+        },
+        "approved_occurrence_read_only_review": {
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "linked_questions_answered": 127,
+          "linked_questions_expected": 127,
+          "recorded_project_number_matches_os": false,
+          "number_matches_after_ignoring_formatting": false,
+          "legacy_output_of_same_os_in_local_workspace": false,
+          "operator_present": true,
+          "reviewer_present": false,
+          "review_date_present": true,
+          "completion_date_present": false
+        },
         "status": "needs_technical_confirmation"
       }
     },
@@ -1224,7 +1271,10 @@
         "nested_archive_docx_reviewed": 68,
         "compared_archive_candidates": 2,
         "matching_tags_max": 0,
-        "catalog_attachment_identity_confirmed": false
+        "catalog_attachment_identity_confirmed": false,
+        "live_record_by_id_has_word_or_google_reference": false,
+        "development_record_by_live_id_found": false,
+        "development_records_with_exact_title": 0
       }
     },
     {
@@ -1296,7 +1346,10 @@
         "nested_archive_docx_reviewed": 68,
         "compared_archive_candidates": 7,
         "matching_tags_max": 15,
-        "catalog_attachment_identity_confirmed": false
+        "catalog_attachment_identity_confirmed": false,
+        "live_record_by_id_has_word_or_google_reference": false,
+        "development_record_by_live_id_found": false,
+        "development_records_with_exact_title": 0
       }
     },
     {
@@ -1493,6 +1546,26 @@
     "supabase_migration_sha256": "37f4f1331d92347f73b4d2b459969d1a667e30e6edf10f56966380aba155bb1f",
     "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46474596629",
     "web_tests_passed": 761,
+    "postgres_isolated_tests_passed": true,
+    "chromium_editor_fixture_passed": true,
+    "health_http": 200,
+    "anonymous_editor_http": 307,
+    "anonymous_catalog_api_http": 401,
+    "pilot_models_expected": 3,
+    "pilot_models_in_production": 0,
+    "pilot_models_published": 0,
+    "pilot_models_accepted_by_engineering": 0
+  },
+  "report_form_table_rows_release": {
+    "date": "2026-11-30",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "commit": "f6fb546ef96f056bc1650706b44d8dd34098d62f",
+    "railway_deployment": "f23dfc71-d09f-4ac5-95a5-60ff6fe713fe",
+    "railway_status": "SUCCESS",
+    "supabase_migration": 148,
+    "supabase_migration_sha256": "2fafbe375e822bc95176ac91627ee735ff3b5095f80ba1507db59538b9099dfc",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46478158352",
+    "web_tests_passed": 765,
     "postgres_isolated_tests_passed": true,
     "chromium_editor_fixture_passed": true,
     "health_http": 200,
