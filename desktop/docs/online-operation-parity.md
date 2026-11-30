@@ -17,7 +17,7 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 09 | Alterar status (`projetos.tsx`, `cell-status-action.tsx`) | Status somente leitura | `operation-cell-status.tsx` e subrota `status` · buscar as opções, cancelar, conferir os pré-requisitos, reusar o protocolo e exibir o novo status |
 | 10 | Resumo e navegação (`projeto.tsx`) | Resumo básico e formulários na mesma página | Detalhe do projeto · dados da célula, progresso de fotos e cartões para todas as atividades |
 | 11 | Informações (`informacoes-projeto.tsx`) | Cliente e descrição | Subrota `informacoes`, `operation-project-overview.tsx` e `project-information.ts` · abrir os seis grupos com identificação, datas, dados elétricos, construção e execução por célula |
-| 12 | Apontamentos (`execucao.tsx`) | Ausentes | Subrota de execução · iniciar, pausar, retomar e encerrar, com histórico e regras de concorrência |
+| 12 | Apontamentos (`execucao.tsx`) | Ausentes | Subrota `execucao/[allocationId]`, `operation-execution.tsx` e `project-execution.ts` · iniciar, pausar, retomar e encerrar, com histórico, recibo e regras de concorrência |
 | 13 | Lista de formulários (`formularios.tsx`) | Modelos vinculados consultáveis no resumo | Subrota `formularios` · separar preenchimento e registros, incluir status, revisão solicitada e modelo ativo |
 | 14 | Texto e seleções (`registro-form.tsx`) | Parte dos controles e visual diferentes | Editor · texto curto/longo, número, datas, opções simples/múltiplas, seções recolhidas e recolhimento durante a rolagem |
 | 15 | Evidências e N/A (`registro-form.tsx`) | Alguns tipos disponíveis somente no Android | Editor · foto, antes/depois, assinatura e N/A conforme regra da pergunta, com envio protegido |
@@ -92,4 +92,14 @@ A foto é enviada ao confirmar. O protocolo vincula uma imagem à alocação, ao
 
 Passaram **759 testes web**, o CI web e Android, **39 verificações no Chromium** e **22 verificações públicas em produção**. O teste de navegador usou câmera simulada em tamanho de celular e seleção de arquivo em tamanho de tablet, exercitou retentativas e bloqueios e conferiu o arquivo pelo contrato HTTP do Android. O PostgreSQL isolado confirmou uma gravação por protocolo, a autoria e a consulta do recibo no portal da oficina de origem. A homologação autenticada com o APK e dados reais continua no roteiro integral.
 
-O progresso publicado é de **15 de 27 cenários (55,6%)**. A próxima prioridade é **Apontamentos de execução**, cenário **12**. O ensaio isolado confirmou início, pausa, retomada, encerramento e retentativas nas APIs do Android, com histórico por oficina. No cenário **10**, falta integrar os atalhos de apontamentos e aprovações e a contagem de revisões.
+Ao fim da entrega de fotos, **15 de 27 cenários (55,6%)** estavam publicados.
+
+## Apontamentos de execução
+
+O cenário **12** foi publicado em 30/11/2026 no commit `a3086cfff32670a744c4ec591b6053e2182e1e9c`, implantação Railway `46377956-fd25-4a35-ade0-969f7b0f4cca` com estado `SUCCESS`. O cartão no projeto abre o início, a pausa, a retomada e o encerramento. A pausa exige motivo e **Outro motivo** exige observação. No encerramento, o operador pode declarar os minutos trabalhados. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46469625116)
+
+O navegador consulta a mesma projeção do Android e envia após a revisão dos dados. O protocolo e o horário se mantêm nas retentativas com a página aberta. O recibo distingue o apontamento confirmado daquele recebido para revisão. O histórico é relido após o recibo, e o operador pode abrir o trabalho que já está em andamento em outra etapa autorizada.
+
+Passaram **760 testes web**, o CI web e Android, **48 verificações no Chromium** em 390 e 800 pixels e **28 verificações públicas em produção**. O PostgreSQL isolado confirmou as quatro transições, retentativas e autoria nas duas oficinas simuladas. Também verificou o histórico na projeção do portal, a recusa cruzada de consultas e gravações e o encaminhamento de uma ação recebida fora de ordem para revisão. A comparação autenticada lado a lado com o APK e o portal faz parte da homologação integral do cenário **27**.
+
+O progresso publicado é de **16 de 27 cenários (59,3%)**. A próxima prioridade é **Aprovações de etapas**, cenário **22**. O ensaio isolado do contrato do Android aceitou liberar, retornar e aprovar nas oficinas de origem e reusar os protocolos com a decisão já registrada. No cenário **10**, ainda faltam o cartão de aprovações e a contagem de revisões.
