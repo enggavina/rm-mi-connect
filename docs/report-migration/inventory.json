@@ -141,7 +141,17 @@
         "matching_tags": 130,
         "legacy_scalar_fields": 133,
         "approved_records_on_classified_equipment": 23,
-        "status": "needs_technical_confirmation"
+        "status": "needs_technical_confirmation",
+        "field_review": {
+          "source_needed": 3,
+          "unique_direct_tag": 115,
+          "calculation_or_raw_value_to_review": 15
+        },
+        "unresolved_fields": [
+          "equipament_situation",
+          "imbalance_02_ohm_1",
+          "imbalance_02_ohm_2"
+        ]
       }
     },
     {
@@ -1318,5 +1328,40 @@
     "owned_active_forms": 63,
     "forms_with_tags": 55,
     "forms_with_approved_records_on_classified_equipment": 5
+  },
+  "bma_peritagem_pilot_review": {
+    "source_scope": "approved exact occurrence in the BMA pilot project",
+    "matching_legacy_tags": 107,
+    "unmatched_legacy_fields": [
+      "approved_by",
+      "conclusion_volt_hipot",
+      "corrente_fuga_u1",
+      "corrente_fuga_u1_60s",
+      "corrente_fuga_v1",
+      "corrente_fuga_v1_60s",
+      "corrente_fuga_w1",
+      "corrente_fuga_w1_60s",
+      "hipot_data",
+      "hipot_instrumento",
+      "hipot_u1",
+      "hipot_v1",
+      "hipot_w1",
+      "ohmica_desiquilibrio",
+      "replace_terminal_board",
+      "tested_by",
+      "tested_date",
+      "verified_by"
+    ],
+    "available_occurrence_metadata": {
+      "review_present": true,
+      "opinion_present": false,
+      "operator_present": true,
+      "reviewer_present": false,
+      "completion_present": false,
+      "responsible_present": false,
+      "assigned_evaluator_present": false
+    },
+    "recorded_forms_with_hipot_data_candidates": 0,
+    "status": "needs_technical_confirmation"
   }
 }
