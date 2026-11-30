@@ -6,6 +6,7 @@ import { WorkshopContextError } from '@/server/web/workshop-context';
 import { readWorkshopOperations } from '@/server/web/workshop-operation-reader';
 import { isNativeWorkshopMediaPath, resolveWorkshopMedia } from '@/server/web/workshop-media';
 import { signNativeWorkshopDocument, signWorkshopArchive, signWorkshopDossierDocument } from '@/server/web/project-dossier-storage';
+import { reportJobsEnabled } from '@/server/reports/project-report-jobs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,12 +36,20 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     }
     if (!data) return Response.json({ error: 'Documento não encontrado.' }, { status: 404, headers });
     const storageOrigin = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+    const target = documentTarget(data.file, storageOrigin, !read);
+    if (target?.kind === 'private' && target.path.startsWith('web-reports/')) {
+      const [, projectId, filename, extra] = target.path.split('/');
+      const jobId = id.toLowerCase();
+      if (!read || !reportJobsEnabled() || !uuid.safeParse(projectId).success || filename !== `${jobId}.pdf` || extra !== undefined) {
+        return Response.json({ error: 'Documento não encontrado.' }, { status: 404, headers });
+      }
+      return new Response(null, { status: 303, headers: { ...headers, Location: `/api/reports/projects/${projectId}/jobs/${jobId}/pdf` } });
+    }
     if (data.archive_path !== undefined) {
       const signed = await signWorkshopArchive(data.archive_path, storageOrigin);
       if (!signed) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
       return new Response(null, { status: 303, headers: { ...headers, Location: signed } });
     }
-    const target = documentTarget(data.file, storageOrigin, !read);
     if (!target) return Response.json({ error: 'Este documento ainda não possui um arquivo disponível para leitura.' }, { status: 404, headers });
     let destination: string;
     if (target.kind === 'private' && isNativeWorkshopMediaPath(target.path)) {

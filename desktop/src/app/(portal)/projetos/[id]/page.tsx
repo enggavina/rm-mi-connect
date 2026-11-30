@@ -36,6 +36,7 @@ import { ProjectLiveUpdates } from '@/components/web/project-live-updates';
 import { projectLiveTab } from '@/shared/project-live';
 import { ProjectReportsPanel } from '@/components/web/reports/project-reports-panel';
 import { projectReportsEnabled } from '@/server/reports/project-report-data';
+import { reportJobsEnabled } from '@/server/reports/project-report-jobs';
 import s from './project-detail.module.css';
 
 export default async function Projeto({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -160,7 +161,8 @@ export default async function Projeto({ params, searchParams }: { params: Promis
       <Pagination page={data.photoPage} pageSize={data.photoPageSize} total={data.photoTotal} base={`/projetos/${id}`} filters={{ tab: 'fotos', selection, photo_order: photoOrder }} />
     </>}
     {tab === 'documentos' && <ProjectDocumentsPanel projectId={id} projectVersion={project.updated_at} data={documentPage} filters={documentQuery.filters} error={documentError || undefined} canAdd={canEdit} closed={closed} />}
-    {tab === 'relatorios' && <ProjectReportsPanel projectId={id} canManage={session.profile.perfil === 'administrador' && hasWebCapability(session, 'em.form_templates.manage')} />}
+    {tab === 'relatorios' && <ProjectReportsPanel projectId={id} canManage={session.profile.perfil === 'administrador' && hasWebCapability(session, 'em.form_templates.manage')}
+      showHistory={reportJobsEnabled()} canIssue={canEdit} />}
     {tab === 'historico' && <ProjectAuditPanel projectId={id} kind="operations" data={operationalAudit} names={{ cells: data.cells, users: data.users, forms: data.forms }} />}
     {tab === 'comentarios' && <ProjectCommentsPanel projectId={id} projectVersion={project.updated_at} data={commentPage} filters={commentQuery.filters} error={commentError || undefined} cells={data.cells} allocations={data.allocations} canAdd={canEdit && hasWebCapability(session, 'em.planning.read')} closed={closed} />}
   </>;

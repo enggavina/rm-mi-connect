@@ -3,13 +3,54 @@ import { createHash } from 'node:crypto';
 import { required } from '../config';
 import { attachmentSignatureMatches, projectAttachmentPath, type ProjectAttachmentInput } from './project-dossier-policy';
 import type { WorkshopMediaSource } from '@/shared/workshop-media';
-import { isNativeWorkshopMediaPath, isWorkshopDossierPath, resolvePrivateLegacyWorkshopImage, resolveWorkshopArchive } from './workshop-media';
+import { isNativeWorkshopMediaPath, isWorkshopDossierPath, resolvePrivateLegacyWorkshopImage, resolveWorkshopArchive,
+  resolveWorkshopMedia } from './workshop-media';
 
 function workshopStorage(bucket = 'rm-documentos') {
   const url = required('SUPABASE_URL');
   if (url !== 'https://ellpxfbsrbhblyizvbbk.supabase.co') throw new Error('Invalid EM storage target');
   return createClient(url, required('EM_SSO_BRIDGE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: (resource, init) => fetch(resource, { ...init, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30_000) }) } }).storage.from(bucket);
+}
+
+function reportObjectPath(projectId: string, jobId: string) {
+  const uuidSegment = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+  if (!uuidSegment.test(projectId) || !uuidSegment.test(jobId)) throw new Error('Invalid project report object');
+  return `web-reports/${projectId}/${jobId}.pdf`;
+}
+
+/** The report job owns this path. Recover an upload that may have succeeded before a crash. */
+export async function findStoredProjectReport(projectId: string, jobId: string) {
+  const bucket = workshopStorage();
+  const path = reportObjectPath(projectId, jobId);
+  const response = await bucket.download(path);
+  if (response.error) {
+    const { status, statusCode } = response.error as { status?: number; statusCode?: string };
+    if (status === 404 || statusCode === '404' || status === 400 && /not found/i.test(response.error.message)) return null;
+    throw new Error('Could not check the report object');
+  }
+  if (!response.data || response.data.size < 1 || response.data.size > 20 * 1024 * 1024) throw new Error('Invalid report object');
+  const bytes = new Uint8Array(await response.data.arrayBuffer());
+  if (!attachmentSignatureMatches(bytes, 'application/pdf')) throw new Error('Invalid report file');
+  return { sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
+}
+
+export async function storeProjectReport(projectId: string, jobId: string, bytes: Uint8Array) {
+  const path = reportObjectPath(projectId, jobId);
+  if (bytes.length < 1 || bytes.length > 20 * 1024 * 1024) throw new Error('Report exceeds size limit');
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  await storeImmutableDocument(path, bytes, 'application/pdf', sha256);
+  return { sha256, bytes: bytes.length };
+}
+
+/** Sign only the exact derived path after the report's access and receipt have been confirmed. */
+export async function signProjectReport(projectId: string, jobId: string) {
+  const path = reportObjectPath(projectId, jobId);
+  const origin = required('SUPABASE_URL');
+  return resolveWorkshopMedia(`${origin}/storage/v1/object/authenticated/rm-documentos/${path}`, origin, 'document', async (_bucket, safePath) => {
+    const { data, error } = await workshopStorage().createSignedUrl(safePath, 60);
+    return error ? undefined : data?.signedUrl;
+  });
 }
 
 // Call after the workshop reader confirms the exact stored attachment.

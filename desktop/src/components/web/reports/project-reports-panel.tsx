@@ -3,11 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { reportCategories, type reportCategorySchema } from '@/server/reports/authoring';
 import type { ReportCheck } from '@/server/reports/project-sources';
+import type { ReportJob } from '@/server/reports/project-report-jobs';
 import type { z } from 'zod';
 
 type Model = { id: string; title: string; category: z.infer<typeof reportCategorySchema>; version: number };
 type ReportCheckResult = { model: Model; checks: ReportCheck[]; digest: string };
+type Cursor = { before: string; beforeId: string };
+type History = { jobs: ReportJob[]; next: Cursor | null };
 const labels = { ready: 'Pronto', warning: 'Atenção', blocked: 'Pendente' };
+const jobsStatus = { queued: 'Na fila', running: 'Gerando PDF', failed: 'Falha', succeeded: 'Publicado' };
+const jobsError = { access: 'A sessão ou o acesso à oficina mudou. Entre novamente para retomar.',
+  storage: 'O armazenamento ainda não confirmou o PDF.', render: 'Não foi possível gerar o modelo com as fontes conferidas.',
+  interrupted: 'O processamento foi interrompido.' };
 
 async function request(endpoint: string, signal: AbortSignal, body?: object) {
   const response = await fetch(endpoint, { signal, cache: 'no-store', ...(body ? {
@@ -18,7 +25,9 @@ async function request(endpoint: string, signal: AbortSignal, body?: object) {
   throw new Error(typeof result.error === 'string' ? result.error : 'Não foi possível consultar os relatórios da OS.');
 }
 
-export function ProjectReportsPanel({ projectId, canManage }: { projectId: string; canManage: boolean }) {
+export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssue }: {
+  projectId: string; canManage: boolean; showHistory: boolean; canIssue: boolean;
+}) {
   const endpoint = `/api/reports/projects/${projectId}`;
   const [models, setModels] = useState<Model[] | null>(null);
   const [selected, setSelected] = useState('');
@@ -27,6 +36,14 @@ export function ProjectReportsPanel({ projectId, canManage }: { projectId: strin
   const [busy, setBusy] = useState<'check' | 'preview' | ''>('');
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [history, setHistory] = useState<History | null>(null);
+  const [historyRefresh, setHistoryRefresh] = useState(0);
+  const [historyError, setHistoryError] = useState('');
+  const [jobNotice, setJobNotice] = useState('');
+  const [jobBusy, setJobBusy] = useState('');
+  const [cursor, setCursor] = useState<Cursor | null>(null);
+  const pendingJob = useRef<{ modelId: string; digest: string; requestId: string } | null>(null);
+  const jobRequest = useRef<AbortController | null>(null);
   const active = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -37,7 +54,54 @@ export function ProjectReportsPanel({ projectId, canManage }: { projectId: strin
     return () => controller.abort();
   }, [endpoint, reload]);
   useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => () => jobRequest.current?.abort(), []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const inProgress = history?.jobs.some(job => ['queued', 'running'].includes(job.status)) ?? false;
+
+  useEffect(() => {
+    if (!showHistory) return;
+    const controller = new AbortController();
+    const url = `${endpoint}/jobs${cursor ? `?${new URLSearchParams(cursor)}` : ''}`;
+    void request(url, controller.signal).then(response => response.json()).then((result: History) => {
+      if (!controller.signal.aborted) { setHistory(result); setHistoryError(''); }
+    }).catch((failure: Error) => { if (!controller.signal.aborted) setHistoryError(failure.message); });
+    return () => controller.abort();
+  }, [endpoint, historyRefresh, showHistory, cursor]);
+
+  useEffect(() => {
+    if (!inProgress || historyError) return;
+    const timer = window.setTimeout(() => setHistoryRefresh(version => version + 1), 4500);
+    return () => window.clearTimeout(timer);
+  }, [historyRefresh, inProgress, historyError]);
+
+  async function submitJob(jobId?: string) {
+    if (!canIssue || jobRequest.current || (!jobId && (!check || !preview))) return;
+    const controller = new AbortController();
+    jobRequest.current = controller;
+    setJobBusy(jobId ?? 'issue');
+    setJobNotice('');
+    setHistoryError('');
+    try {
+      if (!jobId && check) {
+        const previous = pendingJob.current;
+        if (!previous || previous.modelId !== check.model.id || previous.digest !== check.digest) {
+          pendingJob.current = { modelId: check.model.id, digest: check.digest, requestId: crypto.randomUUID() };
+        }
+      }
+      const body = jobId ? { operation: 'retry', jobId } : { operation: 'issue', ...pendingJob.current };
+      await request(`${endpoint}/jobs`, controller.signal, body);
+      pendingJob.current = null;
+      setCursor(null);
+      setJobNotice(jobId ? 'A emissão foi encaminhada novamente à fila.' : 'O relatório entrou na fila. Acompanhe o histórico para abrir o PDF.');
+      if (!jobId) { setPreview(''); setCheck(null); }
+      setHistoryRefresh(version => version + 1);
+    } catch (failure) {
+      if (!controller.signal.aborted) setHistoryError(failure instanceof Error ? failure.message : 'Falha ao registrar a emissão.');
+    } finally {
+      jobRequest.current = null;
+      if (!controller.signal.aborted) setJobBusy('');
+    }
+  }
 
   async function run(operation: 'check' | 'preview') {
     if (!selected || active.current || (operation === 'preview' && !check)) return;
@@ -76,7 +140,7 @@ export function ProjectReportsPanel({ projectId, canManage }: { projectId: strin
         <a className="text-link" href="/modelos-relatorio">Abrir modelos de relatório</a>}</p>}
       {!!models?.length && <>
         <div className="field"><label htmlFor="project-report-model">Modelo de relatório</label>
-          <select id="project-report-model" value={selected} disabled={!!busy} onChange={event => {
+          <select id="project-report-model" value={selected} disabled={!!busy || !!jobBusy} onChange={event => {
             setSelected(event.target.value); setCheck(null); setPreview(''); setError('');
           }}>
             <option value="">Selecione um modelo</option>
@@ -84,10 +148,10 @@ export function ProjectReportsPanel({ projectId, canManage }: { projectId: strin
           </select>
         </div>
         <div className="form-actions">
-          <button type="button" className="button" disabled={!selected || !!busy} onClick={() => void run('check')}>
+          <button type="button" className="button" disabled={!selected || !!busy || !!jobBusy} onClick={() => void run('check')}>
             {busy === 'check' ? 'Conferindo fontes…' : check ? 'Conferir novamente' : 'Conferir fontes'}
           </button>
-          {check && <button type="button" className="button secondary" disabled={!!busy} onClick={() => void run('preview')}>
+          {check && <button type="button" className="button secondary" disabled={!!busy || !!jobBusy} onClick={() => void run('preview')}>
             {busy === 'preview' ? 'Gerando prévia…' : 'Gerar prévia'}
           </button>}
         </div>
@@ -105,7 +169,33 @@ export function ProjectReportsPanel({ projectId, canManage }: { projectId: strin
       {preview && <div>
         <h3>Prévia do relatório</h3>
         <p><a className="text-link" href={preview} target="_blank" rel="noreferrer">Abrir prévia em outra aba</a></p>
+        {showHistory && canIssue && <div className="form-actions">
+          <button type="button" className="button" disabled={!!jobBusy || !check || check.checks.some(item => item.state === 'blocked')}
+            onClick={() => void submitJob()}>{jobBusy === 'issue' ? 'Registrando pedido…' : 'Emitir relatório'}</button>
+        </div>}
         <iframe src={preview} title="Prévia em PDF do relatório da OS" width="100%" height={650} />
+      </div>}
+      {showHistory && <div>
+        <h3>Histórico de emissões</h3>
+        {jobNotice && <p role="status" className="notice">{jobNotice}</p>}
+        {historyError && <p role="alert" className="notice error">{historyError}</p>}
+        <div className="form-actions">
+          <button type="button" className="button small secondary" disabled={!!jobBusy} onClick={() => setHistoryRefresh(version => version + 1)}>Atualizar histórico</button>
+          {cursor && <button type="button" className="button small secondary" onClick={() => setCursor(null)}>Emissões recentes</button>}
+        </div>
+        {!history && !historyError && <p role="status">Consultando emissões…</p>}
+        {history?.jobs.length === 0 && <p>Nenhum relatório emitido nesta OS.</p>}
+        {!!history?.jobs.length && <div className="table-scroll"><table className="data-table">
+          <thead><tr><th>Relatório</th><th>Situação</th><th>Arquivo</th></tr></thead>
+          <tbody>{history.jobs.map(job => <tr key={job.id}>
+            <td><strong>{job.title}</strong><span className="table-subtitle">Revisão {job.revision} · Modelo v{job.model_version} · {new Date(job.created_at).toLocaleString('pt-BR')}</span></td>
+            <td>{jobsStatus[job.status]}{job.error && <span className="table-subtitle">{jobsError[job.error]}</span>}</td>
+            <td>{job.document_id && <a className="text-link" href={`${endpoint}/jobs/${job.id}/pdf`}>Abrir PDF</a>}
+              {canIssue && job.status === 'failed' && <button type="button" className="button small secondary" disabled={!!jobBusy}
+                onClick={() => void submitJob(job.id)}>{jobBusy === job.id ? 'Enviando…' : 'Tentar novamente'}</button>}</td>
+          </tr>)}</tbody>
+        </table></div>}
+        {history?.next && <button type="button" className="button small secondary" onClick={() => setCursor(history.next)}>Emissões anteriores</button>}
       </div>}
     </div>
   </section>;

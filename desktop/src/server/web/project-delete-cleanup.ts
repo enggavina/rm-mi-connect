@@ -1,7 +1,7 @@
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import {z} from 'zod';
 const claimSchema=z.array(z.object({id:z.string().uuid(),lease_token:z.string().uuid(),bucket_id:z.literal('rm-documentos'),
-  object_path:z.string().regex(/^web-dossier\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|jpg|png)$/).refine(path=>{
+  object_path:z.string().regex(/^(?:web-dossier\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|jpg|png)|web-reports\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.pdf)$/).refine(path=>{
     const parts=path.split('/');return z.string().uuid().safeParse(parts[1]).success&&z.string().uuid().safeParse(parts[2]?.replace(/\.(pdf|jpg|png)$/,'')).success;
   })}).strict()).max(5);
 const configured=()=>process.env.SUPABASE_URL==='https://ellpxfbsrbhblyizvbbk.supabase.co'&&!!process.env.EM_SSO_BRIDGE_SERVICE_ROLE_KEY;

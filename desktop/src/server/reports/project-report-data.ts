@@ -13,7 +13,7 @@ import { ReportCatalogError, reportCatalogEnabled } from './catalog';
 import { collectReportPhotos, maxReportPhotos, maxReportSourceBytes, projectReportListSchema, projectReportSourcesSchema, resolveProjectReport,
   ReportSourceLimitError, type ReportPhotoContent } from './project-sources';
 
-type ReportAccess = NonNullable<Awaited<ReturnType<typeof getWebUser>>> & { sso: SsoContext };
+export type ReportAccess = NonNullable<Awaited<ReturnType<typeof getWebUser>>> & { sso: SsoContext };
 type ReportContext = Awaited<ReturnType<typeof readSsoWorkshopContext>>;
 const photoReference = z.object({ id: z.string().uuid(), file: z.string().nullable(),
   archive_path: z.string().optional(), private_legacy_image_path: z.string().optional() });

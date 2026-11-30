@@ -109,6 +109,55 @@ begin
 end;
 $$;
 reset role;
+do $reports$
+declare
+  model uuid:=pg_temp.report_id(40);project uuid:=pg_temp.report_id(30);created jsonb;claimed jsonb;
+  payload jsonb;job_id uuid;old_lease uuid;operation jsonb;sha text:=repeat('7',64);
+  path text;
+begin
+  payload:=jsonb_build_object('modelId',model,'requestId',pg_temp.report_id(80),'digest',repeat('d',64),'version',1,
+    'values',jsonb_build_object('medicao',0,'fotos','[]'::jsonb),'sources',jsonb_build_object('medicao',jsonb_build_array(pg_temp.report_id(60))));
+  created:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,payload);
+  job_id:=(created->>'id')::uuid;
+  perform pg_temp.report_check(created->>'status'='queued','job is persisted before execution');
+  perform pg_temp.report_check(created=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,payload),'replay same logical job');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,true,%L)',
+    repeat('9',64),project,'enqueue',jsonb_set(payload,'{digest}',to_jsonb(repeat('0',64)))),'PT409');
+  claimed:=public.rm_report_job_claim_v1();
+  old_lease:=(claimed->>'lease')::uuid;
+  perform pg_temp.report_check(claimed->>'id'=job_id::text and claimed->'values'->>'medicao'='0','worker receives frozen values');
+  perform pg_temp.report_check(public.rm_report_job_claim_v1() is null,'claim is exclusive during the lease');
+  operation:=jsonb_build_object('jobId',job_id,'lease',old_lease,'sha256',sha,'bytes',321);
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(2),%L,%L,true,true,true,%L)',
+    repeat('9',64),project,'verify',operation),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,true,%L)',
+    repeat('9',64),project,'finish',operation),'PT409');
+  path:=claimed->>'object_path';
+  insert into storage.objects(bucket_id,name,metadata,user_metadata,version)
+    values('rm-documentos',path,'{"mimetype":"application/pdf","size":321}',jsonb_build_object('sha256',sha),'fixture');
+  update rm_private.project_report_jobs set lease_until=clock_timestamp()-interval '1 second' where id=job_id;
+  claimed:=public.rm_report_job_claim_v1();
+  perform pg_temp.report_check(claimed->>'id'=job_id::text and (claimed->>'lease')::uuid<>old_lease and claimed->>'object_path'=path,
+    'a restart claims the same job and deterministic object with a new lease');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,true,%L)',
+    repeat('9',64),project,'finish',operation),'PT409');
+  operation:=jsonb_set(operation,'{lease}',claimed->'lease');
+  created:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'finish',true,true,true,operation);
+  perform pg_temp.report_check(created->>'status'='succeeded' and created->>'document_id'=job_id::text,'store and publish a single document');
+  perform pg_temp.report_check(created=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'finish',true,true,true,operation),
+    'repeat acknowledgement does not duplicate the PDF');
+  perform pg_temp.report_check((select count(*) from public.rm_documentos where projeto_id=project and id=job_id)=1,'one document in project');
+  perform pg_temp.report_deny(format('update public.rm_documentos set nome=%L where id=%L','Outro nome',job_id),'22023');
+  perform pg_temp.report_check((select input_values is null and sources->'medicao'->>0=pg_temp.report_id(60)::text
+    from rm_private.project_report_jobs where id=job_id),'source identifiers stay in history');
+  perform pg_temp.report_check(public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'download',true,true,false,operation)->>'object_path'=path,
+    'authorized reader obtains the deterministic private path');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,false,false,%L)',
+    repeat('9',64),project,'download',operation),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,false,%L)',
+    repeat('9',64),pg_temp.report_id(31),'download',operation),'PT404');
+end;
+$reports$;
 do $references$
 declare
   request jsonb;

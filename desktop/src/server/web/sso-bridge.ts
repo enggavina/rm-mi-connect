@@ -235,7 +235,12 @@ export async function getSsoWebAccess(): Promise<WebAccess> {
   const nonce = (await cookies()).get(SSO_SESSION_COOKIE)?.value;
   if (!nonce) return { state: 'anonymous', client: localSsoClient() };
   if (!NONCE.test(nonce)) throw new CorporateAuthError('CORP_UNAUTHORIZED');
-  const hash = tokenHash(nonce);
+  return readSsoWebAccessByHash(tokenHash(nonce));
+}
+
+/** For internal processing of a job tied to an existing SSO session. */
+export async function readSsoWebAccessByHash(hash: string): Promise<WebAccess> {
+  if (!/^[a-f0-9]{64}$/.test(hash)) throw new CorporateAuthError('CORP_UNAUTHORIZED');
   const record = await rpc('rm_sso_session_get_v1', { p_hash: hash });
   if (!record || typeof record.ciphertext !== 'string') return { state: 'anonymous', client: localSsoClient() };
   let contents: SessionContents;

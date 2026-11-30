@@ -1,0 +1,120 @@
+import { z } from 'zod';
+import { adminClient } from '@/server/config';
+import { hasWebCapability } from '@/server/web/auth-policy';
+import { readSsoWebAccessByHash, readSsoWorkshopContext } from '@/server/web/sso-bridge';
+import { CorporateAuthError } from '@/server/web/sso-policy';
+import { WorkshopContextError } from '@/server/web/workshop-context';
+import { findStoredProjectReport, storeProjectReport } from '@/server/web/project-dossier-storage';
+import { ReportCatalogError } from './catalog';
+import { reportCategorySchema } from './authoring';
+import { reportDefinitionSchema } from './definition';
+import { renderReportPdf } from './pdf';
+import { projectReportsEnabled, type ReportAccess } from './project-report-data';
+
+const uuid = z.string().uuid();
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const status = z.enum(['queued', 'running', 'failed', 'succeeded']);
+const jobError = z.enum(['access', 'render', 'storage', 'interrupted']);
+export const reportJobSchema = z.object({
+  id: uuid, model_id: uuid, title: z.string(), category: reportCategorySchema, model_version: z.number().int().positive(),
+  revision: z.number().int().positive(), status, created_at: z.string(), completed_at: z.string().nullable(),
+  error: jobError.nullable(), sha256: digest.nullable(), document_id: uuid.nullable(),
+});
+export type ReportJob = z.infer<typeof reportJobSchema>;
+const claimedJob = reportJobSchema.extend({
+  project: uuid, workshop: uuid, session_hash: digest, lease: uuid, lease_until: z.string(),
+  definition: reportDefinitionSchema,
+  values: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.array(z.string())), z.null()])),
+});
+
+export function reportJobsEnabled() {
+  return projectReportsEnabled() && process.env.EM_PROJECT_REPORT_JOBS_ENABLED === 'true';
+}
+
+export function canIssueProjectReports(access: Pick<ReportAccess, 'sso' | 'profile'>) {
+  return hasWebCapability(access, 'em.projects.manage') && ['administrador', 'padr_o'].includes(access.profile.perfil);
+}
+
+export async function projectReportJobOperation(access: ReportAccess, project: string,
+  operation: 'list' | 'find' | 'download' | 'enqueue' | 'retry' | 'verify' | 'finish', data: Record<string, unknown> = {},
+  expectedWorkshop?: string) {
+  const context = await readSsoWorkshopContext(access.sso);
+  if (expectedWorkshop && context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado.');
+  const result = await adminClient().rpc('rm_sso_project_report_jobs_v1', {
+    p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_operation: operation, p_data: data,
+    p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'), p_manage: canIssueProjectReports(access),
+  }).abortSignal(AbortSignal.timeout(20_000));
+  if (result.error) {
+    switch (result.error.code) {
+      case 'PT404': throw new ReportCatalogError(404, 'Emissão indisponível nesta OS.');
+      case '42501': throw new ReportCatalogError(403, 'A oficina atual não tem acesso a esta emissão.');
+      case 'PT409': throw new ReportCatalogError(409, 'O estado ou as fontes da emissão mudaram. Confira novamente.');
+      case '22023': throw new ReportCatalogError(400, 'Confira os dados do pedido de emissão.');
+      default: throw new ReportCatalogError(503, 'A fila de relatórios está indisponível.');
+    }
+  }
+  return result.data as unknown;
+}
+
+async function workerAccess(hash: string) {
+  const access = await readSsoWebAccessByHash(hash);
+  if (access.state !== 'authenticated' || !access.sso || !hasWebCapability(access, 'em.portal.read')
+    || !hasWebCapability(access, 'em.projects.read') || !hasWebCapability(access, 'em.documents.read')
+    || !canIssueProjectReports({ sso: access.sso, profile: access.profile })) {
+    throw new ReportCatalogError(403, 'A autorização do pedido de relatório expirou.');
+  }
+  return { client: access.client, user: access.user, profile: access.profile, sso: access.sso } satisfies ReportAccess;
+}
+
+export async function processProjectReportJob() {
+  const db = adminClient();
+  const claim = await db.rpc('rm_report_job_claim_v1').abortSignal(AbortSignal.timeout(15_000));
+  if (claim.error) throw new Error('Report queue claim unavailable');
+  if (!claim.data) return false;
+  const job = claimedJob.parse(claim.data);
+  const key = { jobId: job.id, lease: job.lease };
+  let phase: z.infer<typeof jobError> = 'access';
+  try {
+    const verify = async () => projectReportJobOperation(await workerAccess(job.session_hash), job.project, 'verify', key, job.workshop);
+    await verify();
+    phase = 'storage';
+    let receipt = await findStoredProjectReport(job.project, job.id);
+    if (!receipt) {
+      phase = 'render';
+      const pdf = await renderReportPdf(job.definition, job.values);
+      phase = 'access';
+      await verify();
+      phase = 'storage';
+      receipt = await storeProjectReport(job.project, job.id, pdf);
+    }
+    phase = 'access';
+    const access = await workerAccess(job.session_hash);
+    phase = 'storage';
+    await projectReportJobOperation(access, job.project, 'finish', { ...key, ...receipt }, job.workshop);
+  } catch (failure) {
+    const unauthorized = (failure instanceof ReportCatalogError || failure instanceof CorporateAuthError || failure instanceof WorkshopContextError)
+      && [401, 403, 404].includes(failure.status);
+    const result = await db.rpc('rm_report_job_fail_v1', {
+      p_job: job.id, p_lease: job.lease, p_error: unauthorized ? 'access' : phase, p_permanent: unauthorized || phase === 'render',
+    }).abortSignal(AbortSignal.timeout(15_000));
+    if (result.error) throw new Error('Report queue failure acknowledgement unavailable');
+  }
+  return true;
+}
+
+export function startProjectReportJobs() {
+  if (!reportJobsEnabled() || process.env.NEXT_PHASE === 'phase-production-build' || process.env.NEXT_RUNTIME !== 'nodejs') return;
+  const processState = globalThis as typeof globalThis & { emReportWorkerStarted?: boolean };
+  if (processState.emReportWorkerStarted) return;
+  processState.emReportWorkerStarted = true;
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try { await processProjectReportJob(); }
+    catch { console.error('O processamento de relatórios do EM será retomado pela fila.'); }
+    finally { running = false; }
+  };
+  setInterval(() => void tick(), 4000).unref();
+  void tick();
+}
