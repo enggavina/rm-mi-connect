@@ -1016,7 +1016,7 @@
         "templates_docx/INSPEÇÃO MECÂNICA INICIAL STANDARD.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "editor_draft_pending_real_approval",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 50,
         "candidates": [],
@@ -1749,7 +1749,26 @@
           "approved_occurrences": 0,
           "tag_links_confirmed": 5
         },
-        "status": "needs_technical_confirmation"
+        "editor_review": {
+          "model_id": "de3f5fb0-39ea-586e-832d-42249147487a",
+          "workshop": "BMA",
+          "revision": 1,
+          "form_version": 1,
+          "import_sha256": "13a143a188fed478a5c0a8519e415153c1a53d69f9ca22ef4e6bef17023ceb03",
+          "audited_technical_import": true,
+          "word_responses_linked": 5,
+          "additional_context_fields": ["ordem_servico", "equipamento"],
+          "fixture_pdf_pages": 1,
+          "fixture_pages_visually_reviewed": 1,
+          "fixture_fields_checked": 5,
+          "blocked_without_approval": true,
+          "signature_line_preserved_as_in_original": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
+        "status": "editor_draft_pending_real_approval"
       }
     },
     {
@@ -2388,6 +2407,34 @@
     "verified_private_pairs_between_mechanical_inspection_and_balancing": 0,
     "pilot_form_photo_answers_in_related_fields": 0,
     "resolved_using_production_equipment_type_rule": true
+  },
+  "bma_before_after_expanded_evidence": {
+    "date": "2026-11-30",
+    "pilot_os": "2026-06-17019",
+    "production_read_only": true,
+    "acbt_projects_examined": 404,
+    "projects_with_approved_initial_electrical_inspection_in_the_two_mapped_versions": 4,
+    "before_after_typed_photo_answers_found_in_submitted_forms": 0,
+    "verified_distinct_approved_two_slot_photo_pairs": 0,
+    "pilot_archived_gallery_photos_with_identified_stage": 52,
+    "pilot_candidate_pairs_with_same_title_and_distinct_archived_image_in_two_stages": 0,
+    "pilot_notes_on_machining": {
+      "selected_for_visual_review": 6,
+      "private_archive_object_hashes_verified": 6,
+      "mechanical_inspection_photos": 4,
+      "machining_photos": 2,
+      "post_repair_measurements_demonstrated": 0,
+      "relevant_form_photo_answers": 0,
+      "legacy_document_rows": 0,
+      "result": "As fotos da Peritagem Mecânica mostram inspeções dimensionais das tampas. As fotos da Usinagem mostram as peças no torno. Falta o registro da medição depois da recuperação na mesma junta, ou a foto e a leitura do Run Out após a intervenção."
+    },
+    "other_acbt_orders_with_same_title_photo_hints": {
+      "partial_to_final_test_orders": 13,
+      "of_which_both_photos_selected": 4,
+      "of_which_matching_approved_initial_electrical_inspection": 0,
+      "legacy_document_rows_across_acbt_scope": 6,
+      "legacy_document_rows_with_template_link": 0
+    }
   },
   "bma_photo_pilot_review": {
     "os": "2026-06-17019",
