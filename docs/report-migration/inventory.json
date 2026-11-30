@@ -1464,7 +1464,7 @@
         "templates_docx/Inspecao inicial em Motores Ex d não WEG.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "editor_draft_pending_exact_measurement_and_real_approval",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 119,
         "candidates": [
@@ -1481,7 +1481,35 @@
             "has_approved_records_on_classified_equipment": true
           }
         ],
-        "status": "needs_technical_confirmation"
+        "confirmed_scope": {
+          "cell": "Peritagem Mecânica",
+          "form": "Inspeção Inicial Motores Ex- D - Norma",
+          "version": 1,
+          "equipment_route": "MOTOR - AC-BT - EX-D - NORMA",
+          "real_form_occurrences": 4,
+          "approved_occurrences": 0
+        },
+        "word_slots_reviewed_including_single_open_brace": 120,
+        "word_questions_bound": 118,
+        "normalized_legacy_fields": ["la_inter_inst2", "ola_tc_ins2_dt", "recomendacoes"],
+        "fields_without_confirmed_source": ["loa_ft_j", "loa_ft"],
+        "field_source_review": "No lado oposto ao acoplamento, o tag da medição está em uma pergunta rotulada como comprimento da junta. O outro rótulo não especifica a medição. Ambos os espaços aguardam confirmação técnica.",
+        "question_units_to_review": ["cl_cc_ins1", "cl_cc_ins2", "rug_aftd_r"],
+        "editor_review": {
+          "model_id": "091bdaa3-6038-5806-96ad-9af40e7ba978",
+          "revision": 1,
+          "audited_technical_import": true,
+          "import_sha256": "e1b481a246878cba662557275a0e9243fe8872f08cebe745215e6822ae6e68a4",
+          "fixture_pdf_pages": 5,
+          "fixture_pages_visually_reviewed": 5,
+          "fixture_fields_checked": 118,
+          "blocked_without_approval": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
+        "status": "editor_draft_pending_exact_measurement_and_real_approval"
       }
     },
     {
@@ -1737,7 +1765,7 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "editor_draft_pending_audit_fields_and_real_approval",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 116,
         "candidates": [
@@ -1760,7 +1788,38 @@
             "has_approved_records_on_classified_equipment": false
           }
         ],
-        "status": "needs_technical_confirmation"
+        "confirmed_scope": {
+          "cell": "Peritagem Mecânica",
+          "form": "INSPEÇÃO INICIAL DE MOTORES  Ex- De - NORMA",
+          "version": 1,
+          "equipment_route": "MOTOR - AC-BT - EX-DE - NORMA",
+          "real_form_occurrences": 10,
+          "approved_occurrences": 0
+        },
+        "word_slots_reviewed": 116,
+        "word_questions_bound": 112,
+        "fields_without_confirmed_source": ["insde_tested_by_i", "insde_verified_by_i", "insde_approved_by_i", "insde_tested_date_f"],
+        "word_tag_collision_resolved_by_exact_distinct_label_and_question_order": {
+          "form_tag": "cl_cc_ins1_i",
+          "instrument_question_index": 81,
+          "certification_expiry_question_index": 82
+        },
+        "question_units_to_review": ["cl_cc_ins2", "la_ft_ins2_i", "la_tc_r_i", "rug_tde_r"],
+        "editor_review": {
+          "model_id": "d0a20ef0-d4a1-5d38-9300-b87a19ecda2b",
+          "revision": 1,
+          "audited_technical_import": true,
+          "import_sha256": "89f6dd54ff75443f71db45b83b64fec17b5399ab940cc9e71057268dfde6d15c",
+          "fixture_pdf_pages": 5,
+          "fixture_pages_visually_reviewed": 5,
+          "fixture_fields_checked": 112,
+          "blocked_without_approval": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
+        "status": "editor_draft_pending_audit_fields_and_real_approval"
       }
     }
   ],
