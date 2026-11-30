@@ -75,6 +75,9 @@ export default function Comentarios() {
     {refreshError && <Notice error>Não foi possível atualizar os comentários da oficina.</Notice>}
     {!rows.length && !confirmedPreviews.length && <Notice>{refreshing || (legacy && !comments.loaded && !comments.error) ? 'Carregando comentários…' : 'Nenhum comentário sincronizado para esta célula no projeto.'}</Notice>}
     {confirmedPreviews.map(comment => <Card key={comment.id}><Badge text="Confirmado no banco" /><Text selectable style={s.body}>{comment.text}</Text></Card>)}
-    {rows.map(comment => <Card key={comment.id}><Text selectable style={s.body}>{userRows.find(user => user.id === comment.cadastrado_por_id)?.nome || 'Autor registrado'} · {new Date(comment.created_at).toLocaleString('pt-BR')}</Text></Card>)}
+    {rows.map(comment => <Card key={comment.id}>
+      <Text selectable style={s.body}>{comment.evento}</Text>
+      <Text style={s.muted}>{userRows.find(user => user.id === comment.cadastrado_por_id)?.nome || 'Autor registrado'} · {new Date(comment.created_at).toLocaleString('pt-BR')}</Text>
+    </Card>)}
   </Screen>;
 }
