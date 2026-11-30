@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
+import type { questionDimensions } from '../web/form-template-policy';
 import { reportAuthoringSchema, reportCategorySchema, reportProjectFields, type ReportBinding } from './authoring';
 import { prepareReport } from './pdf';
 import type { ReportValue } from './definition';
@@ -44,6 +45,29 @@ export const maxReportPhotos = 100;
 export const maxReportSourceBytes = 16 * 1024 * 1024;
 const valueLength = 8000;
 export class ReportSourceLimitError extends Error {}
+
+const measurementSymbols = new Map<string, string>(Object.entries({
+  _hmico: 'Ω',
+  ceusus: '°C',
+  mili_ohms: 'mΩ',
+  mega_ohms: 'MΩ',
+  volts: 'V',
+  kilowatts: 'kW',
+  amperes: 'A',
+  rota__es_por_minuto: 'RPM',
+  hertz: 'Hz',
+  porcentagem: '%',
+  kilo_ohms: 'kΩ',
+  watts: 'W',
+  cent_metro: 'cm',
+  dec_metro: 'dm',
+  metro: 'm',
+  mil_metro: 'mm',
+  mili_amperes: 'mA',
+  centimetros_c_bicos: 'cm³',
+  micr_metros: 'μm',
+  milimetros_por_segundo: 'mm/s',
+} satisfies Record<(typeof questionDimensions)[number], string>));
 
 function humanize(label: string) {
   return label.replace(/_/g, ' ').replace(/^./u, character => character.toLocaleUpperCase('pt-BR'));
@@ -143,10 +167,10 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
     const value = answerValue(item);
     return value === null ? [] : [{ item, value }];
   });
-  const value = binding.kind === 'answer' ? resolved[0]?.value ?? null : resolved.map(({ item, value: reading }) => [
-    (item.label || 'Resposta do formulário').slice(0, valueLength),
-    String(reading), (item.unit ?? '').trim().slice(0, valueLength),
-  ]);
+  const value = binding.kind === 'answer' ? resolved[0]?.value ?? null : resolved.map(({ item, value: reading }) => {
+    const unit = (item.unit ?? '').trim().slice(0, valueLength);
+    return [(item.label || 'Resposta do formulário').slice(0, valueLength), String(reading), measurementSymbols.get(unit) ?? unit];
+  });
   const reference: SourceRef = { kind: 'form', id: form.approved.id, formId: form.form_id, cellId: form.cell_id, updatedAt: form.approved.updated_at,
     reviewedAt: form.approved.reviewed_at ?? null,
     answers: resolved.map(({ item }) => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at })) };

@@ -69,7 +69,6 @@ export function starterReport(kind: StarterReportKind) {
       label('resultado', '', 124, 198, 71, 8, 12, ink, false),
       label('rotulo_parecer', 'Parecer técnico', left, 209, pageWidth, 7, 12, accent),
       label('parecer', '', left, 217, pageWidth, 12, 10, ink, false),
-      label('encerramento', 'Fim dos registros da peritagem', left, 234, pageWidth, 7, 9, gray),
     );
     conditions.push(...['rotulo_parecer', 'parecer'].map(field => ({ field, source: 'resultado', operator: 'equals', value: 'Reprovado' })));
   } else if (kind === 'fotos') {
