@@ -4,7 +4,8 @@ import { PDFDocument } from '@pdfme/pdf-lib';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { renderReportPdf } from '../src/server/reports/pdf';
-import { collectReportPhotos, projectReportSourcesSchema, resolveProjectReport } from '../src/server/reports/project-sources';
+import { collectReportPhotos, maxReportSourceBytes, projectReportSourcesSchema, ReportSourceLimitError, resolveProjectReport } from '../src/server/reports/project-sources';
+import { maxReportPhotoBytes, prepareReportPhoto, reportPhotoByteBudget } from '../src/server/reports/photo-content';
 import { starterReport } from '../src/server/reports/starter-templates';
 
 const id = (value: number) => `14000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
@@ -135,6 +136,53 @@ test('o anexo fotográfico pagina vinte fotos com retrato e paisagem sem repeti�
   const previousReport = resolveProjectReport({ ...sources, blueprint: { definition, bindings: [previousBinding] } }, assets);
   assert.ok(Array.isArray(previousReport.values.fotos));
   assert.equal(previousReport.values.fotos.length, 21);
+});
+
+test('a seleção de dezenove JPEG grandes cabe no PDF preservando a seleção e os hashes das fontes', async () => {
+  const width = 1600;
+  const height = 1200;
+  const raw = Buffer.alloc(width * height * 3);
+  let random = 0x39ce2f97;
+  for (let i = 0; i < raw.length; i++) {
+    random ^= random << 13;
+    random ^= random >>> 17;
+    random ^= random << 5;
+    raw[i] = random & 0xff;
+  }
+  const original = await sharp(raw, { raw: { width, height, channels: 3 } }).jpeg({ quality: 94 }).withMetadata({ orientation: 6 }).toBuffer();
+  const count = 19;
+  assert.ok(original.length <= maxReportPhotoBytes && original.length * count * 4 / 3 > maxReportSourceBytes);
+  const asset = await prepareReportPhoto(original, 'image/jpeg', reportPhotoByteBudget(count));
+  assert.ok(asset);
+  const rendered = Buffer.from(asset.image.split(',')[1], 'base64');
+  const metadata = await sharp(rendered).metadata();
+  assert.ok(metadata.width && metadata.height && metadata.width < metadata.height);
+  assert.equal(asset.sha256, createHash('sha256').update(original).digest('hex'));
+  assert.equal(asset.renderedSha256, createHash('sha256').update(rendered).digest('hex'));
+  assert.notEqual(asset.renderedSha256, asset.sha256);
+  assert.ok(asset.image.length * count < maxReportSourceBytes);
+
+  const selected = Array.from({ length: count }, (_, index) => ({ ...photo(100 + index, `Vista ${index + 1}`, 'Ensaios'), selecao_relatorio: true }));
+  const excluded = photo(130, 'Fora do anexo', 'Ensaios');
+  const definition = starterReport('fotos');
+  const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Anexo fotográfico', version: 1, category: 'fotos' },
+    blueprint: { definition, bindings: [{ kind: 'gallery', field: 'fotos', required: true, selectedOnly: true }] },
+    records: [], photos: [...selected, excluded] });
+  const report = resolveProjectReport(sources, new Map([...selected, excluded].map(photo => [photo.id, asset])));
+  assert.equal(report.checks[0].state, 'ready');
+  assert.deepEqual(report.references.fotos.map(reference => 'id' in reference && reference.id), selected.map(photo => photo.id));
+  assert.ok(report.references.fotos.every(ref => ref.kind === 'photo' && ref.sha256 === asset.sha256 && ref.renderedSha256 === asset.renderedSha256));
+  assert.ok((await PDFDocument.load(await renderReportPdf(definition, report.values))).getPageCount() > 1);
+});
+
+test('uma foto que já cabe conserva os bytes e o limite de renderização continua explícito', async () => {
+  const input = await sharp({ create: { width: 32, height: 32, channels: 4, background: { r: 175, g: 47, b: 49, alpha: 0.35 } } }).png().toBuffer();
+  const hash = createHash('sha256').update(input).digest('hex');
+  assert.deepEqual(await prepareReportPhoto(input, 'image/png', reportPhotoByteBudget(1)), {
+    sha256: hash, image: `data:image/png;base64,${input.toString('base64')}`,
+  });
+  await assert.rejects(prepareReportPhoto(input, 'image/png', 32), ReportSourceLimitError);
+  assert.equal(await prepareReportPhoto(Buffer.from('texto'), 'image/png'), null);
 });
 
 test('o checklist mantém a observação na linha do item e usa respostas de uma única ocorrência aprovada', async () => {

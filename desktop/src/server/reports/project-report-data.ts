@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { PDFDocument } from '@pdfme/pdf-lib';
 import { z } from 'zod';
 import { getWebUser } from '@/server/web/auth';
 import { hasWebCapability, type SsoContext } from '@/server/web/auth-policy';
@@ -10,6 +8,7 @@ import { WorkshopContextError } from '@/server/web/workshop-context';
 import { isNativeWorkshopMediaPath, relayLegacyWorkshopImage, resolveWorkshopMedia, workshopMediaTarget } from '@/server/web/workshop-media';
 import { ReportCatalogError, reportCatalogEnabled } from './catalog';
 import { reportDatabase } from './database';
+import { maxReportPhotoBytes, prepareReportPhoto, reportPhotoByteBudget } from './photo-content';
 import { collectReportPhotos, maxReportPhotos, maxReportSourceBytes, projectReportListSchema, projectReportSourcesSchema, resolveProjectReport,
   ReportSourceLimitError, type ReportPhotoContent } from './project-sources';
 
@@ -85,7 +84,7 @@ async function readImage(access: ReportAccess, reference: PhotoReference, signal
   return signed ? relayLegacyWorkshopImage(signed, signal) : null;
 }
 
-export async function readReportPhoto(access: ReportAccess, raw: unknown, signal: AbortSignal): Promise<ReportPhotoContent | null> {
+export async function readReportPhoto(access: ReportAccess, raw: unknown, signal: AbortSignal, maximumBytes?: number): Promise<ReportPhotoContent | null> {
   try {
     const photo = photoReference.parse(raw);
     const source = await readImage(access, photo, signal);
@@ -103,29 +102,16 @@ export async function readReportPhoto(access: ReportAccess, raw: unknown, signal
         const { value, done } = await reader.read();
         if (done) break;
         size += value.length;
-        if (size > 2 * 1024 * 1024) return null;
+        if (size > maxReportPhotoBytes) return null;
         chunks.push(value);
       }
     } finally {
       void reader.cancel().catch(() => {});
       reader.releaseLock();
     }
-    signal.throwIfAborted();
-    const bytes = Buffer.concat(chunks, size);
-    const maxPixels = 16_000_000;
-    const pdf = await PDFDocument.create();
-    if (mime === 'image/png') {
-      if (bytes.length < 24 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a'
-        || bytes.readUInt32BE(16) * bytes.readUInt32BE(20) > maxPixels) return null;
-      // pdf-lib's PNG decoder reads its ArrayBuffer from offset zero.
-      await pdf.embedPng(Uint8Array.from(bytes));
-    } else {
-      if (bytes.length < 4 || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) return null;
-      const image = await pdf.embedJpg(bytes);
-      if (image.width * image.height > maxPixels) return null;
-    }
-    return { image: `data:${mime};base64,${bytes.toString('base64')}`, sha256: createHash('sha256').update(bytes).digest('hex') };
-  } catch {
+    return await prepareReportPhoto(Buffer.concat(chunks, size), mime, maximumBytes, signal);
+  } catch (error) {
+    if (error instanceof ReportSourceLimitError) throw error;
     return null;
   }
 }
@@ -145,10 +131,11 @@ async function loadProjectReportPhotos(access: ReportAccess, context: ReportCont
     throw new ReportCatalogError(503, 'A origem das fotos não pôde ser confirmada.');
   }
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(35_000)]);
+  const photoBudget = reportPhotoByteBudget(references.length);
   let total = 0;
   for (let offset = 0; offset < references.length; offset += 4) {
     const batch = references.slice(offset, offset + 4);
-    const content = await Promise.all(batch.map(reference => readReportPhoto(access, reference, deadline)));
+    const content = await Promise.all(batch.map(reference => readReportPhoto(access, reference, deadline, photoBudget)));
     if (deadline.aborted) throw new ReportCatalogError(503, 'A conferência de fotos demorou demais. Tente novamente ou restrinja a seleção.');
     content.forEach((photo, index) => {
       if (!photo) return;
