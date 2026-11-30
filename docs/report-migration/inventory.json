@@ -1215,7 +1215,7 @@
       "legacy_workspace_names_to_review": [
         "templates_docx/Ficha de delineamento - mecanica.docx"
       ],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "editor_draft_pending_source_and_signature_confirmation",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 149,
         "candidates": [
@@ -1242,11 +1242,23 @@
           "question_links": 147,
           "fixture_pdf_pages": 2,
           "fixture_rows_verified": 40,
-          "published": false
+          "model_id": "0adfbb5c-c512-5857-8bdd-a1b79c50c19d",
+          "revision": 1,
+          "audited_technical_import": true,
+          "import_sha256": "c2bb0fbba4c7e432781907d247c81b6a173011d4eaa7e56b90cdfcccce0e2f0e",
+          "real_preview_pages": 2,
+          "real_preview_linked_answers": 68,
+          "real_preview_exact_approved_occurrence": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
         },
         "approved_occurrences_without_classified_equipment": 5,
         "occurrences_in_review_with_classified_equipment": 71,
         "approved_occurrences_with_classified_equipment": 0,
+        "approved_occurrences_on_primary_equipment_route": 4,
+        "real_preview_review": "Os 68 valores presentes foram reproduzidos. A ocorrência escolhida não tem autor, aprovador ou data de conclusão registrados e o número no formulário difere do número da OS.",
         "equipment_types_explicitly_linked_to_cell_and_form_in_bma": 8,
         "standard_acbt_motor_explicitly_linked": true,
         "approval_metadata_without_confirmed_source": ["dm_m_approved_by", "dm_m_tested_by", "dm_m_verified_by", "dm_tested_date"],
@@ -1268,7 +1280,7 @@
       "legacy_workspace_names_to_review": [
         "templates_docx/Ficha de delineamento - elétrica.docx"
       ],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "editor_draft_pending_source_and_signature_confirmation",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 139,
         "candidates": [
@@ -1294,9 +1306,21 @@
           "fixture_pdf_pages": 3,
           "fixture_material_and_service_rows_with_values_verified": 33,
           "rows_with_unbound_cells": 6,
-          "published": false
+          "model_id": "56ae2e28-7220-5d50-8d84-a3cefeb5af05",
+          "revision": 1,
+          "audited_technical_import": true,
+          "import_sha256": "5e5614a2723b9308870925ae6b4e62d7d4edf10def34184646b6f70d9d1cccd2",
+          "real_preview_pages": 3,
+          "real_preview_linked_answers": 127,
+          "real_preview_exact_approved_occurrence": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
         },
         "approved_occurrence_read_only_review": {
+          "eligible_occurrences_on_current_equipment_route": 3,
+          "of_which_eligible_via_primary_equipment": 2,
           "equipment_type": "MOTOR - AC-BT - STANDARD",
           "linked_questions_answered": 127,
           "linked_questions_expected": 127,
@@ -1636,6 +1660,14 @@
             "has_approved_records_on_classified_equipment": false
           }
         ],
+        "current_equipment_route_review": {
+          "cell": "Montagem",
+          "form_requires_approval": true,
+          "distinct_equipment_types": 5,
+          "form_occurrences": 22,
+          "approved_occurrences": 0,
+          "tag_links_confirmed": 5
+        },
         "status": "needs_technical_confirmation"
       }
     },
@@ -2076,6 +2108,32 @@
       "engineering_accepted": false
     },
     "status": "editor_draft_pending_corrected_outputs_and_equipment_situation"
+  },
+  "report_table_calculations_release": {
+    "date": "2026-11-30",
+    "web_commit": "561e05beb8a3f6c6c341275296d360b259fc0374",
+    "railway_deployment": "767e98bd-c0fe-47a1-add5-cf2660c923d5",
+    "web_url": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "railway_status": "SUCCESS",
+    "health_http_status": 200,
+    "unauthenticated_templates_and_report_pdf_http_status": 401,
+    "supabase_migration": 154,
+    "supabase_migration_sha256": "3d9947a0d24dc8eacf27970bbe7512bb6fd1efb318a271b81f03c88430e17c24",
+    "private_helper_has_only_database_owner_access": true,
+    "existing_function_privileges_preserved": true,
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46516610131",
+    "postgres_isolated_report_tests_passed": true,
+    "local_report_source_tests_passed": 9,
+    "real_bma_v6_preview": {
+      "approved_occurrences": 1,
+      "distinct_input_questions": 15,
+      "supabase_calculation_bindings_validated": 16,
+      "archived_results_matched": 16,
+      "pdf_results_verified": 16
+    },
+    "v6_editor_draft_unchanged": true,
+    "officially_issued": false,
+    "engineering_accepted": false
   },
   "bma_comparison_recheck_with_effective_equipment": {
     "approved_acbt_projects_examined": 4,
