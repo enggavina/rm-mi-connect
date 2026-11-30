@@ -1421,11 +1421,30 @@
           "word_and_form_label": "IP/IN",
           "configured_form_unit": "amperes",
           "approved_occurrences_with_numeric_or_text_value_other_than_na": 0,
-          "submitted_values_other_than_na": 16,
+          "submitted_values_other_than_na": 18,
+          "submitted_values_other_than_na_pending_review": 18,
           "submitted_numeric_values_without_printed_unit": 15,
           "submitted_values_with_explicit_ampere_suffix": 0,
           "submitted_values_with_explicit_ratio_marker": 0,
-          "interpretation": "As duas prévias preservam o N/A registrado. A unidade efetiva do campo aguarda confirmação técnica."
+          "manufacturer_reference": "https://static.weg.net/medias/downloadcenter/hc1/h43/WEG-motores-eletricos-de-inducao-trifasicos-para-atmosferas-explosivas-baixa-e-alta-tensao-linha-m-rotor-de-gaiola-horizontais-12352236-manual-portugues-br-dc.pdf#page=37",
+          "approved_source_photo_review": {
+            "photos_attached_to_exact_approved_occurrences": 2,
+            "em_private_archive_receipts_in_same_workshop": 2,
+            "private_archive_object_hashes_verified": 2,
+            "bubble_originals_matching_archive_content_hash": 1,
+            "bubble_originals_matching_private_archive_decoded_pixels": 2,
+            "surveyed_visible_field_matches": 13,
+            "photos_with_printed_ip_in_ratio": 0,
+            "approved_responses_with_explicit_na": 2
+          },
+          "guarded_review": {
+            "candidate_source_checked_in_supabase_read_only": true,
+            "candidate_sha256": "108a783318b0b3b80f21b70a83df5d5a22f3b3dbc9545fd39132ad242b7704d7",
+            "same_record_real_previews_with_all_previous_values_preserved": 2,
+            "tests_with_ambiguous_amperes_blocked_in_isolated_runtime": 2,
+            "status": "awaiting_save_in_bma_editor_and_technical_acceptance"
+          },
+          "interpretation": "Ip/In é a razão entre corrente de partida e corrente nominal. As duas placas fotografadas não indicam essa razão e as ocorrências aprovadas têm N/A. A dimensão configurada é amperes. Os valores não aprovados exigem conferência individual da placa ou da ficha do fabricante antes de serem usados como razão."
         },
         "status": "editor_draft_pending_unit_confirmation"
       }
@@ -1930,6 +1949,13 @@
   "operational_model_count": null,
   "legacy_model_usage_reconciliation": {
     "date": "2026-11-30",
+    "missing_word_reference_recheck": {
+      "live_catalog_records_read": 18,
+      "live_rows_without_word_and_google_reference": ["Inspeção Final Motores Ex- D - Norma", "Cetificado de balanceamento 2"],
+      "development_catalog_records_read": 6,
+      "development_rows_matching_missing_original_titles": 0,
+      "read_only": true
+    },
     "bubble_live_generation": {
       "app": "rmmi",
       "page": "projeto",
@@ -2284,6 +2310,18 @@
     "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46522403326",
     "postgres_isolated_report_tests_passed": true,
     "local_report_source_tests_passed": 9
+  },
+  "report_ratio_answer_release": {
+    "date": "2026-11-30",
+    "web_url": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "web_commit": "badaf13cd9f2c9e4801dec35b3252bad7369114b",
+    "railway_deployment": "30e197b9-1cba-4451-874c-6ebaf185f9bc",
+    "railway_status": "SUCCESS",
+    "health_http_status": 200,
+    "unauthenticated_templates_and_report_pdf_http_status": 401,
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46525314155",
+    "local_report_source_tests_passed": 10,
+    "nameplate_editor_candidate_requires_authorized_save": true
   },
   "bma_comparison_recheck_with_effective_equipment": {
     "approved_acbt_projects_examined": 4,
