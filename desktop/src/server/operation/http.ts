@@ -7,11 +7,13 @@ import { OPERATION_COOKIE, OPERATION_DEVICE_COOKIE, OPERATION_LOGIN_PATH, operat
 import { loadBrowserCellStatus, loadBrowserCellStatusRequirements, operationService, submitBrowserCellStatus,
   loadBrowserProjectExecution, submitBrowserProjectComment, submitBrowserProjectExecution, submitBrowserProjectPhoto,
   loadBrowserStageApprovals, submitBrowserStageApproval,
+  loadBrowserFormAnswerMedia, submitBrowserFormRevision,
   type BrowserOperationResult } from './session';
 import { commentSubmission, projectActivityPath } from './project-activity';
 import { cellStatusSubmission, type CellStatusSubmission } from './cell-status';
 import { executionPath, executionSubmission, type ExecutionPath, type ExecutionSubmission } from './project-execution';
 import { stageApprovalSubmission, type StageApprovalSubmission } from './stage-approvals';
+import { formRecordPath, formRevisionSubmission, type FormRecordPath, type FormRevisionSubmission } from './form-records';
 
 function publicOrigin() {
   try {
@@ -121,6 +123,32 @@ export async function switchOperationOperator(request: Request, envelope?: strin
 
 const submissionStatus = { ok: 200, session: 401, forbidden: 403, invalid: 422, changed: 412, conflict: 409, unavailable: 503 };
 const projectActionStatus = { ...submissionStatus, missing: 404 };
+
+export async function readOperationFormAnswerMedia(selection: FormRecordPath & { answerId: string; slot: string }) {
+  const { answerId, slot, ...selectionPath } = selection;
+  const path = formRecordPath.safeParse(selectionPath);
+  if (!path.success || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(answerId) || !/^(assinatura|0|[1-9][0-9]{0,4})$/.test(slot)) {
+    return operationAssetResponse({ status: 'missing' });
+  }
+  return operationAssetResponse(await loadBrowserFormAnswerMedia(path.data, answerId, slot));
+}
+
+export async function submitOperationFormRevision(request: Request, selection: FormRecordPath) {
+  const origin = publicOrigin();
+  if (!origin || !fixedOriginPost(request, origin)) return denied();
+  const path = formRecordPath.safeParse(selection);
+  if (!path.success) return NextResponse.json({ status: 'missing' }, { status: 404, headers: SSO_HEADERS });
+  const body = await readOperationText(request, /^application\/json(?:\s*;|$)/i, 2_097_152);
+  let input: FormRevisionSubmission;
+  try {
+    input = formRevisionSubmission.parse(JSON.parse(body ?? 'null'));
+  } catch {
+    return NextResponse.json({ status: 'invalid' }, { status: 422, headers: SSO_HEADERS });
+  }
+  const result = await submitBrowserFormRevision(path.data, input);
+  const outcome = result.status === 'ok' ? result.data : { status: result.status };
+  return NextResponse.json(outcome, { status: projectActionStatus[outcome.status], headers: SSO_HEADERS });
+}
 
 export async function readOperationStageApprovals(selection: { cellId: string; projectId: string }) {
   const path = projectActivityPath.safeParse(selection);

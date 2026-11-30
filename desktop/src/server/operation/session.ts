@@ -20,6 +20,8 @@ import { projectDocuments, projectGallery, requiredProjectPhotoSlots, type Galle
 import { browserPhotoUpload, confirmedBrowserPhoto, issuePhotoProof, openPhotoProof, readBrowserPhotoRequest } from './browser-photo';
 import { confirmedExecution, executionEntry, matchesExecutionProof, type ExecutionPath, type ExecutionSubmission } from './project-execution';
 import { confirmedStageApproval, readStageApprovalProof, stageApprovalEntry, summaryFormCounts, type StageApprovalSubmission } from './stage-approvals';
+import { confirmedFormRevision, formRecord, matchesRevisionProof, operationFormCatalog, operationFormRecord, prepareFormRevision,
+  recordMedia, type FormRecordPath, type FormRevisionSubmission } from './form-records';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -240,6 +242,56 @@ export function loadBrowserProjectInformation(path: ActivityPath) {
   });
 }
 
+export function loadBrowserFormCatalog(path: ActivityPath) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, path, 'forms');
+    return detail && operationFormCatalog(detail);
+  });
+}
+
+export function loadBrowserFormRecord(path: FormRecordPath) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, path, 'forms');
+    if (!detail) return null;
+    const target = { ...allocationScope(scope, detail.cell_id, detail.project_id), record: path.recordId.toLowerCase() };
+    const current = formRecord(detail, target.record);
+    return current && operationFormRecord(detail, current, target);
+  });
+}
+
+export function loadBrowserFormAnswerMedia(path: FormRecordPath, answerId: string, slot: string) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, path, 'forms');
+    const record = detail && formRecord(detail, path.recordId.toLowerCase());
+    const media = record && recordMedia(record, answerId.toLowerCase(), slot);
+    return media?.reference ? readBrowserAsset(scope, media.reference, media.source) : null;
+  });
+}
+
+export function submitBrowserFormRevision(path: FormRecordPath, input: FormRevisionSubmission) {
+  return readBrowserOperation(async (scope, token) => {
+    const detail = await readProjectSection(scope, path, 'forms');
+    if (!detail) return null;
+    const target = { ...allocationScope(scope, detail.cell_id, detail.project_id), record: path.recordId.toLowerCase() };
+    const record = formRecord(detail, target.record);
+    if (!record) return null;
+    if (!matchesRevisionProof(input.proof, target, record)) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    if (record.blocked && input.fields.some(field => record.answers.some(answer => answer.questao_id === field.question && answer.revisar === true))) {
+      return { status: 'changed' as const };
+    }
+    const payload = prepareFormRevision(detail, record, input);
+    if (!payload) return { status: 'invalid' as const };
+    const reply = await sendWorkshopMutation(scope, token, input.protocol, 'rm_submit_form_revision_v1', payload);
+    if (reply.error?.code === 'PT409' || reply.error?.code === '23505') return { status: 'conflict' as const };
+    if (reply.error?.code === '22023' || reply.error?.code === '22P02') return { status: 'invalid' as const };
+    if (reply.error?.code === 'P0002' || reply.error?.code === 'PT410') return null;
+    if (reply.error) checkCatalogError(reply.error);
+    const receipt = confirmedFormRevision(reply.data, target, input);
+    if (!receipt) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+    return { status: 'ok' as const, receipt };
+  });
+}
+
 export function loadBrowserProjectGallery(path: ActivityPath, type: GalleryType, page: number) {
   return readBrowserOperation(async scope => {
     const detail = await readProjectSection(scope, path, 'gallery');
@@ -371,7 +423,7 @@ export async function loadBrowserFrontPhoto(path: ActivityPath, thumbnail: boole
   });
 }
 
-async function readBrowserAsset(scope: OperationScope, reference: string, source: 'project_photo' | 'document', thumbnail = false) {
+async function readBrowserAsset(scope: OperationScope, reference: string, source: MediaSource, thumbnail = false) {
   if (!reference.startsWith('https://') || reference.length > 2048) return null;
   const reply = await readOperationMedia(scope, [reference], thumbnail, source);
   if (reply.error?.code === '22023') return null;

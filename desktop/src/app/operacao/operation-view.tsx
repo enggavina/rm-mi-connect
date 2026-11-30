@@ -98,18 +98,6 @@ function OperationFormLinks({ data, projectPath }: { data: Extract<OperationData
   </ul> : <OperationNotice>Nenhum formulário vinculado a este projeto na célula.</OperationNotice>;
 }
 
-export function OperationProjectForms({ result }: { result: OperationResult }) {
-  if (result.status !== 'ok') return operationIssue(result.status);
-  const { data, workshop, operatorName } = result;
-  if (data.kind !== 'project') return operationIssue('unavailable');
-  const projectPath = `/operacao/celulas/${data.cell.id}/projetos/${data.project.id}`;
-  return <OperationScreen workshop={workshop} operatorName={operatorName}>
-    <OperationBack href={projectPath}>Detalhe do projeto</OperationBack>
-    <OperationHeading eyebrow={`${data.cell.nome} · ${projectTitle(data.project)}`} title="Formulários" />
-    <OperationFormLinks data={data} projectPath={projectPath} />
-  </OperationScreen>;
-}
-
 function OperationForm({ data, base, proof }: { data: Extract<OperationData, { kind: 'form' }>; base: OperationRoute; proof?: string }) {
   const { cell, project, form, questions } = data;
   const projectPath = `${base}/celulas/${cell.id}/projetos/${project.id}`;
