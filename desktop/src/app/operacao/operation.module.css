@@ -64,6 +64,7 @@
   font-size: 12px;
   font-weight: 700;
 }
+.alertBadge { composes: badge; background: #fff1d9; color: #80530d; }
 
 .primaryButton, .secondaryButton {
   display: inline-flex;
@@ -202,7 +203,7 @@ a.card:hover { border-color: var(--red); }
 .accessLogo { justify-self: center; object-fit: contain; }
 .loginForm { display: grid; gap: 12px; }
 .field { display: grid; gap: 7px; font-size: 14px; font-weight: 600; }
-.field input {
+.field input, .field select {
   min-height: 54px;
   width: 100%;
   border: 1px solid #bdc2cb;
@@ -213,6 +214,12 @@ a.card:hover { border-color: var(--red); }
   background: white;
   color: var(--ink);
 }
+.filters { display: grid; gap: 14px; }
+.scanner { max-width: min(600px, calc(100% - 24px)); width: 100%; max-height: calc(100% - 24px); border: 0; border-radius: 16px; background: var(--ink); color: white; padding: 16px; }
+.scanner::backdrop { background: #0e1724c9; }
+.scannerContent { display: grid; gap: 14px; }
+.scannerContent h3 { font-size: 16px; line-height: 24px; margin: 0; }
+.scannerContent video { width: 100%; max-height: min(60vh, 500px); object-fit: contain; background: #000; border-radius: 10px; }
 .field input::placeholder { color: var(--muted); opacity: 1; }
 .changeDevice { justify-self: center; }
 .changeDevice button { min-height: 48px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; }

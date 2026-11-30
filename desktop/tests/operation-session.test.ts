@@ -214,6 +214,20 @@ test('switching the operator keeps the verified device while requiring a new ope
   assert.equal(await service.prepareOperatorSwitch(undefined), null);
 });
 
+test('the browser catalog derives its RPC identity from the sealed session and fresh workshop', async () => {
+  const { service, calls } = fixture();
+  await assert.rejects(service.authorizeBrowserOperation(undefined), { status: 401 });
+  assert.deepEqual(calls, []);
+  const { envelope } = await service.login(credentials);
+  const catalog = await service.authorizeBrowserOperation(envelope);
+  assert.deepEqual(catalog, { operatorName: 'Operadora', scope: {
+    p_auth_user_id: userId, p_session_id: sessionId, p_operator_token: operatorToken, p_workshop_context: exampleWorkshop,
+  } });
+  assert.deepEqual(calls.slice(-3), ['verify', 'identity', 'authority']);
+  const blocked = fixture({ readWorkshop: async () => { throw new WorkshopContextError('WORKSHOP_FORBIDDEN'); } });
+  await assert.rejects(blocked.service.authorizeBrowserOperation(envelope), { status: 403 });
+});
+
 test('login denies a bad operator, revoked delegation and a tablet that requires MFA', async () => {
   for (const patch of [{ identify: async () => ({ data: { authenticated: false }, error: null }) },
     { readIdentity: async () => ({ data: null, error: { code: '42501' } }) },

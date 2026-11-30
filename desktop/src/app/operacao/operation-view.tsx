@@ -1,5 +1,7 @@
 import type { OperationData } from '@/server/operation/policy';
 import type { OperationResult } from '@/server/operation/service';
+import type { BrowserOperationResult } from '@/server/operation/session';
+import type { OperationCell } from '@/server/operation/browser-catalog';
 import { templateSections } from '@/components/web/form-template-model';
 import { canFillOnline } from '@/shared/online-form';
 import { Icon } from '@/components/web/icons';
@@ -14,7 +16,7 @@ export function operationPageNumber(page?: string | string[]) {
   return typeof page === 'string' && /^[1-9][0-9]{0,4}$/.test(page) ? Number(page) : Number.NaN;
 }
 
-function OperationCells({ items, base, operatorName }: { items: Extract<OperationData, { kind: 'cells' }>['items'];
+function OperationCells({ items, base, operatorName }: { items: Pick<OperationCell, 'id' | 'nome' | 'codigo'>[];
   base: OperationRoute; operatorName: string }) {
   return <>
     <OperationHeading eyebrow={base === '/operacao/validacao' ? 'Validação operacional' : 'Operação'}
@@ -26,11 +28,19 @@ function OperationCells({ items, base, operatorName }: { items: Extract<Operatio
     {base === '/operacao' && <SwitchOperator />}
     {items.length > 0 ? <ul className={`${styles.cards} ${styles.cellCards}`} aria-label="Células permitidas">
       {items.map(cell => <li key={cell.id} className={styles.card}>
+        {cell.codigo && <p className={styles.muted}>{cell.codigo}</p>}
         <h2>{cell.nome}</h2>
         <a className={styles.primaryButton} href={`${base}/celulas/${cell.id}`}>Entrar em {cell.nome}</a>
       </li>)}
     </ul> : <OperationNotice>Nenhuma célula está vinculada a este operador. Solicite o vínculo ao supervisor.</OperationNotice>}
   </>;
+}
+
+export function OperationCellCatalog({ result }: { result: BrowserOperationResult<OperationCell[]> }) {
+  if (result.status !== 'ok') return operationIssue(result.status);
+  return <OperationScreen workshop={result.workshop} operatorName={result.operatorName}>
+    <OperationCells items={result.data} base="/operacao" operatorName={result.operatorName} />
+  </OperationScreen>;
 }
 
 function OperationProjects({ data, base }: { data: Extract<OperationData, { kind: 'projects' }>; base: OperationRoute }) {

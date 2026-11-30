@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readNativeProjectCache, type NativeProjectSelection } from '../src/server/operation/project-cache';
+import { browserProjectCode, browserProjectFilters, operationCellCatalogPage } from '../src/server/operation/browser-catalog';
 import { WorkshopContextError } from '../src/server/web/workshop-context';
 import { resolveWorkshopArchive, resolveWorkshopMedia } from '../src/server/web/workshop-media';
 
@@ -18,6 +19,26 @@ const coreTables = { rm_celulas: [{ id: cell, updated_at: stamp, nome: root.cell
   rm_equipamentos: [], rm_clientes: [], rm_tipos_equipamento: [], rm_users: [] };
 const projectSnapshot = { ...root, mode: 'project', project_id: project, revision, unchanged: false,
   tables: { ...coreTables, rm_aprovacoes_etapas: [], rm_logs_aprovacao: [] } };
+
+test('browser catalog accepts the Android filters and only canonical project labels', () => {
+  assert.deepEqual(browserProjectFilters.parse({ page: '2', q: '  Motor  ', status: 'waiting', workshopId: office }),
+    { page: 2, q: 'Motor', status: 'waiting' });
+  for (const invalid of [{ page: '0' }, { page: '10001' }, { page: ['1', '2'] }, { q: 'a'.repeat(121) },
+    { status: 'pendente,waiting' }, { qr: '<script>' }]) {
+    assert.equal(browserProjectFilters.safeParse(invalid).success, false);
+  }
+  assert.equal(browserProjectCode.parse({ cellId: cell, code: project.toUpperCase() }).code, project);
+  for (const code of [`https://example.test/${project}`, 'OS-177', ['first', 'second']]) {
+    assert.equal(browserProjectCode.safeParse({ cellId: cell, code }).success, false);
+  }
+});
+
+test('web cell projection drops full catalog records and preserves the Android code and order fields', () => {
+  const result = operationCellCatalogPage.parse({ workshop_id: office, table: 'rm_celulas', complete: true,
+    rows: [{ id: cell, nome: 'Ensaios', codigo: 'CEL-1', ordem: 3, indice: null, updated_at: stamp, bubble_id: 'legacy', metadata: 'not rendered' }] });
+  assert.deepEqual(result.rows, [{ id: cell, nome: 'Ensaios', codigo: 'CEL-1', ordem: 3, indice: null, updated_at: stamp }]);
+  assert.equal(operationCellCatalogPage.safeParse({ ...result, table: 'rm_users' }).success, false);
+});
 
 function request(input: unknown, options: { token?: string; enabled?: boolean; result?: unknown; error?: string; denied?: boolean } = {}) {
   const calls: NativeProjectSelection[] = [];

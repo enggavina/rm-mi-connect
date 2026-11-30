@@ -9,7 +9,8 @@ import { resolveWorkshopArchive, resolveWorkshopMedia, workshopMediaMatch } from
 import { confirmsMutationResult, confirmsReceivingResult, OPERATION_COOKIE, type OperationSelection } from './policy';
 import { createOperationService } from './service';
 import type { NativeMediaUpload } from './media-upload-policy';
-import type { NativeProjectSelection } from './project-cache';
+import { checkedProjectResult, type NativeProjectSelection, type OperationProjectPage } from './project-cache';
+import { operationCellCatalogPage, type OperationCell } from './browser-catalog';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -77,6 +78,67 @@ export async function loadOperation(selection: OperationSelection = {}) {
   return operationService.load((await cookies()).get(OPERATION_COOKIE)?.value, selection);
 }
 
+type BrowserAuthority = Awaited<ReturnType<typeof operationService.authorizeBrowserOperation>>;
+type OperationScope = BrowserAuthority['scope'];
+export type BrowserOperationResult<T> =
+  | { status: 'session' | 'forbidden' | 'unavailable' | 'missing' }
+  | { status: 'ok'; data: T; workshop: { name: string; code: string }; operatorName: string };
+
+async function readBrowserOperation<T>(read: (scope: OperationScope) => Promise<T | null>): Promise<BrowserOperationResult<T>> {
+  try {
+    const { scope, operatorName } = await operationService.authorizeBrowserOperation((await cookies()).get(OPERATION_COOKIE)?.value);
+    const { code, name } = scope.p_workshop_context.workshop;
+    const data = await read(scope);
+    return data === null ? { status: 'missing' } : { status: 'ok', data, workshop: { code, name }, operatorName };
+  } catch (error) {
+    if (error instanceof WorkshopContextError) {
+      if (error.status === 401) return { status: 'session' };
+      if (error.status === 403) return { status: 'forbidden' };
+    }
+    return { status: 'unavailable' };
+  }
+}
+
+function checkCatalogError(error: { code?: string }) {
+  if (error.code === '28000') throw new WorkshopContextError('WORKSHOP_UNAUTHORIZED');
+  if (error.code === '42501' || error.code === 'PT403') throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+  throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+}
+
+export async function loadBrowserOperationCells(): Promise<BrowserOperationResult<OperationCell[]>> {
+  return readBrowserOperation(async scope => {
+    let after: OperationCell | undefined;
+    const cells = new Map<string, OperationCell>();
+    while (true) {
+      const reply = await readOperationCatalog(scope, 'rm_celulas', after ? { at: after.updated_at, id: after.id } : null, false);
+      if (reply.error) checkCatalogError(reply.error);
+      const page = operationCellCatalogPage.parse(reply.data);
+      if (page.workshop_id !== scope.p_workshop_context.workshop.id || (!page.complete && page.rows.length !== 250)) {
+        throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+      }
+      for (const cell of page.rows) {
+        if (cells.has(cell.id)) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+        cells.set(cell.id, cell);
+      }
+      if (page.complete) break;
+      after = page.rows.at(-1);
+    }
+    return [...cells.values()].sort((a, b) => (a.ordem ?? Infinity) - (b.ordem ?? Infinity)
+      || (a.indice ?? Infinity) - (b.indice ?? Infinity) || a.id.localeCompare(b.id));
+  });
+}
+
+export async function loadBrowserOperationProjects(selection: NativeProjectSelection & { mode: 'list' }): Promise<BrowserOperationResult<OperationProjectPage>> {
+  return readBrowserOperation(async scope => {
+    const reply = await readOperationProjects(scope, selection);
+    if (reply.error) checkCatalogError(reply.error);
+    if (reply.data === null) return null;
+    const parsed = checkedProjectResult(reply.data, selection);
+    if (parsed?.mode !== 'list') throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+    return parsed;
+  });
+}
+
 export async function sendNativeReceiving(token: string, operatorToken: string, submission: string,
   phase: 'open' | 'complete', payload: Record<string, unknown>, workshopOrigin?: string) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken, workshopOrigin);
@@ -108,6 +170,11 @@ export async function sendNativeWorkshopMutation(token: string, operatorToken: s
 export async function loadNativeCatalogPage(token: string, operatorToken: string, table: string,
   after: { at: string; id: string } | null, idsOnly: boolean) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken);
+  return readOperationCatalog(scope, table, after, idsOnly);
+}
+
+async function readOperationCatalog(scope: OperationScope, table: string,
+  after: { at: string; id: string } | null, idsOnly: boolean) {
   const { data, error } = await operationClient(true).rpc('rm_mobile_workshop_catalog_v1', {
     ...scope, p_table: table, p_after_at: after?.at ?? null, p_after_id: after?.id ?? null, p_ids_only: idsOnly,
   });
@@ -117,6 +184,10 @@ export async function loadNativeCatalogPage(token: string, operatorToken: string
 
 export async function loadNativeProjectCache(token: string, operatorToken: string, selection: NativeProjectSelection) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken);
+  return readOperationProjects(scope, selection);
+}
+
+async function readOperationProjects(scope: OperationScope, selection: NativeProjectSelection) {
   const { data, error } = await operationClient(true).rpc('rm_mobile_workshop_project_cache_v1', {
     ...scope, p_mode: selection.mode, p_cell_id: selection.cellId, p_project_id: selection.projectId ?? null,
     p_page: selection.mode === 'list' ? selection.page ?? 1 : null,

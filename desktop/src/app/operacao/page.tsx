@@ -1,6 +1,6 @@
-import { loadOperation } from '@/server/operation/session';
-import { OperationView } from './operation-view';
+import { loadBrowserOperationCells } from '@/server/operation/session';
+import { OperationCellCatalog } from './operation-view';
 
 export default async function OperationCellsPage() {
-  return <OperationView result={await loadOperation()} kind="cells" />;
+  return <OperationCellCatalog result={await loadBrowserOperationCells()} />;
 }

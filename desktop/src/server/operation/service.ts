@@ -108,6 +108,13 @@ export function createOperationService(deps: OperationDeps) {
   }
 
   return {
+    async authorizeBrowserOperation(envelope: string | undefined) {
+      const saved = openOperationSession(envelope, now(), deps.cookieKey);
+      if (!saved) throw invalid();
+      const claims = await verifiedClaims(saved.token);
+      const access = await authority(claims, saved.operatorToken, saved.expiresAt);
+      return { scope: { ...access.args, p_workshop_context: access.workshop }, operatorName: access.operatorName };
+    },
     async loadNativeCatalog(token: string, delegation: string, selection: Omit<OperationSelection, 'formId'>,
       android?: { version: string; code: number }) {
       const query = operationQuery(selection);

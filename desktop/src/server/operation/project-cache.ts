@@ -3,13 +3,13 @@ import { operatorToken, readOperationText } from './policy';
 import { WorkshopContextError } from '../web/workshop-context';
 
 const modes = ['list', 'project', 'forms', 'gallery', 'comments', 'documents', 'offline'] as const;
-const statuses = ['', 'waiting', 'pendente', 'retornado', 'liberado_para_ensaios_parciais', 'liberado_para_impregna__o',
+export const projectListStatuses = ['', 'waiting', 'pendente', 'retornado', 'liberado_para_ensaios_parciais', 'liberado_para_impregna__o',
   'liberado_para_montagem', 'para_execu__o', 'em_dia', 'finalizado', 'atrasado', 'n_a', 'aguardando_coleta', 'coletado'] as const;
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const requestSchema = z.object({
   operatorToken, mode: z.enum(modes), cellId: z.uuid(), projectId: z.uuid().optional(),
   page: z.number().int().min(1).max(10_000).optional(), search: z.string().trim().max(120).optional(),
-  status: z.enum(statuses).optional(), revision: revision.optional(),
+  status: z.enum(projectListStatuses).optional(), revision: revision.optional(),
 }).strict().refine(input => input.mode === 'list'
   ? input.revision === undefined && (!input.projectId || ((input.page ?? 1) === 1 && !input.search && !input.status))
   : !!input.projectId && input.page === undefined && input.search === undefined && input.status === undefined);
@@ -36,6 +36,7 @@ const card = z.object({
   approved_count: z.number().int().nonnegative(), approval_log_count: z.number().int().nonnegative(), pending_approval: z.boolean(), blocked: z.boolean(),
 }).strict();
 const page = envelope.extend({ mode: z.literal('list'), page: z.number().int(), total: z.number().int().nonnegative(), items: z.array(card).max(25) }).strict();
+export type OperationProjectPage = z.infer<typeof page>;
 const core = ['rm_celulas', 'rm_projetos', 'rm_celulas_projeto', 'rm_equipamentos', 'rm_clientes', 'rm_tipos_equipamento', 'rm_users'] as const;
 const sections = {
   project: ['rm_aprovacoes_etapas', 'rm_logs_aprovacao'],
@@ -49,7 +50,7 @@ const detail = envelope.extend({
   revision, unchanged: z.boolean(), tables: z.partialRecord(validTables, z.array(row)),
 }).strict();
 
-function checkedResult(value: unknown, expected: NativeProjectSelection) {
+export function checkedProjectResult(value: unknown, expected: NativeProjectSelection) {
   const parsed = (expected.mode === 'list' ? page : detail).safeParse(value);
   if (!parsed.success) return null;
   const data = parsed.data;
@@ -88,7 +89,7 @@ export async function readNativeProjectCache(request: Request, { enabled, load }
     const { data, error } = await load(bearer, delegation, selection);
     if (error) return failure(error.code === '28000' ? 401 : error.code === '42501' ? 403 : error.code === 'PT413' ? 413 : 503);
     if (data === null) return failure(404);
-    const checked = checkedResult(data, selection);
+    const checked = checkedProjectResult(data, selection);
     return checked ? Response.json(checked, { headers }) : failure(503);
   } catch (error) {
     return failure(error instanceof WorkshopContextError && error.status === 401 ? 401
