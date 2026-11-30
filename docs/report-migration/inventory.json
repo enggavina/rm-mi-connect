@@ -1016,11 +1016,32 @@
         "templates_docx/INSPEÇÃO MECÂNICA INICIAL STANDARD.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "editor_draft_pending_real_approval",
+      "disposition": "source_mapped_pending_editor_draft_and_approval_metadata",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 50,
-        "candidates": [],
-        "status": "needs_technical_confirmation"
+        "confirmed_linkable_word_slots": 46,
+        "scope": {
+          "cell": "Peritagem Mecânica",
+          "equipment_route": "MOTOR - AC-BT - STANDARD",
+          "form": "[v2] Inspeção Mecânica Inicial -Standard",
+          "version": 1,
+          "occurrences": 23,
+          "approved_on_route": 0
+        },
+        "approved_metadata_without_confirmed_source": [
+          "approved_by",
+          "tested_by",
+          "tested_date",
+          "verified_by"
+        ],
+        "older_candidate": {
+          "name": "INSPEÇÃO MECÂNICA INICIAL STANDARD",
+          "occurrences": 45,
+          "approved": 3,
+          "approved_on_effective_route": 0
+        },
+        "editor_draft_exists": false,
+        "status": "source_mapped_pending_editor_draft_and_approval_metadata"
       }
     },
     {
@@ -1947,7 +1968,7 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "published_bma_ex_d_weg_pending_real_approval_and_engineering_acceptance",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 5,
         "candidates": [
@@ -1964,7 +1985,13 @@
           "distinct_equipment_types": 5,
           "form_occurrences": 22,
           "approved_occurrences": 0,
-          "tag_links_confirmed": 5
+          "tag_links_confirmed": 5,
+          "completed_occurrences_on_current_routes": 17,
+          "all_five_fields_present_in_each_completed_occurrence": true,
+          "completed_occurrences_on_published_route": 2,
+          "approved_occurrences_on_published_route": 0,
+          "recorded_conclusions_matching_configured_options": 17,
+          "occurrences_with_non_suitable_classification_in_observed_sample": 0
         },
         "editor_review": {
           "model_id": "de3f5fb0-39ea-586e-832d-42249147487a",
@@ -1974,18 +2001,41 @@
           "import_sha256": "13a143a188fed478a5c0a8519e415153c1a53d69f9ca22ef4e6bef17023ceb03",
           "audited_technical_import": true,
           "word_responses_linked": 5,
-          "additional_context_fields": ["ordem_servico", "equipamento"],
+          "additional_context_fields": [
+            "ordem_servico",
+            "equipamento"
+          ],
           "fixture_pdf_pages": 1,
           "fixture_pages_visually_reviewed": 1,
           "fixture_fields_checked": 5,
           "blocked_without_approval": true,
           "signature_line_preserved_as_in_original": true,
-          "published": false,
-          "assigned": false,
+          "published": true,
+          "assigned": true,
           "issued": false,
           "engineering_accepted": false
         },
-        "status": "editor_draft_pending_real_approval"
+        "status": "published_bma_ex_d_weg_pending_real_approval_and_engineering_acceptance",
+        "publication": {
+          "workshop": "BMA",
+          "equipment_type": "MOTOR -  AC-BT - EX-D WEG",
+          "version": 1,
+          "form_version": 1,
+          "assignments": 1,
+          "assignment_routes_pending": 4,
+          "audited_technical_import": true,
+          "verified_with_rollback_before_publish": true,
+          "existing_model_revision_preserved": true,
+          "original_signature_line_preserved": true,
+          "longest_configured_choices_rendered": 3,
+          "fixture_pages_visually_reviewed": 1,
+          "conclusion_printed_from_the_approved_form": true,
+          "approval_required_to_issue": true,
+          "official_pdf_issued": false,
+          "private_download_verified": false,
+          "dossier_inclusion_verified": false,
+          "engineering_accepted": false
+        }
       }
     },
     {
@@ -2624,6 +2674,32 @@
     "verified_private_pairs_between_mechanical_inspection_and_balancing": 0,
     "pilot_form_photo_answers_in_related_fields": 0,
     "resolved_using_production_equipment_type_rule": true
+  },
+  "bma_catalog_after_ex_repair_publication": {
+    "date": "2026-11-30",
+    "workshop": "BMA",
+    "archive_files_reviewed": 71,
+    "catalog_rows_reviewed": 18,
+    "catalog_word_originals_confirmed": 16,
+    "catalog_total": 18,
+    "unrelated_entries": 2,
+    "reconstructed": 16,
+    "review_drafts": 12,
+    "published_and_assigned": 4,
+    "successful_official_issues": 0,
+    "homologated": 0,
+    "operational_model_count_confirmed": false,
+    "pilot": {
+      "expected": 3,
+      "published": 1,
+      "officially_issued": 0,
+      "homologated": 0
+    },
+    "production_catalog_read_only_verification": true,
+    "railway_deployment": "30e197b9-1cba-4451-874c-6ebaf185f9bc",
+    "railway_health_http": 200,
+    "anonymous_catalog_http": 401,
+    "change": "Publicação de Reparo em motores Ex v1 para a rota Ex-D WEG"
   },
   "bma_catalog_after_acbt_final_draft": {
     "date": "2026-11-30",
