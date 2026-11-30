@@ -3,6 +3,7 @@ import type { Schema, Template } from '@pdfme/common';
 
 export const maxReportDefinitionBytes = 3 * 1024 * 1024;
 export const maxReportTableRows = 250;
+export const maxReportTableColumns = 12;
 export const reportFont = 'Roboto';
 const name = z.string().min(1).max(100).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const blockSchema = z.object({
@@ -19,7 +20,7 @@ export const reportImageContent = z.string().max(maxReportDefinitionBytes)
 
 export function reportTableValue(block: Schema, value: unknown): string[][] {
   const columns = Array.isArray(block.head) ? block.head.length : 0;
-  if (columns < 1 || columns > 12) throw new Error('Tabela inválida.');
+  if (columns < 1 || columns > maxReportTableColumns) throw new Error('Tabela inválida.');
   const types = (block.columnStyles as { cellType?: Record<string, unknown> } | undefined)?.cellType;
   const rows = typeof value === 'string' ? JSON.parse(value || '[]') : value;
   if (!Array.isArray(rows) || rows.length > maxReportTableRows) throw new Error('Tabela excede o limite.');
@@ -39,7 +40,7 @@ const layoutBlock = blockSchema.superRefine((block, context) => {
       case 'text': textContent.parse(value); break;
       case 'image': reportImageContent.parse(value); break;
       case 'table':
-        z.array(z.string().max(100)).min(1).max(12).parse(block.head);
+        z.array(z.string().max(100)).min(1).max(maxReportTableColumns).parse(block.head);
         reportTableValue(block as Schema, value);
         break;
       default: throw new Error('Tipo de bloco indisponível.');

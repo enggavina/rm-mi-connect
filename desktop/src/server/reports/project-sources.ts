@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import type { questionDimensions } from '../web/form-template-policy';
-import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportProjectFields, type ReportBinding, type ReportChecklistRow } from './authoring';
+import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportProjectFields, type ReportBinding, type ReportFormTableCell } from './authoring';
 import { prepareReport } from './pdf';
 import type { ReportValue } from './definition';
 
@@ -154,32 +154,33 @@ function measurementUnit(answer: Answer) {
   return measurementSymbols.get(unit) ?? unit;
 }
 
-function resolveChecklist(rows: ReportChecklistRow[], byQuestion: ReadonlyMap<string, Answer>) {
+function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap<string, Answer>, includeUnit: boolean) {
   const answers: Answer[] = [];
   let missing = 0;
-  function read(questionId: string) {
-    const item = byQuestion.get(questionId);
-    if (!item) return '';
-    const value = answerValue(item);
-    if (value === null) return '';
+  let required = 0;
+  const values = rows.map(row => row.map(cell => {
+    if (typeof cell === 'string') return cell;
+    if (cell.required !== false) required++;
+    const item = byQuestion.get(cell.questionId);
+    const value = item ? answerValue(item) : null;
+    if (!item || value === null) {
+      if (cell.required !== false) missing++;
+      return '';
+    }
     answers.push(item);
-    return [String(value), measurementUnit(item)].filter(Boolean).join(' ').slice(0, valueLength);
-  }
-  const values = rows.map(({ label, answerQuestionId, noteQuestionId }) => {
-    const answer = read(answerQuestionId);
-    if (!answer) missing++;
-    return [label, answer, read(noteQuestionId)];
-  });
-  return { values, answers, missing };
+    return includeUnit ? [String(value), measurementUnit(item)].filter(Boolean).join(' ').slice(0, valueLength) : String(value);
+  }));
+  return { values, answers, missing, required };
 }
 
 function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kind: 'answer' | 'measurements' }>): ResolvedBinding {
   const form = sources.records.find(item => item.cell_id === binding.cellId && item.form_id === binding.formId);
   const questionIds = binding.kind === 'measurements' ? binding.questionIds : undefined;
   const checklistRows = binding.kind === 'measurements' ? binding.checklistRows : undefined;
+  const formRows = binding.kind === 'measurements' ? binding.formRows : undefined;
   const answer = binding.kind === 'answer' ? form?.answers.find(item => item.question_id === binding.questionId) : undefined;
   const question = binding.kind === 'answer' ? form?.questions.find(item => item.id === binding.questionId) : undefined;
-  const label = [form?.cell_name, form?.form_name, questionIds || checklistRows ? humanize(binding.field) : question?.label || answer?.label]
+  const label = [form?.cell_name, form?.form_name, questionIds || checklistRows || formRows ? humanize(binding.field) : question?.label || answer?.label]
     .filter(Boolean).join(' · ') || humanize(binding.field);
   const approved = form?.approved;
   const openRecord = approved?.id || form?.latest?.id;
@@ -197,15 +198,19 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
     answers: answers.map(item => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at })),
   });
   const byQuestion = new Map<string, Answer>();
-  if (questionIds || checklistRows) {
+  if (questionIds || checklistRows || formRows) {
     for (const item of form.answers) {
       if (!byQuestion.has(item.question_id)) byQuestion.set(item.question_id, item);
     }
   }
-  if (checklistRows) {
-    const checklist = resolveChecklist(checklistRows, byQuestion);
-    return { ...base, warning, value: checklist.values, references: [reference(checklist.answers)],
-      notice: checklist.missing ? `${checklist.missing} de ${checklistRows.length} itens do checklist sem resposta no registro aprovado.` : undefined };
+  const tableRows = formRows ?? checklistRows?.map(row => [
+    row.label, { questionId: row.answerQuestionId }, { questionId: row.noteQuestionId, required: false },
+  ]);
+  if (tableRows) {
+    const grid = resolveFormTable(tableRows, byQuestion, Boolean(checklistRows));
+    const subject = checklistRows ? 'itens do checklist' : 'campos obrigatórios da tabela';
+    return { ...base, warning, value: grid.values, references: [reference(grid.answers)],
+      notice: grid.missing ? `${grid.missing} de ${grid.required} ${subject} sem resposta no registro aprovado.` : undefined };
   }
   const entries = questionIds
     ? questionIds.flatMap(id => { const item = byQuestion.get(id); return item ? [item] : []; })

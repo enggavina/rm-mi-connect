@@ -180,3 +180,45 @@ test('o checklist mantém a observação na linha do item e usa respostas de uma
     { ...binding, checklistRows: [] },
   ]) assert.equal(projectReportSourcesSchema.safeParse({ ...original, blueprint: { definition, bindings: [invalid] } }).success, false);
 });
+
+test('a lista de materiais mantém cada resposta opcional ou obrigatória em sua coluna de origem', () => {
+  const definition = starterReport('peritagem');
+  const block = definition.layout.schemas[0].find(item => item.name === 'ensaios')!;
+  block.head = ['Item', 'Quantidade', 'Unidade', 'Descrição', 'Código'];
+  block.headWidthPercentages = [10, 15, 15, 40, 20];
+  const entry = (index: number, text: string, type: string, unit: string | null = null) => ({
+    id: id(index + 40), question_id: id(index), label: 'Questão', type, answer: text, items: [],
+    date: null, end_date: null, time: null, unit, updated_at: updated,
+  });
+  const record = {
+    cell_id: id(3), form_id: id(4), cell_name: 'Peritagem', form_name: 'Lista de materiais', questions: [],
+    latest: { id: id(31), status: 'aprovado', updated_at: updated },
+    approved: { id: id(31), status: 'aprovado', updated_at: updated },
+    answers: [entry(23, 'Placa', 'texto_curto'), entry(22, 'un', 'texto_curto'),
+      entry(21, '0', 'numero', 'un'), entry(24, '00142', 'texto_curto')],
+  };
+  const formRows = [
+    ['1', { questionId: id(21) }, { questionId: id(22) }, { questionId: id(23) }, { questionId: id(24) }],
+    ['2', '', '', { questionId: id(25), required: false }, ''],
+  ];
+  const binding = { kind: 'measurements', field: 'ensaios', required: true, cellId: id(3), formId: id(4), formRows };
+  const payload = { project, model: { id: id(2), title: 'Materiais', version: 1, category: 'outro' },
+    blueprint: { definition, bindings: [binding] }, records: [record], photos: [] };
+  const sources = projectReportSourcesSchema.parse(payload);
+  const result = resolveProjectReport(sources, new Map());
+  assert.deepEqual(result.values.ensaios, [['1', '0', 'un', 'Placa', '00142'], ['2', '', '', '', '']]);
+  assert.equal(result.checks[0].state, 'ready');
+  const [reference] = result.references.ensaios;
+  assert.ok(reference.kind === 'form');
+  assert.deepEqual(reference.answers.map(answer => answer.questionId), [id(21), id(22), id(23), id(24)]);
+  const pending = resolveProjectReport({ ...sources, records: [{ ...record, answers: record.answers.slice(0, 2) }] }, new Map());
+  assert.equal(pending.checks[0].state, 'blocked');
+  assert.match(pending.checks[0].message, /2 de 4 campos/);
+  for (const invalid of [
+    [['1', { questionId: id(21) }]],
+    [['1', 'texto fixo', '', '', '']],
+    [formRows[0], ['2']],
+  ]) assert.equal(projectReportSourcesSchema.safeParse({ ...payload,
+    blueprint: { definition, bindings: [{ ...binding, formRows: invalid }] },
+  }).success, false);
+});

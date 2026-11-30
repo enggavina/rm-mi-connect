@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Schema } from '@pdfme/common';
-import { maxReportTableRows, reportDefinitionSchema, reportTableValue } from './definition';
+import { maxReportTableColumns, maxReportTableRows, reportDefinitionSchema, reportTableValue } from './definition';
 
 export const reportProjectFields = {
   ordem_servico: 'Número da OS', cliente: 'Cliente', equipamento: 'Equipamento',
@@ -22,6 +22,15 @@ const checklistRow = z.object({
 
 export type ReportChecklistRow = z.infer<typeof checklistRow>;
 
+const formTableCell = z.union([z.string().max(8000), z.object({
+  questionId: uuid.toLowerCase(),
+  required: z.boolean().optional(),
+}).strict()]);
+const formTableRows = z.array(z.array(formTableCell).min(1).max(maxReportTableColumns)).min(1).max(maxReportTableRows)
+  .refine(rows => rows.every(row => row.length === rows[0].length)
+    && rows.some(row => row.some(cell => typeof cell !== 'string')));
+export type ReportFormTableCell = z.infer<typeof formTableCell>;
+
 export function isReportAnswerType(type: string | null) {
   return type !== 'subt_tulo' && type !== 'assinatura' && type !== 'foto' && type !== 'foto_antes_depois';
 }
@@ -31,7 +40,8 @@ export const reportBindingSchema = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('answer'), ...answerSource, questionId: uuid }).strict(),
   z.object({ ...base, kind: z.literal('measurements'), ...answerSource, questionIds: measurementQuestions.optional(),
     checklistRows: z.array(checklistRow).min(1).max(maxReportTableRows).optional(),
-  }).strict().refine(binding => !binding.questionIds || !binding.checklistRows),
+    formRows: formTableRows.optional(),
+  }).strict().refine(binding => [binding.questionIds, binding.checklistRows, binding.formRows].filter(Boolean).length <= 1),
   z.object({ ...base, kind: z.literal('photo'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel }).strict(),
   z.object({ ...base, kind: z.literal('gallery'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel,
     selectedOnly: z.boolean().optional() }).strict(),
@@ -55,6 +65,11 @@ export const reportAuthoringSchema = z.object({
       try { reportTableValue(block as Schema, [['Item', 'Resposta', 'Observação']]); }
       catch {
         context.addIssue({ code: 'custom', path: ['bindings'], message: 'Use três colunas de texto para o checklist.' });
+      }
+    } else if (binding.kind === 'measurements' && binding.formRows) {
+      try { reportTableValue(block as Schema, [binding.formRows[0].map(() => 'Texto')]); }
+      catch {
+        context.addIssue({ code: 'custom', path: ['bindings'], message: 'Confira as colunas de texto da tabela de itens.' });
       }
     }
     if (binding.kind === 'comparison' && binding.beforeStage === binding.afterStage) {

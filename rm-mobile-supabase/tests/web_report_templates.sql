@@ -61,7 +61,7 @@ do $$
 declare
   first_id uuid:=pg_temp.report_id(40);second_id uuid:=pg_temp.report_id(41);
   type_id uuid:=pg_temp.report_id(21);draft jsonb;
-  created jsonb;response jsonb;bad jsonb;assignment jsonb;photo_request jsonb;table_source jsonb;checklist_source jsonb;
+  created jsonb;response jsonb;bad jsonb;assignment jsonb;photo_request jsonb;table_source jsonb;checklist_source jsonb;form_table_source jsonb;
 begin
   draft:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"medicao"}]]}}'::jsonb,
     'bindings',jsonb_build_array(jsonb_build_object('field','medicao','kind','answer','required',true,
@@ -110,6 +110,22 @@ begin
   perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',
     jsonb_set(draft,'{bindings,0}',checklist_source||jsonb_build_object('questionIds',table_source->'questionIds')))),'22023');
   perform pg_temp.report_deny(format('select pg_temp.report_call(2,''create'',%L)',created||jsonb_build_object('id',pg_temp.report_id(46),
+    'draft',bad)),'42501');
+  form_table_source:=(table_source-'questionIds')||jsonb_build_object('formRows',jsonb_build_array(
+    jsonb_build_array('1',jsonb_build_object('questionId',pg_temp.report_id(25)),'un',
+      jsonb_build_object('questionId',pg_temp.report_id(23),'required',false),''),
+    jsonb_build_array('2','','','','')));
+  bad:=jsonb_set(draft,'{bindings,0}',form_table_source);
+  perform pg_temp.report_call(1,'create',created||jsonb_build_object('id',pg_temp.report_id(47),'draft',bad));
+  perform pg_temp.report_check(pg_temp.report_call(1,'detail',jsonb_build_object('id',pg_temp.report_id(47)))
+    ->'draft'->'bindings'->0->'formRows'=form_table_source->'formRows','fixed cells, question positions and optional replies are preserved');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',
+    jsonb_set(bad,'{bindings,0,formRows,0,1,questionId}',to_jsonb(pg_temp.report_id(24))))),'42501');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',
+    jsonb_set(bad,'{bindings,0,formRows,1}','["2"]'::jsonb))),'22023');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',
+    jsonb_set(bad,'{bindings,0,formRows}','[["texto fixo"]]'::jsonb))),'22023');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(2,''create'',%L)',created||jsonb_build_object('id',pg_temp.report_id(48),
     'draft',bad)),'42501');
   response:=pg_temp.report_call(1,'publish',jsonb_build_object('id',first_id,'revision',1));
   perform pg_temp.report_check(response->>'version'='1','first publication');

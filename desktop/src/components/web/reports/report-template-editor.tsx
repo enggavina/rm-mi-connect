@@ -17,10 +17,15 @@ const tableFormats = {
   comparison: { head: ['Ponto e legendas', 'Antes', 'Depois'], widths: [42, 29, 29], photos: [1, 2] },
 };
 
-function configureBlock(block: ReportLayoutBlock, binding: ReportBinding | null): ReportLayoutBlock {
+function configureBlock(block: ReportLayoutBlock, binding: ReportBinding | null, columns?: string[]): ReportLayoutBlock {
   if (!binding) return block;
   if (binding.kind !== 'measurements' && binding.kind !== 'gallery' && binding.kind !== 'comparison') {
     return { ...block, readOnly: false };
+  }
+  if (binding.kind === 'measurements' && binding.formRows && columns) {
+    const widths = Array.isArray(block.headWidthPercentages) && block.headWidthPercentages.length === columns.length
+      ? block.headWidthPercentages : columns.map(() => 100 / columns.length);
+    return { ...block, readOnly: false, content: '[]', head: columns, headWidthPercentages: widths, columnStyles: {} };
   }
   const { head, widths, photos } = tableFormats[binding.kind === 'measurements' && binding.checklistRows ? 'checklist' : binding.kind];
   return { ...block, readOnly: false, content: '[]', head, headWidthPercentages: widths,
@@ -52,11 +57,11 @@ export function ReportTemplateEditor({ model, sources }: { model: ReportTemplate
     changeDraft({ definition, bindings: updated.filter(binding => current.has(binding.field)) });
   }
 
-  function bind(name: string, value: ReportBinding | null) {
+  function bind(name: string, value: ReportBinding | null, columns?: string[]) {
     const bindings = draft.bindings.filter(item => item.field !== name);
     if (value) bindings.push(value);
     const layout = draft.definition.layout;
-    const schemas = layout.schemas.map(page => page.map(block => block.name === name ? configureBlock(block, value) : block));
+    const schemas = layout.schemas.map(page => page.map(block => block.name === name ? configureBlock(block, value, columns) : block));
     changeDraft({ definition: { ...draft.definition, layout: { ...layout, schemas } }, bindings });
   }
 
@@ -110,7 +115,7 @@ export function ReportTemplateEditor({ model, sources }: { model: ReportTemplate
       {status && <p className={s.status} role={status.error ? 'alert' : 'status'}>{status.text}</p>}
       <div inert={pending}><ReportLayoutEditor value={draft.definition} onChange={changeLayout} fieldEditor={block => <ReportFieldEditor
         block={block} binding={draft.bindings.find(binding => binding.field === block.name)} names={names} sources={sources}
-        condition={draft.definition.conditions.find(condition => condition.field === block.name)} onBind={value => bind(block.name, value)}
+        condition={draft.definition.conditions.find(condition => condition.field === block.name)} onBind={(value, columns) => bind(block.name, value, columns)}
         onRule={rule => changeDraft({ ...draft, definition: { ...draft.definition,
           conditions: [...draft.definition.conditions.filter(condition => condition.field !== block.name), ...(rule ? [rule] : [])] } })} />} /></div>
     </section>
