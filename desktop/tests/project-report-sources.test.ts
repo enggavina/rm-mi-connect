@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { renderReportPdf } from '../src/server/reports/pdf';
 import { collectReportPhotos, maxReportSourceBytes, projectReportSourcesSchema, ReportSourceLimitError, resolveProjectReport } from '../src/server/reports/project-sources';
-import { maxReportPhotoBytes, prepareReportPhoto, reportPhotoByteBudget } from '../src/server/reports/photo-content';
+import { maxReportPhotoBytes, maxReportPhotoSourceBytes, prepareReportPhoto, reportPhotoByteBudget } from '../src/server/reports/photo-content';
 import { starterReport } from '../src/server/reports/starter-templates';
 
 const id = (value: number) => `14000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
@@ -220,6 +220,29 @@ test('uma foto que já cabe conserva os bytes e o limite de renderização conti
   });
   await assert.rejects(prepareReportPhoto(input, 'image/png', 32), ReportSourceLimitError);
   assert.equal(await prepareReportPhoto(Buffer.from('texto'), 'image/png'), null);
+});
+
+test('o JPEG de origem acima de 2 MiB entra no orçamento do PDF sem perder o hash do original', async () => {
+  const width = 2400;
+  const height = 1600;
+  const pixels = Buffer.alloc(width * height * 3);
+  let seed = 0x16b96a53;
+  for (let i = 0; i < pixels.length; i++) {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    pixels[i] = seed & 0xff;
+  }
+  const original = await sharp(pixels, { raw: { width, height, channels: 3 } }).jpeg({ quality: 94 }).toBuffer();
+  assert.ok(original.length > maxReportPhotoBytes && original.length <= maxReportPhotoSourceBytes);
+  const budget = reportPhotoByteBudget(16);
+  const photo = await prepareReportPhoto(original, 'image/jpeg', budget);
+  assert.ok(photo?.renderedSha256);
+  const rendered = Buffer.from(photo.image.split(',')[1], 'base64');
+  assert.ok(rendered.length <= budget && rendered.length < original.length);
+  assert.equal(photo.sha256, createHash('sha256').update(original).digest('hex'));
+  assert.equal(photo.renderedSha256, createHash('sha256').update(rendered).digest('hex'));
+  assert.equal(await prepareReportPhoto(Buffer.alloc(maxReportPhotoSourceBytes + 1), 'image/jpeg'), null);
 });
 
 test('um JPEG legado com bytes após o fim da imagem retém a origem e gera um JPEG limpo para o PDF', async () => {

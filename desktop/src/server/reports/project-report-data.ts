@@ -8,7 +8,7 @@ import { WorkshopContextError } from '@/server/web/workshop-context';
 import { isNativeWorkshopMediaPath, relayLegacyWorkshopImage, resolveWorkshopMedia, workshopMediaTarget } from '@/server/web/workshop-media';
 import { ReportCatalogError, reportCatalogEnabled } from './catalog';
 import { reportDatabase } from './database';
-import { maxReportPhotoBytes, prepareReportPhoto, reportPhotoByteBudget } from './photo-content';
+import { maxReportPhotoSourceBytes, prepareReportPhoto, reportPhotoByteBudget } from './photo-content';
 import { collectReportPhotos, maxReportPhotos, maxReportSourceBytes, projectReportListSchema, projectReportSourcesSchema, resolveProjectReport,
   ReportSourceLimitError, type ReportPhotoContent } from './project-sources';
 
@@ -102,7 +102,7 @@ export async function readReportPhoto(access: ReportAccess, raw: unknown, signal
         const { value, done } = await reader.read();
         if (done) break;
         size += value.length;
-        if (size > maxReportPhotoBytes) return null;
+        if (size > maxReportPhotoSourceBytes) return null;
         chunks.push(value);
       }
     } finally {

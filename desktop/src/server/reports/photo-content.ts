@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { maxReportSourceBytes, ReportSourceLimitError, type ReportPhotoContent } from './project-sources';
 
 export const maxReportPhotoBytes = 2 * 1024 * 1024;
+export const maxReportPhotoSourceBytes = 4 * 1024 * 1024;
 const maxPixels = 16_000_000;
 const captionAndTextBudget = 1024 * 1024;
 const jpegEnd = Buffer.from([0xff, 0xd9]);
@@ -16,7 +17,8 @@ export function reportPhotoByteBudget(count: number) {
 
 export async function prepareReportPhoto(bytes: Buffer, mime: 'image/png' | 'image/jpeg', maximumBytes = maxReportPhotoBytes,
   signal?: AbortSignal): Promise<ReportPhotoContent | null> {
-  if (bytes.length > maxReportPhotoBytes) return null;
+  if (bytes.length > maxReportPhotoSourceBytes) return null;
+  const budget = Math.min(maximumBytes, maxReportPhotoBytes);
   const pdf = await PDFDocument.create();
   const jpegHasTrailer = mime === 'image/jpeg' && !bytes.subarray(-2).equals(jpegEnd);
   if (mime === 'image/png') {
@@ -34,7 +36,7 @@ export async function prepareReportPhoto(bytes: Buffer, mime: 'image/png' | 'ima
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   let rendered = bytes;
   // Legacy cameras can append data after the JPEG image. Decode it through Sharp for the PDF and retain the source hash.
-  if (jpegHasTrailer || bytes.length > maximumBytes) {
+  if (jpegHasTrailer || bytes.length > budget) {
     for (const [pixels, quality] of [[1600, 90], [1200, 88], [960, 86], [800, 84]]) {
       const image = sharp(bytes, { limitInputPixels: maxPixels }).autoOrient()
         .resize({ width: pixels, height: pixels, fit: 'inside', withoutEnlargement: true });
@@ -42,9 +44,9 @@ export async function prepareReportPhoto(bytes: Buffer, mime: 'image/png' | 'ima
         ? image.png({ compressionLevel: 9 })
         : image.jpeg({ quality, chromaSubsampling: '4:4:4' })).toBuffer();
       signal?.throwIfAborted();
-      if (rendered.length <= maximumBytes) break;
+      if (rendered.length <= budget) break;
     }
-    if (rendered.length > maximumBytes) throw new ReportSourceLimitError();
+    if (rendered.length > budget) throw new ReportSourceLimitError();
   }
   return { image: `data:${mime};base64,${rendered.toString('base64')}`, sha256,
     ...(rendered === bytes ? {} : { renderedSha256: createHash('sha256').update(rendered).digest('hex') }) };
