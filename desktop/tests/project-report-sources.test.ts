@@ -30,6 +30,43 @@ async function photoAssets(photos: readonly { id: string }[]) {
   return new Map(pairs);
 }
 
+test('a relação Ip/In preserva respostas inequívocas e bloqueia correntes e valores ambíguos', () => {
+  const definition = starterReport('peritagem');
+  definition.conditions = [];
+  const approved = { id: id(31), status: 'aprovado', updated_at: updated };
+  const binding = { kind: 'answer' as const, field: 'parecer', cellId: id(3), formId: id(4), questionId: id(20),
+    valueFormat: 'ratio' as const, required: false };
+  const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Placa', version: 1, category: 'outro' },
+    blueprint: { definition, bindings: [binding] }, photos: [],
+    records: [{ cell_id: id(3), form_id: id(4), cell_name: 'Placa', form_name: 'Dados', latest: approved, approved, questions: [],
+      answers: [{ id: id(51), question_id: id(20), label: 'Ip/In', type: 'texto_curto', answer: '6,4', items: [],
+        date: null, end_date: null, time: null, unit: 'amperes', updated_at: updated }] }] });
+  const [record] = sources.records;
+  const [answer] = record.answers;
+  const render = (value: string, unit: string | null) => resolveProjectReport({ ...sources,
+    records: [{ ...record, answers: [{ ...answer, answer: value, unit }] }] }, new Map());
+
+  for (const [value, unit] of [['6,4 x', 'amperes'], ['6.4:1', 'amperes'], ['6,4', null], ['N/A', 'amperes']] as const) {
+    const result = render(value, unit);
+    assert.equal(result.values.parecer, value);
+    assert.equal(result.checks[0].state, 'ready');
+  }
+  for (const [value, unit] of [['6,4', 'amperes'], ['65 A', null], ['0 x', null], ['-6', null]] as const) {
+    const result = render(value, unit);
+    assert.equal(result.values.parecer, null);
+    assert.equal(result.checks[0].state, 'blocked');
+    assert.match(result.checks[0].message, /confi|relaç/i);
+    const [source] = result.references.parecer;
+    assert.ok(source.kind === 'form');
+    assert.equal(source.id, approved.id);
+    assert.deepEqual(source.answers.map(item => item.id), [answer.id]);
+  }
+  assert.equal(render('', 'amperes').checks[0].state, 'warning');
+  const previous = resolveProjectReport({ ...sources, blueprint: { definition, bindings: [{ ...binding, valueFormat: undefined }] } }, new Map());
+  assert.equal(previous.values.parecer, '6,4');
+  assert.equal(previous.checks[0].state, 'ready');
+});
+
 test('o comparativo usa pares distintos e recusa completar pares com fotos de outra OS', async () => {
   const definition = starterReport('comparativo');
   const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Antes e depois', version: 2, category: 'comparativo' },

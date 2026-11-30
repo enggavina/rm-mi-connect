@@ -164,6 +164,15 @@ function decimalInUnit(answer: Answer | undefined, unit: string) {
   return Number.isFinite(number) ? number : null;
 }
 
+function isDimensionlessRatio(value: string | number, unit: string | null) {
+  const text = String(value);
+  if (/^(?:n\s*[/.-]?\s*a\.?|n[aã]o se aplica)$/iu.test(text)) return true;
+  const match = /^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(x|×|:\s*1)?$/iu.exec(text);
+  if (!match || (!match[2] && unit?.trim())) return false;
+  const ratio = Number(match[1].replace(',', '.'));
+  return Number.isFinite(ratio) && ratio > 0;
+}
+
 function formatCalculation(value: number, digits: number, unit: string) {
   if (!Number.isFinite(value) || value >= 1e21) return null;
   const scale = 10 ** digits;
@@ -249,6 +258,13 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
     reviewedAt: approved.reviewed_at ?? null,
     answers: answers.map(item => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at })),
   });
+  if (binding.kind === 'answer' && binding.valueFormat === 'ratio' && answer) {
+    const value = answerValue(answer);
+    if (value !== null && !isDimensionlessRatio(value, answer.unit)) {
+      return { ...base, warning, value: null, required: true, references: [reference([answer])],
+        notice: 'A resposta não identifica uma relação sem unidade. Confira o registro aprovado com a placa do equipamento.' };
+    }
+  }
   const byQuestion = new Map<string, Answer>();
   if (questionIds || checklistRows || formRows) {
     for (const item of form.answers) {

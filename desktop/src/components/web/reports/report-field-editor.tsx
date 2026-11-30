@@ -79,7 +79,8 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
     const scoped = cell ? { cellId: cell } : {};
     const photo = { ...basic, ...scoped, title: blank(data.get('title')) };
     const input = kind === 'project' ? { ...basic, key: data.get('key') }
-      : kind === 'answer' ? { ...basic, cellId: cell, formId: form, questionId: data.get('question') }
+      : kind === 'answer' ? { ...basic, cellId: cell, formId: form, questionId: data.get('question'),
+        valueFormat: blank(data.get('answerFormat')) }
       : kind === 'checklist' ? { ...basic, kind: 'measurements', cellId: cell, formId: form, checklistRows }
       : kind === 'formTable' ? { ...basic, kind: 'measurements', cellId: cell, formId: form, formRows }
       : kind === 'measurements' ? { ...basic, cellId: cell, formId: form, questionIds: selectMeasurements ? measurementQuestions : undefined }
@@ -131,6 +132,11 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
       {kind === 'answer' && <label>Pergunta<select name="question" required value={question} onChange={event => setQuestion(event.target.value)}>
         <option value="">Selecione</option>
         {questions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>}
+      {kind === 'answer' && <label>Formato da resposta<select name="answerFormat"
+        defaultValue={binding?.kind === 'answer' ? binding.valueFormat ?? '' : ''}>
+        <option value="">Resposta original</option>
+        <option value="ratio">Relação sem unidade (ex.: Ip/In)</option>
       </select></label>}
       {kind === 'measurements' && form && <>
         <label className={s.checkbox}><input type="checkbox" checked={selectMeasurements}
