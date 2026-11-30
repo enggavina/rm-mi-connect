@@ -230,9 +230,11 @@ export function loadBrowserProjectPhotoEntry(path: ActivityPath) {
 }
 
 export function submitBrowserProjectPhoto(path: ActivityPath, request: Request) {
-  return readBrowserOperation(async (scope, deviceToken) => {
+  return readBrowserOperation(async () => {
     const parsed = await readBrowserPhotoRequest(request);
     if (parsed.status !== 'ok') return { status: parsed.status };
+    // The authorization checked before reading the file may expire on a slow connection.
+    const { scope, deviceToken } = await browserAuthority();
     const actor = allocationScope(scope, path.cellId.toLowerCase(), path.projectId.toLowerCase());
     const target = openPhotoProof(parsed.input.proof, actor);
     if (!target) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
