@@ -1296,7 +1296,7 @@
         "templates_docx/dados de placa geral.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "editor_draft_pending_unit_confirmation",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 24,
         "candidates": [
@@ -1307,7 +1307,37 @@
             "has_approved_records_on_classified_equipment": false
           }
         ],
-        "status": "needs_technical_confirmation"
+        "editor_review": {
+          "model_id": "07002ae2-d790-5152-8ed1-bb4e58cb3a21",
+          "workshop": "BMA",
+          "revision": 1,
+          "legacy_fields": 24,
+          "fields_linked_to_approved_form": 23,
+          "fields_linked_to_project": 1,
+          "active_form_equipment_routes": 7,
+          "approved_occurrences": 3,
+          "approved_occurrences_with_effective_type_on_route": 2,
+          "real_technical_previews": 2,
+          "verified_fields_across_previews": 24,
+          "populated_fields_per_preview": [23, 23],
+          "missing_field_per_preview": ["client", "old_project_number"],
+          "import_sha256": "d99f43c9cac24f7bb00da78aea2c98d59151e73d068b9a42e337db98edfd0323",
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
+        "starting_current_review": {
+          "word_and_form_label": "IP/IN",
+          "configured_form_unit": "amperes",
+          "approved_occurrences_with_numeric_or_text_value_other_than_na": 0,
+          "submitted_values_other_than_na": 16,
+          "submitted_numeric_values_without_printed_unit": 15,
+          "submitted_values_with_explicit_ampere_suffix": 0,
+          "submitted_values_with_explicit_ratio_marker": 0,
+          "interpretation": "As duas prévias preservam o N/A registrado. A unidade efetiva do campo aguarda confirmação técnica."
+        },
+        "status": "editor_draft_pending_unit_confirmation"
       }
     },
     {
@@ -1796,6 +1826,25 @@
     "interpretation": "Só a igualdade do arquivo comprova o mesmo original. O catálogo Bubble orienta a migração dos originais confirmados. Versões de mesmo assunto podem mudar fontes e critérios. A contagem de uso operacional depende da seleção real do legado."
   },
   "operational_model_count": null,
+  "report_primary_equipment_type_release": {
+    "migration": "153_rm_report_primary_equipment_type.sql",
+    "web_portal": "https://em-web-production.up.railway.app",
+    "commit": "691f933c6e2a185e546e12e430fb83d2b907754d",
+    "ci_run": 46509413309,
+    "isolated_postgresql_regression_passed": true,
+    "production_rehearsal_rolled_back": true,
+    "production_migration_verified": true,
+    "catalog_preview_and_enqueue_share_rule": true,
+    "order_type_takes_precedence": true,
+    "requires_primary_equipment_of_same_order_and_type_visible_to_workshop": true,
+    "prior_authorization_and_photo_order_preserved": true,
+    "sample_approved_records": 3,
+    "sample_eligible_before": 0,
+    "sample_eligible_after": 2,
+    "sample_original_classifications_preserved": true,
+    "portal_health_http_status": 200,
+    "anonymous_project_report_http_status": 401
+  },
   "legacy_dossier_reconciliation": {
     "date": "2026-11-30",
     "lookup_mode": "Bubble Live data and attachment reads",
