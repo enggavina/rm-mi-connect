@@ -84,8 +84,9 @@ async function readImage(access: ReportAccess, reference: PhotoReference, signal
   return signed ? relayLegacyWorkshopImage(signed, signal) : null;
 }
 
-async function normalizePhoto(access: ReportAccess, photo: PhotoReference, signal: AbortSignal): Promise<ReportPhotoContent | null> {
+export async function readReportPhoto(access: ReportAccess, raw: unknown, signal: AbortSignal): Promise<ReportPhotoContent | null> {
   try {
+    const photo = photoReference.parse(raw);
     const source = await readImage(access, photo, signal);
     if (!source) return null;
     const mime = source.type;
@@ -146,7 +147,7 @@ async function loadProjectReportPhotos(access: ReportAccess, context: ReportCont
   let total = 0;
   for (let offset = 0; offset < references.length; offset += 4) {
     const batch = references.slice(offset, offset + 4);
-    const content = await Promise.all(batch.map(reference => normalizePhoto(access, reference, deadline)));
+    const content = await Promise.all(batch.map(reference => readReportPhoto(access, reference, deadline)));
     if (deadline.aborted) throw new ReportCatalogError(503, 'A conferência de fotos demorou demais. Tente novamente ou restrinja a seleção.');
     content.forEach((photo, index) => {
       if (!photo) return;

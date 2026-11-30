@@ -113,7 +113,7 @@ do $reports$
 declare
   model uuid:=pg_temp.report_id(40);project uuid:=pg_temp.report_id(30);created jsonb;claimed jsonb;
   payload jsonb;job_id uuid;old_lease uuid;operation jsonb;sha text:=repeat('7',64);
-  path text;
+  path text;composition jsonb;dossier_payload jsonb;dossier jsonb;dossier_id uuid;old_document uuid;
 begin
   payload:=jsonb_build_object('modelId',model,'requestId',pg_temp.report_id(80),'digest',repeat('d',64),'version',1,
     'values',jsonb_build_object('medicao',0,'fotos','[]'::jsonb),'sources',jsonb_build_object('medicao',jsonb_build_array(pg_temp.report_id(60))));
@@ -156,6 +156,45 @@ begin
     repeat('9',64),project,'download',operation),'PT404');
   perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,false,%L)',
     repeat('9',64),pg_temp.report_id(31),'download',operation),'PT404');
+  perform pg_temp.report_check(jsonb_array_length(public.rm_sso_project_dossier_sources_v1(repeat('9',64),pg_temp.report_context(1),project,true,true)->'sources')=2,
+    'dossier lists only the issued document and the photo of this OS');
+  composition:=jsonb_build_array(jsonb_build_object('id',job_id,'source','report','updated_at',created->>'completed_at'));
+  perform pg_temp.report_check(
+    public.rm_sso_project_dossier_sources_v1(repeat('9',64),pg_temp.report_context(1),project,true,true,composition)
+      ->'sources'->0->'reference'->>'object_path'=path,'dossier selects the exact revision and private report object');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_dossier_sources_v1(%L,pg_temp.report_context(1),%L,true,true,%L)',
+    repeat('9',64),pg_temp.report_id(31),composition),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_dossier_sources_v1(%L,pg_temp.report_context(2),%L,true,true,%L)',
+    repeat('9',64),project,composition),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_dossier_sources_v1(%L,pg_temp.report_context(1),%L,true,false,%L)',
+    repeat('9',64),project,composition),'PT404');
+  old_document:=job_id;
+  dossier_payload:=jsonb_build_object('requestId',pg_temp.report_id(81),'digest',repeat('b',64),'selection',composition,
+    'manifest',jsonb_build_array((composition->0)||jsonb_build_object('sha256',sha,'mime','application/pdf')),
+    'projectVersion',(select updated_at from public.rm_projetos where id=project));
+  dossier:=public.rm_sso_project_dossier_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,dossier_payload);
+  dossier_id:=(dossier->>'id')::uuid;
+  perform pg_temp.report_check(dossier->>'category'='dossie' and dossier->>'revision'='1' and dossier->>'status'='queued','dossier has independent revision');
+  perform pg_temp.report_check(dossier=public.rm_sso_project_dossier_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',
+    true,true,true,dossier_payload),'dossier submission is idempotent');
+  claimed:=public.rm_report_job_claim_v1();
+  path:=claimed->>'object_path';
+  old_lease:=(claimed->>'lease')::uuid;
+  perform pg_temp.report_check(claimed->>'id'=dossier_id::text and claimed->'definition'='null'::jsonb
+    and claimed->'values'->'manifest'->0->>'id'=old_document::text,'worker receives dossier frozen source manifest');
+  insert into storage.objects(bucket_id,name,metadata,user_metadata,version)
+    values('rm-documentos',path,'{"mimetype":"application/pdf","size":321}',jsonb_build_object('sha256',sha),'dossier fixture');
+  update rm_private.project_report_jobs set lease_until=clock_timestamp()-interval '1 second' where id=dossier_id;
+  claimed:=public.rm_report_job_claim_v1();
+  perform pg_temp.report_check((claimed->>'lease')::uuid<>old_lease and claimed->>'object_path'=path,'dossier is recovered with the same path after interruption');
+  operation:=jsonb_build_object('jobId',dossier_id,'lease',claimed->>'lease','sha256',sha,'bytes',321);
+  dossier:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'finish',true,true,true,operation);
+  perform pg_temp.report_check(dossier->>'status'='succeeded' and dossier=public.rm_sso_project_report_jobs_v1(
+    repeat('9',64),pg_temp.report_context(1),project,'finish',true,true,true,operation),'dossier finalization remains idempotent');
+  perform pg_temp.report_check((select tipo_documento='Dossiê técnico' and documentos_origem_ids=array[old_document]
+    from public.rm_documentos where id=dossier_id),'published dossier points to exact source document');
+  perform pg_temp.report_check(jsonb_array_length(public.rm_sso_project_dossier_sources_v1(repeat('9',64),pg_temp.report_context(1),project,true,true)->'sources')=2,
+    'compiled dossier does not appear as a recursive source');
 end;
 $reports$;
 do $references$

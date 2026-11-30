@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { reportCategories, type reportCategorySchema } from '@/server/reports/authoring';
 import type { ReportCheck } from '@/server/reports/project-sources';
 import type { ReportJob } from '@/server/reports/project-report-jobs';
+import { ProjectDossierPanel } from './project-dossier-panel';
 import type { z } from 'zod';
 
 type Model = { id: string; title: string; category: z.infer<typeof reportCategorySchema>; version: number };
@@ -25,8 +26,8 @@ async function request(endpoint: string, signal: AbortSignal, body?: object) {
   throw new Error(typeof result.error === 'string' ? result.error : 'Não foi possível consultar os relatórios da OS.');
 }
 
-export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssue }: {
-  projectId: string; canManage: boolean; showHistory: boolean; canIssue: boolean;
+export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssue, showDossier }: {
+  projectId: string; canManage: boolean; showHistory: boolean; canIssue: boolean; showDossier: boolean;
 }) {
   const endpoint = `/api/reports/projects/${projectId}`;
   const [models, setModels] = useState<Model[] | null>(null);
@@ -129,7 +130,7 @@ export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssu
     }
   }
 
-  return <section className="panel" aria-labelledby="project-reports-title">
+  return <><section className="panel" aria-labelledby="project-reports-title">
     <div className="panel-header"><h2 id="project-reports-title">Relatórios da OS</h2></div>
     <div className="panel-content">
       {error && <p className="notice error" role="alert">{error}</p>}
@@ -188,7 +189,7 @@ export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssu
         {!!history?.jobs.length && <div className="table-scroll"><table className="data-table">
           <thead><tr><th>Relatório</th><th>Situação</th><th>Arquivo</th></tr></thead>
           <tbody>{history.jobs.map(job => <tr key={job.id}>
-            <td><strong>{job.title}</strong><span className="table-subtitle">Revisão {job.revision} · Modelo v{job.model_version} · {new Date(job.created_at).toLocaleString('pt-BR')}</span></td>
+            <td><strong>{job.title}</strong><span className="table-subtitle">Revisão {job.revision}{job.model_version && ` · Modelo v${job.model_version}`} · {new Date(job.created_at).toLocaleString('pt-BR')}</span></td>
             <td>{jobsStatus[job.status]}{job.error && <span className="table-subtitle">{jobsError[job.error]}</span>}</td>
             <td>{job.document_id && <a className="text-link" href={`${endpoint}/jobs/${job.id}/pdf`}>Abrir PDF</a>}
               {canIssue && job.status === 'failed' && <button type="button" className="button small secondary" disabled={!!jobBusy}
@@ -198,5 +199,10 @@ export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssu
         {history?.next && <button type="button" className="button small secondary" onClick={() => setCursor(history.next)}>Emissões anteriores</button>}
       </div>}
     </div>
-  </section>;
+  </section>
+  {showDossier && canIssue && <ProjectDossierPanel projectId={projectId} onQueued={() => {
+    setCursor(null);
+    setHistoryRefresh(version => version + 1);
+  }} />}
+  </>;
 }

@@ -10,25 +10,32 @@ import { reportCategorySchema } from './authoring';
 import { reportDefinitionSchema } from './definition';
 import { renderReportPdf } from './pdf';
 import { projectReportsEnabled, type ReportAccess } from './project-report-data';
+import { frozenDossierSchema, resolveDossierSelection } from './project-dossier-data';
+import { composeProjectDossier } from './project-dossier-pdf';
 
 const uuid = z.string().uuid();
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const status = z.enum(['queued', 'running', 'failed', 'succeeded']);
 const jobError = z.enum(['access', 'render', 'storage', 'interrupted']);
 export const reportJobSchema = z.object({
-  id: uuid, model_id: uuid, title: z.string(), category: reportCategorySchema, model_version: z.number().int().positive(),
+  id: uuid, model_id: uuid.nullable(), title: z.string(), category: z.union([reportCategorySchema, z.literal('dossie')]),
+  model_version: z.number().int().positive().nullable(),
   revision: z.number().int().positive(), status, created_at: z.string(), completed_at: z.string().nullable(),
   error: jobError.nullable(), sha256: digest.nullable(), document_id: uuid.nullable(),
 });
 export type ReportJob = z.infer<typeof reportJobSchema>;
 const claimedJob = reportJobSchema.extend({
   project: uuid, workshop: uuid, session_hash: digest, lease: uuid, lease_until: z.string(),
-  definition: reportDefinitionSchema,
-  values: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.array(z.string())), z.null()])),
+  definition: reportDefinitionSchema.nullable(), values: z.unknown(),
 });
+const reportValues = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.array(z.string())), z.null()]));
 
 export function reportJobsEnabled() {
   return projectReportsEnabled() && process.env.EM_PROJECT_REPORT_JOBS_ENABLED === 'true';
+}
+
+export function projectDossiersEnabled() {
+  return reportJobsEnabled() && process.env.EM_PROJECT_DOSSIERS_ENABLED === 'true';
 }
 
 export function canIssueProjectReports(access: Pick<ReportAccess, 'sso' | 'profile'>) {
@@ -56,6 +63,26 @@ export async function projectReportJobOperation(access: ReportAccess, project: s
   return result.data as unknown;
 }
 
+export async function projectDossierJobOperation(access: ReportAccess, project: string,
+  operation: 'find' | 'enqueue', data: Record<string, unknown>, expectedWorkshop?: string) {
+  const context = await readSsoWorkshopContext(access.sso);
+  if (expectedWorkshop && context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado.');
+  const result = await adminClient().rpc('rm_sso_project_dossier_jobs_v1', {
+    p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_operation: operation, p_data: data,
+    p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'), p_manage: canIssueProjectReports(access),
+  }).abortSignal(AbortSignal.timeout(20_000));
+  if (result.error) {
+    switch (result.error.code) {
+      case 'PT404': throw new ReportCatalogError(404, 'Uma fonte ou o dossiê está indisponível nesta OS.');
+      case '42501': throw new ReportCatalogError(403, 'A oficina atual não tem acesso à composição do dossiê.');
+      case 'PT409': throw new ReportCatalogError(409, 'As fontes do dossiê mudaram. Confira a composição novamente.');
+      case '22023': throw new ReportCatalogError(400, 'Confira a ordem e a seleção do dossiê.');
+      default: throw new ReportCatalogError(503, 'A fila do dossiê está indisponível.');
+    }
+  }
+  return result.data as unknown;
+}
+
 async function workerAccess(hash: string) {
   const access = await readSsoWebAccessByHash(hash);
   if (access.state !== 'authenticated' || !access.sso || !hasWebCapability(access, 'em.portal.read')
@@ -64,6 +91,26 @@ async function workerAccess(hash: string) {
     throw new ReportCatalogError(403, 'A autorização do pedido de relatório expirou.');
   }
   return { client: access.client, user: access.user, profile: access.profile, sso: access.sso } satisfies ReportAccess;
+}
+
+async function renderClaimedReport(job: z.infer<typeof claimedJob>) {
+  if (job.category !== 'dossie') return renderReportPdf(reportDefinitionSchema.parse(job.definition), reportValues.parse(job.values));
+  const frozen = frozenDossierSchema.parse(job.values);
+  if (frozen.cover.id !== job.project) throw new ReportCatalogError(409, 'A composição pertence a outra OS.');
+  const snapshot = await resolveDossierSelection(await workerAccess(job.session_hash), job.project, frozen.selection,
+    AbortSignal.timeout(65_000), job.workshop);
+  if (snapshot.pending.length || snapshot.manifest.length !== frozen.manifest.length || snapshot.manifest.some((item, index) => {
+    const expected = frozen.manifest[index];
+    return item.id !== expected.id || item.source !== expected.source || item.sha256 !== expected.sha256 || item.mime !== expected.mime;
+  })) {
+    throw new ReportCatalogError(409, 'Uma fonte do dossiê mudou. Confira os documentos e emita uma nova revisão.');
+  }
+  const { os, workshop, client, equipment } = frozen.cover;
+  const rendered = await composeProjectDossier({
+    os: os || job.project, workshop, client: client || 'Cliente não informado', equipment: equipment || 'Equipamento não informado',
+    date: new Date(job.created_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }), revision: job.revision,
+  }, snapshot.parts);
+  return rendered.bytes;
 }
 
 export async function processProjectReportJob() {
@@ -81,7 +128,7 @@ export async function processProjectReportJob() {
     let receipt = await findStoredProjectReport(job.project, job.id);
     if (!receipt) {
       phase = 'render';
-      const pdf = await renderReportPdf(job.definition, job.values);
+      const pdf = await renderClaimedReport(job);
       phase = 'access';
       await verify();
       phase = 'storage';
@@ -92,10 +139,12 @@ export async function processProjectReportJob() {
     phase = 'storage';
     await projectReportJobOperation(access, job.project, 'finish', { ...key, ...receipt }, job.workshop);
   } catch (failure) {
-    const unauthorized = (failure instanceof ReportCatalogError || failure instanceof CorporateAuthError || failure instanceof WorkshopContextError)
-      && [401, 403, 404].includes(failure.status);
+    const statusCode = failure instanceof ReportCatalogError || failure instanceof CorporateAuthError || failure instanceof WorkshopContextError
+      ? failure.status : null;
+    const unauthorized = statusCode !== null && [401, 403, 404].includes(statusCode);
+    const invalidLayout = phase === 'render' && (statusCode === null || statusCode < 500);
     const result = await db.rpc('rm_report_job_fail_v1', {
-      p_job: job.id, p_lease: job.lease, p_error: unauthorized ? 'access' : phase, p_permanent: unauthorized || phase === 'render',
+      p_job: job.id, p_lease: job.lease, p_error: unauthorized ? 'access' : phase, p_permanent: unauthorized || invalidLayout,
     }).abortSignal(AbortSignal.timeout(15_000));
     if (result.error) throw new Error('Report queue failure acknowledgement unavailable');
   }
