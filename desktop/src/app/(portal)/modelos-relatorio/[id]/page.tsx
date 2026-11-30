@@ -4,22 +4,19 @@ import { z } from 'zod';
 import { PageHeading } from '@/components/web/ui';
 import { ReportTemplateEditor } from '@/components/web/reports/report-template-editor';
 import { CreateReportTemplate } from '@/components/web/reports/report-catalog-client';
-import { reportCategories, reportSourcesSchema, reportTemplateDetailSchema } from '@/server/reports/authoring';
-import { reportCatalogAccess, reportCatalogOperation } from '@/server/reports/catalog';
+import { reportCategories } from '@/server/reports/authoring';
+import { readReportTemplateEditor, reportCatalogAccess } from '@/server/reports/catalog';
 import { reportPageFailure } from '@/server/reports/pages';
 
 export default async function ReportTemplatePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) notFound();
   const session = await reportCatalogAccess().catch(reportPageFailure);
-  const [model, sources] = await Promise.all([
-    reportCatalogOperation(session, 'detail', { id }).then(reportTemplateDetailSchema.parse),
-    reportCatalogOperation(session, 'sources').then(reportSourcesSchema.parse),
-  ]).catch(reportPageFailure);
+  const { model, sources, workshopCode } = await readReportTemplateEditor(session, id).catch(reportPageFailure);
 
   return <>
     <Link className="back-link" href="/modelos-relatorio">Modelos de relatório</Link>
-    <PageHeading title={model.title} description={reportCategories[model.category]} />
+    <PageHeading title={model.title} eyebrow={`OFICINA ${workshopCode}`} description={reportCategories[model.category]} />
     <ReportTemplateEditor key={model.id} model={model} sources={sources} />
     <section className="panel" aria-label="Duplicar o modelo"><div className="panel-header"><h2>Duplicar modelo</h2></div>
       <div className="panel-content"><CreateReportTemplate source={{ id: model.id, title: model.title }} /></div>
