@@ -1671,6 +1671,28 @@
     "pilot_models_accepted_by_engineering": 0,
     "status": "awaiting_authenticated_bma_admin_session"
   },
+  "report_source_receipt_release": {
+    "date": "2026-11-30",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "commit": "5ae024f200a5cc3cb8e54ef503994c99dd54ca58",
+    "railway_deployment": "08ca56a2-99f1-469d-abf7-b8125f018461",
+    "railway_status": "SUCCESS",
+    "supabase_migration": 149,
+    "supabase_migration_sha256": "d00d81f432f1129b090cb26a9459d3d6386dee884d955b2dea0e11bb47da720e",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46488839955",
+    "web_tests_passed": 770,
+    "postgres_isolated_tests_passed": true,
+    "previous_pdf_and_receipt_preserved_on_reissue": true,
+    "dossier_receipt_records_original_source_revision_and_sha256": true,
+    "receipt_rejects_other_project_office_and_missing_source_permissions": true,
+    "health_http": 200,
+    "anonymous_receipt_http": 401,
+    "anonymous_pdf_http": 401,
+    "pilot_models_expected": 3,
+    "pilot_models_in_production": 0,
+    "pilot_models_published": 0,
+    "pilot_models_accepted_by_engineering": 0
+  },
   "report_photo_budget_and_workshop_release": {
     "date": "2026-11-30",
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
