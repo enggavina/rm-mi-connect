@@ -14,7 +14,7 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 06 | Busca e status (`projetos.tsx`) | Lista sem pesquisa e filtros | Lista da célula · pesquisar OS, cliente ou equipamento e filtrar status, inclusive aprovações pendentes |
 | 07 | Abrir projeto por QR (`projetos.tsx`) | Ausente | Lista da célula · usar câmera ou digitar código e exigir projeto elegível nesta célula |
 | 08 | Foto frontal e histórico (`projetos.tsx`) | Ausentes no cartão | Cartão da lista · ampliar foto frontal, ver histórico de aprovações e abrir comentários |
-| 09 | Alterar status (`projetos.tsx`) | Status somente leitura | Cartão da lista · aplicar opções e pré-requisitos do Android, reusar o protocolo e exibir o novo status |
+| 09 | Alterar status (`projetos.tsx`, `cell-status-action.tsx`) | Status somente leitura | `operation-cell-status.tsx` e subrota `status` · buscar as opções, cancelar, conferir os pré-requisitos, reusar o protocolo e exibir o novo status |
 | 10 | Resumo e navegação (`projeto.tsx`) | Resumo básico e formulários na mesma página | Detalhe do projeto · dados da célula, progresso de fotos e cartões para todas as atividades |
 | 11 | Informações (`informacoes-projeto.tsx`) | Cliente e descrição | Subrota `informacoes` · identificação, datas, dados elétricos, construção e execução por célula |
 | 12 | Apontamentos (`execucao.tsx`) | Ausentes | Subrota de execução · iniciar, pausar, retomar e encerrar, com histórico e regras de concorrência |
@@ -60,4 +60,14 @@ Os cenários **08 e 24** foram publicados em 30/11/2026 no commit `dc08f1bdc6f9c
 
 O formulário de comentários usa a identidade da sessão e o protocolo do Android. A interface exibe a confirmação do servidor e, se a resposta se perder, reenvia o mesmo texto com o mesmo protocolo enquanto a página permanece aberta. O PostgreSQL isolado confirmou uma única gravação em cada uma das duas oficinas, com a autoria original e leitura no dossiê administrativo da oficina. O Chromium passou em 17 verificações com duas oficinas simuladas, incluindo a foto em tamanho original, as recusas cruzadas e o acesso de um segundo operador autorizado ao comentário. Passaram 748 testes web, o CI web e Android e nove verificações públicas em produção. As verificações autenticadas com dados reais continuam no roteiro integral.
 
-O progresso publicado é de **9 de 27 cenários (33,3%)**. A próxima prioridade é o cenário **09**, alterar o status da célula. A prova isolada confirmou que finalizar pode remover a alocação da lista e que o protocolo original ainda retorna o comprovante nesse caso. O web precisa manter esse reenvio disponível e conferir formulários e fotos obrigatórias antes da finalização.
+Ao fim da entrega de foto, histórico e comentários, **9 de 27 cenários (33,3%)** estavam publicados.
+
+## Alteração de status da célula
+
+O cenário **09** foi publicado em 30/11/2026 no commit `75d7ce9e714a1c332e21537e4e0bf1520f840523`, implantação Railway `5d5c4732-7cbd-4168-a181-c715b9f26719` com estado `SUCCESS`. No cartão do projeto, o ícone de edição abre a tela de status. A seleção em tela cheia oferece as doze opções do Android, busca e cancelamento. Ao escolher **Finalizado**, a tela consulta formulários e fotos obrigatórias da alocação. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46453371378)
+
+A gravação usa o RPC do Android e só confirma após receber o comprovante da alocação, do projeto, da oficina e do operador. A tentativa mantém o protocolo enquanto a lista permanece aberta, inclusive se a finalização já tiver retirado o cartão do catálogo. A retentativa exige a permissão atual sobre a célula. Arquivos principais em `src/app/operacao/operation-cell-status.tsx`, `src/server/operation/cell-status.ts` e `src/server/operation/session.ts`.
+
+Passaram 751 testes web, o CI web e Android, 24 verificações no Chromium em celular e tablet e dez verificações públicas em produção. O PostgreSQL isolado confirmou nas duas oficinas o bloqueio por requisitos pendentes, uma única alteração por protocolo, a autoria e a visibilidade do status no Planejamento da oficina de origem. A homologação autenticada com o APK e dados reais continua no roteiro integral.
+
+O progresso publicado é de **10 de 27 cenários (37,0%)**. A próxima prioridade é ampliar **Informações do projeto** e o resumo da célula. O ensaio isolado confirmou que o catálogo do Android já fornece identificação, datas, equipamento vinculado e execução. Também confirmou as fontes da nota fiscal e dos anexos e a recusa da assinatura de arquivos de outra oficina, para a futura tela de documentos.
