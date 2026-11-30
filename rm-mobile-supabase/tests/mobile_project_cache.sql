@@ -203,9 +203,10 @@ declare
  choice text; expected text; allowed jsonb;
  operation constant text:='rm_transition_stage_approval_v1';
 begin
- perform pg_temp.mc_check(not has_function_privilege('authenticated','public.rm_online_stage_approvals_v1(uuid,uuid,text,jsonb,uuid,uuid)','execute')
+ perform pg_temp.mc_check(not has_function_privilege('authenticated','public.rm_online_stage_approvals_v1(uuid,uuid,text,jsonb,uuid,uuid,boolean)','execute')
   and not has_function_privilege('anon','public.rm_authorize_online_stage_approval_v1(uuid,uuid,text,jsonb,uuid,uuid,uuid,uuid,jsonb)','execute'),
   'a consulta e a emissão da autorização são exclusivas do servidor');
+ update public.rm_registros_formulario set status='direcionado' where id in(pg_temp.mc_id(721),pg_temp.mc_id(722));
  for office in 1..2 loop
   project:=pg_temp.mc_id(300+office); cell:=pg_temp.mc_id(100+office);
   allocation:=pg_temp.mc_id(400+office); actor:=pg_temp.mc_id(40+office);
@@ -215,6 +216,12 @@ begin
   if office=2 then
    update public.rm_users set perfil_assinante=array['aprovador']::public.rm_perfil_assinante_enum[] where id=actor;
   end if;
+  snapshot:=public.rm_online_stage_approvals_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+   pg_temp.mc_context(office),cell,project,true);
+  perform pg_temp.mc_check(snapshot->>'formCount'='1' and (snapshot->>'revisions')::int=2-office
+   and not snapshot?|'{"history","stages","answers"}'::text[], 'o resumo retorna somente a contagem da alocação');
+  perform pg_temp.mc_check(public.rm_online_stage_approvals_v1(pg_temp.mc_id(13-office),pg_temp.mc_id(23-office),repeat((3-office)::text,64),
+   pg_temp.mc_context(3-office),cell,project,true) is null,'a contagem não atravessa oficinas');
   for step in 1..2 loop
    stage:=pg_temp.mc_id(920+10*office+step);
    choice:=case when step=1 then 'liberar' when office=1 then 'retornar' else 'aprovar' end;

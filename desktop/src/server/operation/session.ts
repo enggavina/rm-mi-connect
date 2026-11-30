@@ -15,11 +15,11 @@ import { operationCellCatalogPage, type OperationCell } from './browser-catalog'
 import { approvalsTimeline, commentTarget, commentTimeline, confirmedComment, issueCommentProof, matchesCommentProof,
   type CommentSubmission } from './project-activity';
 import { cellStatusRequirements, confirmsCellStatus, issueStatusProof, readStatusProof, type CellStatusSubmission } from './cell-status';
-import { operationFormCounts, operationProjectInformation, operationProjectSummary, projectText, readProjectContext } from './project-information';
+import { operationProjectInformation, operationProjectSummary, projectText, readProjectContext } from './project-information';
 import { projectDocuments, projectGallery, requiredProjectPhotoSlots, type GalleryType } from './project-library';
 import { browserPhotoUpload, confirmedBrowserPhoto, issuePhotoProof, openPhotoProof, readBrowserPhotoRequest } from './browser-photo';
 import { confirmedExecution, executionEntry, matchesExecutionProof, type ExecutionPath, type ExecutionSubmission } from './project-execution';
-import { confirmedStageApproval, readStageApprovalProof, stageApprovalEntry, type StageApprovalSubmission } from './stage-approvals';
+import { confirmedStageApproval, readStageApprovalProof, stageApprovalEntry, summaryFormCounts, type StageApprovalSubmission } from './stage-approvals';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -190,6 +190,15 @@ export function loadBrowserStageApprovals(path: ActivityPath) {
   });
 }
 
+async function readBrowserFormCounts(scope: OperationScope, path: ActivityPath) {
+  const target = allocationScope(scope, path.cellId.toLowerCase(), path.projectId.toLowerCase());
+  const { data, error } = await operationClient(true).rpc('rm_online_stage_approvals_v1', {
+    ...scope, p_cell_id: target.cell, p_project_id: target.project, p_summary: true,
+  });
+  if (error) checkCatalogError(error);
+  return data === null ? null : summaryFormCounts(data, target);
+}
+
 export function submitBrowserStageApproval(path: ActivityPath, input: StageApprovalSubmission) {
   return readBrowserOperation(async (scope, token) => {
     const target = allocationScope(scope, path.cellId.toLowerCase(), path.projectId.toLowerCase());
@@ -216,10 +225,10 @@ export function loadBrowserProjectSummary(path: ActivityPath) {
       throw error;
     };
     const [detail, gallery, forms] = await Promise.all([readProjectSection(scope, path, 'project'),
-      readProjectSection(scope, path, 'gallery').catch(optional), readProjectSection(scope, path, 'forms').catch(optional)]);
+      readProjectSection(scope, path, 'gallery').catch(optional), readBrowserFormCounts(scope, path).catch(optional)]);
     if (!detail) return null;
     const photos = gallery ? projectGallery(gallery) : null;
-    return { ...operationProjectSummary(detail), ...(forms ? operationFormCounts(forms) : { revisions: null }),
+    return { ...operationProjectSummary(detail), ...(forms ?? { revisions: null }),
       photoProgress: photos && { required: photos.required, confirmed: photos.confirmed, total: photos.photos.length } };
   });
 }

@@ -3,7 +3,7 @@ set local lock_timeout='5s';
 set local statement_timeout='60s';
 
 create function public.rm_online_stage_approvals_v1(p_auth_user_id uuid,p_session_id uuid,p_operator_token text,
- p_workshop_context jsonb,p_cell_id uuid,p_project_id uuid) returns jsonb
+ p_workshop_context jsonb,p_cell_id uuid,p_project_id uuid,p_summary boolean default false) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare
  actor public.rm_users;
@@ -29,6 +29,19 @@ begin
  select * into cell from public.rm_celulas where id=p_cell_id;
  available:=allocation.visibilidade and not allocation.retirada and project.data_real_de_entrega is null
   and project.status_pcp is distinct from 'cancelado' and project.status_pcp is distinct from 'finalizando_para_faturar';
+
+ if p_summary then
+  if not available then return null;end if;
+  -- The project card needs counts without questions, individual answers or approval history.
+  with models as materialized (
+   select f.id from public.rm_forms f where f.id=any(allocation.forms_ids)
+    and rm_private.workshop_read_visible_v1('form_model',f.id,office)
+  )
+  select jsonb_build_object('workshopId',office,'operatorId',actor.id,'projectId',project.id,'cellId',cell.id,
+   'formCount',(select count(*) from models),'revisions',(select count(*) from public.rm_registros_formulario r join models m on m.id=r.form_id
+    where r.projeto_id=project.id and r.celula_id=cell.id and r.status='direcionado')) into output;
+  return output;
+ end if;
 
  select coalesce(jsonb_agg(jsonb_build_object('id',l.id,'status',l.status_aprovacao,'at',coalesce(l.data_aprovacao,l.created_at),
   'author',u.nome) order by coalesce(l.data_aprovacao,l.created_at) desc,l.id desc),'[]'::jsonb)
@@ -62,8 +75,8 @@ begin
  return output;
 end
 $$;
-revoke all on function public.rm_online_stage_approvals_v1(uuid,uuid,text,jsonb,uuid,uuid) from public,anon,authenticated,service_role;
-grant execute on function public.rm_online_stage_approvals_v1(uuid,uuid,text,jsonb,uuid,uuid) to service_role;
+revoke all on function public.rm_online_stage_approvals_v1(uuid,uuid,text,jsonb,uuid,uuid,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.rm_online_stage_approvals_v1(uuid,uuid,text,jsonb,uuid,uuid,boolean) to service_role;
 
 -- Use the Android mutation and its receipts. Verify the browser's current path
 -- and choices at permit issuance, including when a confirmed decision hid the stage.
