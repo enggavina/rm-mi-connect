@@ -206,6 +206,28 @@ begin
 end;
 $occurrence$;
 reset role;
+
+insert into public.rm_equipamentos(id,projeto_id,tipo_equipamento_id) values
+  (pg_temp.report_id(201),pg_temp.report_id(30),pg_temp.report_id(21)),
+  (pg_temp.report_id(202),pg_temp.report_id(31),pg_temp.report_id(21));
+update public.rm_projetos set tipo_equipamento_id=null,equipamento_id=pg_temp.report_id(201)
+  where id=pg_temp.report_id(30);
+update public.rm_projetos set tipo_equipamento_id=null where id=pg_temp.report_id(31);
+select pg_temp.report_check(
+  public.rm_sso_project_report_sources_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),null,false,false)->'models'
+    @> jsonb_build_array(jsonb_build_object('id',pg_temp.report_id(40))),
+  'legacy OS with an explicit primary equipment finds its assigned models');
+select pg_temp.report_check(
+  pg_temp.report_occurrence(1,30,32,40)->'records'->0->'approved'->>'id'=pg_temp.report_id(32)::text,
+  'existing exact occurrence can preview a model assigned through the primary equipment');
+select pg_temp.report_check(
+  public.rm_sso_project_report_sources_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(31),null,false,false)->'models'='[]'::jsonb,
+  'an equipment without the explicit OS pointer cannot select a report type');
+select pg_temp.report_check(
+  rm_private.report_effective_equipment_type_v1(pg_temp.report_id(22),pg_temp.report_id(21),pg_temp.report_id(1))=pg_temp.report_id(22)
+  and rm_private.report_effective_equipment_type_v1(null,pg_temp.report_id(21),pg_temp.report_id(2)) is null,
+  'OS classification wins and a fallback type outside the workshop is unavailable');
+
 do $reports$
 declare
   model uuid:=pg_temp.report_id(40);project uuid:=pg_temp.report_id(30);created jsonb;claimed jsonb;
@@ -217,7 +239,7 @@ begin
     'values',jsonb_build_object('medicao',0,'fotos','[]'::jsonb),'sources',jsonb_build_object('medicao',jsonb_build_array(pg_temp.report_id(60))));
   created:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,payload);
   job_id:=(created->>'id')::uuid;
-  perform pg_temp.report_check(created->>'status'='queued','job is persisted before execution');
+  perform pg_temp.report_check(created->>'status'='queued','job is persisted for the type of the primary equipment');
   perform pg_temp.report_deny(format('select public.rm_sso_project_report_receipt_v1(%L,pg_temp.report_context(1),%L,%L,true,true)',
     repeat('9',64),project,job_id),'PT404');
   perform pg_temp.report_check(created=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,payload),'replay same logical job');
