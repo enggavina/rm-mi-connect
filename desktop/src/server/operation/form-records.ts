@@ -1,0 +1,199 @@
+import { z } from 'zod';
+import { onlineQuestionKind } from '../../shared/online-form';
+import { openSso, sealSso } from '../web/sso-crypto';
+import { projectActivityPath, projectAllocationBinding } from './project-activity';
+import { projectText, readProjectContext } from './project-information';
+import type { OperationProjectDetail, OperationProjectRow as Row } from './project-cache';
+
+export const formRecordPath = projectActivityPath.extend({ recordId: z.uuid() });
+export type FormRecordPath = z.infer<typeof formRecordPath>;
+const uuid = z.uuid();
+const id = (value: unknown) => uuid.safeParse(value).data;
+const text = (value: unknown) => projectText(value) ?? null;
+const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+const indexed = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+function recordHeader(row: Row) {
+  return { id: row.id, formId: id(row.form_id), title: text(row.descricao), code: text(row.codigo_text),
+    number: text(row.numero_projeto_rm), status: text(row.status), at: text(row.created_at) ?? row.updated_at,
+    reviewNote: text(row.parecer) ?? (strings(row.observacao_list).join('\n') || null) };
+}
+
+export function formCatalog(detail: OperationProjectDetail) {
+  const { allocation, title, cell, cellId, projectId } = readProjectContext(detail);
+  const assigned = new Set(strings(allocation.forms_ids));
+  const models = new Map(detail.tables.rm_forms?.filter(row => assigned.has(row.id)).map(row => [row.id, row]));
+  const modelIds = [...assigned].filter(model => models.has(model));
+  const records = (detail.tables.rm_registros_formulario ?? []).filter(row => row.projeto_id === projectId
+    && row.celula_id === cellId && typeof row.form_id === 'string' && models.has(row.form_id));
+  const blocked = allocation.bloqueada === 'sim';
+  return { title, cell, cellId, projectId, allocation: allocation.id, blocked,
+    models: modelIds.map(key => models.get(key)!), records };
+}
+
+export function operationFormCatalog(detail: OperationProjectDetail) {
+  const { models, records, allocation: _allocation, ...context } = formCatalog(detail);
+  return { ...context,
+    models: models.map(row => ({ id: row.id, title: text(row.titulo) ?? 'Formulário sem título',
+      description: text(row.descricao), type: text(row.tipo), active: row.ativo === true })),
+    records: records.map(recordHeader).sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id)),
+  };
+}
+export type OperationFormCatalog = ReturnType<typeof operationFormCatalog>;
+
+export function formRecord(detail: OperationProjectDetail, recordId: string) {
+  const { records, models, ...context } = formCatalog(detail);
+  const record = records.find(row => row.id === recordId);
+  const model = record && models.find(row => row.id === record.form_id);
+  if (!record || !model) return null;
+  const questions = (detail.tables.rm_questoes ?? []).filter(row => row.form_id === model.id);
+  const answers = (detail.tables.rm_respostas ?? []).filter(row => row.registro_formulario_id === record.id);
+  return { ...context, record, model, questions, answers };
+}
+type FormRecord = NonNullable<ReturnType<typeof formRecord>>;
+
+const binding = projectAllocationBinding.extend({ record: uuid, form: uuid });
+type Target = Omit<z.infer<typeof binding>, 'allocation' | 'form'>;
+
+const scalarType = (type: string) => onlineQuestionKind(type) ??
+  (type === 'hora' ? 'time' : type === 'cliente' || type === 'colaborador' ? 'person' : null);
+
+function scalarOptions(question: Row, detail: OperationProjectDetail) {
+  let options: { id: string; title: string }[];
+  if (question.tipo === 'cliente' || question.tipo === 'colaborador') {
+    const rows = question.tipo === 'cliente' ? detail.tables.rm_clientes : detail.tables.rm_users;
+    options = (rows ?? []).filter(row => question.tipo === 'cliente' || (row.status === 'ativo' &&
+      (!question.colaborador_filtro_perfil || row.perfil === question.colaborador_filtro_perfil)))
+      .flatMap(row => text(row.nome) ? [{ id: row.id, title: text(row.nome)! }] : []);
+    return options.sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+  }
+  return (detail.tables.rm_itens_questoes ?? []).filter(row => row.questao_id === question.id)
+    .sort((a, b) => (indexed(a.indice) ?? 0) - (indexed(b.indice) ?? 0) || a.id.localeCompare(b.id))
+    .flatMap(row => text(row.descricao) ? [{ id: row.id, title: text(row.descricao)! }] : []);
+}
+
+export function operationFormRecord(detail: OperationProjectDetail, data: FormRecord, target: Target) {
+  const questions = new Map(data.questions.map(row => [row.id, row]));
+  const answerIds = new Set(data.answers.map(row => row.questao_id));
+  const answerIndexes = new Set(data.answers.filter(row => row.tipo === 'subt_tulo' && indexed(row.indice) !== null).map(row => row.indice));
+  const rows = data.answers.map(answer => {
+    const questionId = id(answer.questao_id);
+    const template = questionId && questions.get(questionId);
+    const type = text(answer.tipo) ?? (template ? text(template.tipo) : null) ?? '';
+    const kind = scalarType(type);
+    const options = template && (kind === 'single' || kind === 'multiple' || kind === 'person') ? scalarOptions(template, detail) : [];
+    const items = strings(answer.itens);
+    const stored = text(answer.resposta);
+    const selected = strings(answer.itens_questoes_ids);
+    const index = indexed(answer.indice) ?? (template ? indexed(template.indice) : null);
+    const flagged = answer.revisar === true && data.record.status === 'direcionado';
+    const editable = !data.blocked && flagged && !!template && !!kind && template.tipo === type;
+    return { id: answer.id, questionId, index, type, kind, flagged, editable,
+      title: text(answer.enunciado) ?? (template ? text(template.enunciado) : null) ?? 'Questão sem enunciado',
+      description: text(answer.subtitulo) ?? (template ? text(template.subtitulo) : null),
+      unit: text(answer.dimensoes) ?? (template ? text(template.dimensoes) : null),
+      required: template ? template.obrigatorio === true : false,
+      interval: template ? ['intervalo_de_datas', 'intervalo_de_hor_rios'].includes(String(template.subtipo)) : !!answer.data_fim,
+      items, answer: stored, na: answer.is_na === true || stored === 'N/A',
+      selected: selected.length ? selected : options.filter(option => option.title === stored || items.includes(option.title)).map(option => option.id),
+      options: editable ? options : [],
+      start: text(answer.date_inicio), end: text(answer.data_fim), time: text(answer.hora),
+      media: (Array.isArray(answer.fotos_urls) ? answer.fotos_urls : []).flatMap((value, slot) =>
+        text(value) ? [{ slot: String(slot), label: type === 'foto_antes_depois' ? (slot === 0 ? 'Antes' : 'Depois') : `Foto ${slot + 1}` }] : []),
+      signature: !!text(answer.assinatura_url),
+    };
+  });
+  const dividers = data.answers.length ? data.questions.filter(row => row.tipo === 'subt_tulo'
+    && !answerIds.has(row.id) && !answerIndexes.has(row.indice)) : [];
+  const sections = [...rows.map(row => ({ index: row.index, title: row.title, description: row.description, row, id: row.id, type: row.type })),
+    ...dividers.map(row => ({ index: indexed(row.indice), title: text(row.enunciado) ?? 'Seção', description: text(row.subtitulo),
+      row: null, id: row.id, type: 'subt_tulo' }))]
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0) || Number(b.type === 'subt_tulo') - Number(a.type === 'subt_tulo'))
+    .reduce<{ id: string; title: string; description: string | null; rows: typeof rows }[]>((groups, item) => {
+      if (item.type === 'subt_tulo') groups.push({ id: item.id, title: item.title, description: item.description, rows: [] });
+      else if (item.row) {
+        if (!groups.length) groups.push({ id: 'geral', title: 'Questões gerais', description: null, rows: [] });
+        groups.at(-1)!.rows.push(item.row);
+      }
+      return groups;
+    }, []);
+  const proof = rows.some(row => row.editable)
+    ? sealSso(binding.parse({ ...target, allocation: data.allocation, form: data.model.id }), 'operation-revision') : null;
+  return { title: data.title, cell: data.cell, model: text(data.model.titulo) ?? 'Formulário', blocked: data.blocked,
+    record: recordHeader(data.record), sections, proof };
+}
+export type OperationFormRecord = ReturnType<typeof operationFormRecord>;
+
+export function recordMedia(data: FormRecord, answerId: string, slot: string) {
+  const answer = data.answers.find(row => row.id === answerId);
+  if (!answer) return null;
+  if (slot === 'assinatura') return { reference: text(answer.assinatura_url), source: 'answer_signature' as const };
+  const photos = Array.isArray(answer.fotos_urls) ? answer.fotos_urls : [];
+  return { reference: text(photos[Number(slot)]), source: 'answer_photo' as const };
+}
+
+const date = z.iso.datetime({ offset: true });
+const field = z.object({
+  question: uuid, na: z.boolean(), text: z.string().trim().max(10_000).refine(v => !v.includes('\u0000')),
+  choices: z.array(uuid).max(1000), start: date.nullable(), end: date.nullable(),
+}).strict();
+export const formRevisionSubmission = z.object({
+  proof: z.string().min(1).max(2048), protocol: z.uuidv4(),
+  fields: z.array(field).min(1).max(1000).refine(rows => new Set(rows.map(row => row.question)).size === rows.length),
+}).strict();
+export type FormRevisionSubmission = z.infer<typeof formRevisionSubmission>;
+
+export function matchesRevisionProof(value: string, target: Target, data: FormRecord) {
+  try {
+    const proof = binding.parse(openSso(value, 'operation-revision'));
+    return (Object.keys(target) as (keyof Target)[]).every(key => proof[key] === target[key])
+      && proof.allocation === data.allocation && proof.form === data.model.id;
+  } catch { return false; }
+}
+
+export function prepareFormRevision(detail: OperationProjectDetail, data: FormRecord, input: FormRevisionSubmission) {
+  const questions = new Map(data.questions.map(row => [row.id, row]));
+  const recorded = new Map(data.answers.map(row => [row.questao_id, row]));
+  const fields = [];
+  for (const patch of input.fields) {
+    const question = questions.get(patch.question), original = recorded.get(patch.question);
+    const kind = question && scalarType(String(question.tipo));
+    if (!question || !original || (original.tipo && original.tipo !== question.tipo) || !kind) return null;
+    const base = { questao_id: patch.question, resposta: null as string | null, itens: [] as string[], itens_questoes_ids: [] as string[],
+      date_inicio: null as string | null, data_fim: null as string | null, hora: null as string | null };
+    if (patch.na) { fields.push({ ...base, resposta: 'N/A', is_na: true }); continue; }
+    if (kind === 'single' || kind === 'multiple' || kind === 'person') {
+      if (kind !== 'multiple' && patch.choices.length > 1 || new Set(patch.choices).size !== patch.choices.length) return null;
+      const labels = new Map(scalarOptions(question, detail).map(option => [option.id, option.title]));
+      if (patch.choices.some(choice => !labels.has(choice))) return null;
+      const values = patch.choices.map(choice => labels.get(choice)!);
+      base.resposta = kind === 'multiple' ? null : values[0] ?? null;
+      if (kind !== 'person') { base.itens = values; base.itens_questoes_ids = patch.choices; }
+    } else if (kind === 'date' || kind === 'time') {
+      const interval = ['intervalo_de_datas', 'intervalo_de_hor_rios'].includes(String(question.subtipo));
+      if (interval && ((patch.start === null) !== (patch.end === null)
+        || (patch.start && patch.end && Date.parse(patch.end) < Date.parse(patch.start)))) return null;
+      if (kind === 'date' || interval) base.date_inicio = patch.start;
+      if (kind === 'time') base.hora = patch.start;
+      if (interval) base.data_fim = patch.end;
+    } else {
+      if (patch.text === 'N/A' || (kind === 'number' && patch.text && !/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(patch.text))) return null;
+      base.resposta = patch.text || null;
+    }
+    if (question.obrigatorio === true && !(base.resposta || base.itens.length || base.date_inicio || base.hora)) return null;
+    fields.push({ ...base, is_na: false });
+  }
+  return { p_registro_formulario_id: data.record.id, p_respostas_corrigidas: fields };
+}
+
+const revisionReceipt = z.object({ registro_formulario_id: uuid, respostas_corrigidas: z.number().int().positive(),
+  pendentes_revisao: z.number().int().nonnegative(), novo_status: z.enum(['direcionado', 'em_an_lise']),
+  confirmacao: z.object({ projeto_id: uuid }) });
+export function confirmedFormRevision(value: unknown, target: Target, input: FormRevisionSubmission) {
+  const result = revisionReceipt.safeParse(value);
+  if (!result.success || result.data.registro_formulario_id !== target.record || result.data.confirmacao.projeto_id !== target.project
+    || result.data.respostas_corrigidas !== input.fields.length
+    || (result.data.pendentes_revisao === 0) !== (result.data.novo_status === 'em_an_lise')) return null;
+  return { id: target.record, protocol: input.protocol, pending: result.data.pendentes_revisao, status: result.data.novo_status };
+}

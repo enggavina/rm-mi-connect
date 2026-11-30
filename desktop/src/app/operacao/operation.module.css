@@ -237,6 +237,9 @@ a.card:hover { border-color: var(--red); }
 .activityRows > li { border-top: 1px solid var(--line); padding-top: 8px; }
 .executionFeedback { scroll-margin-top: 88px; }
 .approvalForm { display: grid; gap: 12px; }
+.recordText { white-space: pre-wrap; overflow-wrap: anywhere; }
+.recordCollapse { position: sticky; top: 80px; z-index: 1; justify-self: end; box-shadow: 0 1px 5px #0e172421; }
+.sectionContent [id^="resposta-"] { scroll-margin-top: 145px; }
 .informationToggle { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; list-style: none; }
 .informationToggle::-webkit-details-marker { display: none; }
 .informationToggle > span { display: grid; gap: 4px; }
