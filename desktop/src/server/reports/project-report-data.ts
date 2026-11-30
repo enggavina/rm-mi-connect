@@ -115,7 +115,8 @@ async function normalizePhoto(access: ReportAccess, photo: PhotoReference, signa
     if (mime === 'image/png') {
       if (bytes.length < 24 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a'
         || bytes.readUInt32BE(16) * bytes.readUInt32BE(20) > maxPixels) return null;
-      await pdf.embedPng(bytes);
+      // pdf-lib's PNG decoder reads its ArrayBuffer from offset zero.
+      await pdf.embedPng(Uint8Array.from(bytes));
     } else {
       if (bytes.length < 4 || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) return null;
       const image = await pdf.embedJpg(bytes);
