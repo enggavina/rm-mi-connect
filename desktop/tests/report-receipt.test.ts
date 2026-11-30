@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { serializeProjectReportReceipt } from '@/server/reports/project-report-jobs';
+
+const project = '00000000-0000-4000-8000-000000000001';
+const job = '00000000-0000-4000-8000-000000000002';
+const model = '00000000-0000-4000-8000-000000000003';
+const source = '00000000-0000-4000-8000-000000000004';
+const form = '00000000-0000-4000-8000-000000000005';
+const cell = '00000000-0000-4000-8000-000000000006';
+const stamp = '2026-11-30T14:30:00.564912+00:00';
+const pdfHash = 'a'.repeat(64);
+const sourceDigest = 'b'.repeat(64);
+const photoHash = 'c'.repeat(64);
+const renderedHash = 'd'.repeat(64);
+const emission = { id: job, model_id: model, title: 'Peritagem de teste', category: 'peritagem',
+  model_version: 4, revision: 2, status: 'succeeded', created_at: stamp, completed_at: stamp,
+  error: null, sha256: pdfHash, document_id: job, object_path: 'private', session_hash: 'secret' };
+
+test('receipt exports the exact form occurrence and image hashes with the emitted PDF hash', () => {
+  const measured = { kind: 'form', id: source, formId: form, cellId: cell, updatedAt: stamp, reviewedAt: stamp,
+    answers: [{ id: model, questionId: job, updatedAt: stamp, value: 'private reading' }] };
+  const photo = { kind: 'photo', id: source, updatedAt: stamp, sha256: photoHash, renderedSha256: renderedHash,
+    signedUrl: 'temporary private URL' };
+  const receipt = serializeProjectReportReceipt({ emission, source_digest: sourceDigest,
+    references: { medicao: [measured], galeria: [photo], historico: [form] }, input_values: 'private' }, project, job);
+  assert.equal(receipt.format_version, 1);
+  assert.equal(receipt.emission.sha256, pdfHash);
+  assert.equal(receipt.emission.model_version, 4);
+  assert.equal(receipt.source_digest, sourceDigest);
+  assert.deepEqual(Object.keys(receipt).sort(), ['emission', 'format_version', 'project_id', 'references', 'source_digest']);
+  assert.deepEqual(receipt.references, {
+    medicao: [{ ...measured, answers: [{ id: model, questionId: job, updatedAt: stamp }] }],
+    galeria: [{ kind: 'photo', id: source, updatedAt: stamp, sha256: photoHash, renderedSha256: renderedHash }],
+    historico: [{ kind: 'legacy', id: form }],
+  });
+  assert.doesNotMatch(JSON.stringify(receipt), /private|secret|signedUrl/);
+});
+
+test('dossier receipt keeps the order and hashes of exact source revisions', () => {
+  const first = { id: source, source: 'report', updated_at: stamp, title: 'Relatório · Revisão 1', kind: 'laudo',
+    sha256: pdfHash, mime: 'application/pdf', needs_forms: true, needs_photos: false };
+  const second = { ...first, id: form, source: 'photo', title: 'Evidência', kind: 'fotos', sha256: photoHash,
+    mime: 'image/png', needs_forms: false, needs_photos: true };
+  const receipt = serializeProjectReportReceipt({ emission: { ...emission, category: 'dossie', model_id: null, model_version: null },
+    source_digest: sourceDigest, references: { cover: { client: 'private' }, items: [
+      { ...first, reference: { object_path: 'private' } }, second,
+    ] } }, project, job);
+  assert.deepEqual(receipt.references, { items: [first, second] });
+  assert.throws(() => serializeProjectReportReceipt({ emission, source_digest: sourceDigest, references: {} }, project, source));
+});
