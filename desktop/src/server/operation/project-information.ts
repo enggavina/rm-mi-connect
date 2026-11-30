@@ -82,15 +82,6 @@ export function operationProjectSummary(detail: OperationProjectDetail) {
   };
 }
 
-export function operationFormCounts(detail: OperationProjectDetail) {
-  const allocation = detail.tables.rm_celulas_projeto?.[0];
-  const linked = new Set(Array.isArray(allocation?.forms_ids) ? allocation.forms_ids : []);
-  const visible = new Set(detail.tables.rm_forms?.filter(row => linked.has(row.id)).map(row => row.id));
-  const revisions = detail.tables.rm_registros_formulario?.filter(row => row.status === 'direcionado'
-    && typeof row.form_id === 'string' && visible.has(row.form_id) && row.projeto_id === detail.project_id && row.celula_id === detail.cell_id).length;
-  return { formCount: visible.size, revisions: revisions ?? 0 };
-}
-
 export function operationProjectInformation(detail: OperationProjectDetail) {
   const { project: p, allocation: a, equipment: e, customer, client, description, number, title, typeName, cell, cellId, projectId } =
     readProjectContext(detail);

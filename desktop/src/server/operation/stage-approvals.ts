@@ -11,8 +11,9 @@ const stage = z.object({
   id: z.uuid(), trigger: status.nullable(), status: stageStatus.nullable(),
   destination: z.string().nullable(), decidedBy: z.string().nullable(), decidedAt: date.nullable(), actions: z.array(action).max(2),
 });
-const snapshot = z.object({
-  workshopId: z.uuid(), operatorId: z.uuid(), projectId: z.uuid(), cellId: z.uuid(), allocationId: z.uuid(),
+const scope = z.object({ workshopId: z.uuid(), operatorId: z.uuid(), projectId: z.uuid(), cellId: z.uuid() });
+const snapshot = scope.extend({
+  allocationId: z.uuid(),
   number: z.string().nullable(), cell: z.string(), cellStatus: status.nullable(), available: z.boolean(),
   stages: z.array(stage), history: z.array(z.object({ id: z.uuid(), status: stageStatus, at: date, author: z.string().nullable() })),
 });
@@ -26,10 +27,19 @@ export type StageApprovalSubmission = z.infer<typeof stageApprovalSubmission>;
 const binding = projectAllocationBinding.extend({ stage: z.uuid(), actions: z.array(action).min(1).max(2) });
 type Target = Omit<z.infer<typeof projectAllocationBinding>, 'allocation'>;
 
+const matchesScope = (value: z.infer<typeof scope>, target: Target) =>
+  value.workshopId === target.workshop && value.operatorId === target.operator && value.projectId === target.project && value.cellId === target.cell;
+
+const formCounts = scope.extend({ formCount: z.number().int().nonnegative(), revisions: z.number().int().nonnegative() });
+
+export function summaryFormCounts(value: unknown, target: Target) {
+  const result = formCounts.parse(value);
+  return matchesScope(result, target) ? { formCount: result.formCount, revisions: result.revisions } : null;
+}
+
 export function stageApprovalEntry(value: unknown, target: Target) {
   const parsed = snapshot.parse(value);
-  if (parsed.workshopId !== target.workshop || parsed.operatorId !== target.operator
-    || parsed.projectId !== target.project || parsed.cellId !== target.cell) return null;
+  if (!matchesScope(parsed, target)) return null;
   return {
     cell: parsed.cell, cellStatus: parsed.cellStatus, available: parsed.available, operatorId: parsed.operatorId,
     title: parsed.number ? `OS ${parsed.number}` : 'Projeto em recebimento',
