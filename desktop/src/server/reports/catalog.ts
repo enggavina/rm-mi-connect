@@ -24,8 +24,13 @@ export async function reportCatalogAccess() {
   return session.sso;
 }
 
-export async function reportCatalogOperation(session: SsoContext, operation: ReportCatalogCommand['operation'] | 'list' | 'detail' | 'version' | 'sources' | 'questions', data: Record<string, unknown> = {}) {
+type CatalogOperation = Exclude<ReportCatalogCommand['operation'], 'import'> | 'list' | 'detail' | 'version' | 'sources' | 'questions';
+
+export async function reportCatalogOperation(session: SsoContext, operation: CatalogOperation, data: Record<string, unknown> = {}, expectedWorkshop?: string) {
   const context = await readSsoWorkshopContext(session);
+  if (expectedWorkshop && context.workshop.code !== expectedWorkshop) {
+    throw new ReportCatalogError(403, 'O rascunho pertence a outra oficina. Confira a oficina da sessão e o arquivo selecionado.');
+  }
   const result = await reportDatabase().rpc('rm_sso_report_templates_v1', {
     p_session_hash: session.sessionHash, p_context: context, p_operation: operation, p_data: data,
   });
@@ -66,6 +71,10 @@ function initialDraft({ title, category, useStarter }: Extract<ReportCatalogComm
 }
 
 export function runReportCatalogCommand(session: SsoContext, command: ReportCatalogCommand) {
+  if (command.operation === 'import') {
+    const { id, title, category, draft, workshop } = command;
+    return reportCatalogOperation(session, 'create', { id, title, category, draft }, workshop);
+  }
   const { operation, ...data } = command;
   return reportCatalogOperation(session, operation, command.operation === 'create'
     ? { ...data, draft: initialDraft(command) } : data);
