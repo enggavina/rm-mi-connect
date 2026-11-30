@@ -42,6 +42,14 @@ Toque em **Enviar formulário**. O navegador prepara o registro, envia cada arqu
 
 Se a confirmação atrasar ou a conexão cair, mantenha a página aberta e selecione **Tentar o mesmo envio**. O navegador retoma os arquivos ainda pendentes e repete os valores e o protocolo da primeira tentativa. O servidor vincula a preparação ao operador, dispositivo, oficina, célula, projeto e modelo. O banco revalida o acesso e usa as mesmas transações de inspeção e de revisão do Android. O envio web aparece no histórico do projeto com autoria operacional e origem web.
 
+## Recebimento de equipamento
+
+No **Menu do operador**, abra **Recebimento de equipamento**. Em **Recebimento com OS**, procure pelo número ou leia a etiqueta EM e selecione o projeto autorizado. Em **Recebimento sem OS**, selecione o cliente e informe a chegada. Inclua os dados da nota fiscal, o arquivo, a descrição, a condição da placa do motor e as eventualidades conforme o equipamento.
+
+Na etapa **Fotos**, registre pelo menos uma imagem pela câmera ou pelo seletor do aparelho. Use os títulos cadastrados e acrescente um comentário quando necessário. Em **Conferência**, valide os dados e selecione **Solicitar abertura**. O recebimento aparece no portal após o banco confirmar a abertura. A tela confirma a conclusão depois de receber o comprovante dos anexos.
+
+**Salvar rascunho** guarda a versão conferida no banco para retomada pela mesma identidade. Se a confirmação atrasar após solicitar a abertura, mantenha a aba aberta e use **Tentar a mesma operação** para continuar com o protocolo original.
+
 ## Apontamentos de execução
 
 Abra **Células → Projetos → Apontamentos de execução**. As ações disponíveis seguem a situação confirmada da etapa e do operador. Ao pausar, escolha um motivo. Em **Outro motivo**, descreva o que aconteceu na observação. Ao encerrar, os minutos trabalhados são opcionais e declarados pelo operador.

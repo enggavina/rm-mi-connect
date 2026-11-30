@@ -30,8 +30,8 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 22 | Aprovações de etapa (`aprovacao.tsx`) | Ausentes | Subrota `aprovacao` e `operation-stage-approvals.tsx` · escolher ações pelo estado e pela autorização, justificar retorno, confirmar e consultar o histórico |
 | 23 | Documentos (`documentos.tsx`) | Ausentes | Subrota `documentos`, `operation-library-controls.tsx` e `project-library.ts` · buscar anexos, nota fiscal, proposta e relatórios e abrir os arquivos autorizados |
 | 24 | Comentários (`comentarios.tsx`) | Ausentes | Subrota e atalho do cartão · comentar, mostrar protocolo e conferir persistência, autor e leitura por outro operador autorizado |
-| 25 | Recebimento com OS (`recebimento.tsx`) | Ausente | Menu do operador · localizar a OS autorizada, preencher as etapas, anexar e conferir o protocolo em Recebimentos |
-| 26 | Recebimento sem OS (`recebimento.tsx`) | Ausente | Menu do operador · abrir protocolo e concluir as etapas e anexos, com registro imediato no portal |
+| 25 | Recebimento com OS (`recebimento.tsx`) | Ausente | `/operacao/recebimento` · localizar uma OS autorizada por número ou etiqueta, preencher as etapas, anexar e confirmar no projeto existente |
+| 26 | Recebimento sem OS (`recebimento.tsx`) | Ausente | `/operacao/recebimento` · solicitar abertura, conferir o registro em Recebimentos e concluir os anexos com o mesmo protocolo |
 | 27 | Isolamento e confirmações (`confirmacao.tsx`, catálogos e operações) | Rotas atuais conferidas em piloto, novos fluxos precisam de aceite | Em duas oficinas, testar os mesmos fluxos no Android e web, recusar acessos cruzados e verificar a visão administrativa e os reenvios |
 
 ## Primeira entrega de interface e acesso
@@ -142,4 +142,14 @@ A consulta aos metadados do Supabase identificou 26 modelos ativos ligados às c
 
 O pacote combinado passou por **771 testes web**, **192 testes Android**, **70 verificações no Chromium** em 390 e 800 pixels e **51 verificações públicas em produção**.
 
-O progresso publicado é de **24 de 27 cenários (88,9%)**. A próxima entrega cobre o recebimento com e sem OS. A homologação integral lado a lado com o Android e duas oficinas continua pendente.
+Ao fim da peritagem, **24 de 27 cenários (88,9%)** estavam publicados.
+
+## Recebimento com e sem OS
+
+Os cenários **25 e 26** foram publicados em 30/11/2026 pelo commit `cb3c8072b0b1869d79d43905c3816c18a434da65`, implantação Railway `7a481f06-cac7-4a45-85e6-16a6e6a2921f` com estado `SUCCESS` e migração **151** no Supabase. Em **Menu do operador → Recebimento de equipamento**, escolha **com OS** para localizar um projeto autorizado por número ou etiqueta EM, ou **sem OS** para solicitar um protocolo novo. [Recebimento no EM Operacional Web](https://em-web-production.up.railway.app/operacao/recebimento) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46494573646)
+
+O operador preenche **Cliente e projeto**, registra as **Fotos** com os títulos cadastrados e revisa os dados em **Conferência**. O navegador usa o contrato do Android para confirmar a abertura antes de enviar os anexos privados. O aviso de conclusão aguarda a confirmação da última etapa. A retentativa na mesma tela usa o protocolo e os dados originais. O rascunho salvo no banco pode ser retomado pela mesma identidade autorizada.
+
+No banco isolado, foram executados os dois fluxos em cada uma das duas oficinas, com confirmação de projeto, autoria da foto, nota fiscal, origem e retentativas. Passaram 773 testes web, 192 testes Android, 14 verificações dos contratos do banco, 76 verificações no navegador em 390 e 800 pixels, seis verificações focadas em câmera e etiqueta e 61 verificações públicas em produção.
+
+O progresso publicado é de **26 de 27 cenários (96,3%)**. Falta a homologação integral lado a lado com o Android e o portal administrativo em duas oficinas. O perfil Android `EM_Paridade_Online_QA` foi criado para essa rodada.
