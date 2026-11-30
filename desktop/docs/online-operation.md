@@ -32,6 +32,14 @@ A migração `126` aplica esse envio a todas as oficinas ativas em Acessos. A co
 
 Se a confirmação atrasar ou a conexão cair, mantenha a página aberta e selecione **Tentar o mesmo envio**. O navegador repete os valores e o protocolo da primeira tentativa. O servidor vincula o protocolo ao operador, dispositivo, oficina e versão do formulário. O banco revalida o acesso, usa a mesma transação de inspeção do aplicativo, devolve o comprovante anterior em retentativas idênticas e mantém intactos os rascunhos legados. O envio web aparece no histórico do projeto com autoria operacional e origem web.
 
+## Apontamentos de execução
+
+Abra **Células → Projetos → Apontamentos de execução**. As ações disponíveis seguem a situação confirmada da etapa e do operador. Ao pausar, escolha um motivo. Em **Outro motivo**, descreva o que aconteceu na observação. Ao encerrar, os minutos trabalhados são opcionais e declarados pelo operador.
+
+Confira os dados e toque em **Confirmar registro**. Se a confirmação atrasar, mantenha a página aberta e toque em **Confirmar com o mesmo protocolo**. A retentativa preserva a ação, o horário e os dados da primeira tentativa. O recibo informa se a ação foi confirmada ou recebida para revisão. O histórico e a situação da etapa são consultados novamente após o recibo.
+
+O portal administrativo mostra os registros da oficina de origem em **Planejamento → Apontamentos da oficina**. O navegador e o Android consultam a mesma projeção e gravam na mesma transação de execução. O servidor revalida a identidade, a autorização da célula e a oficina em cada consulta e tentativa.
+
 ## Validação e piloto
 
 A suíte `rm-mobile-supabase/tests/online_operation_reads.sql` usa BMA, BRJ e BBH em banco descartável. Verifica acessos recíprocos, vínculos de célula, registros não classificados, contexto inválido, revogação e execução restrita ao servidor. As três oficinas têm identidades e registros próprios no teste. Em 26/11/2026, Acessos confirmou em produção o vínculo da conta Digital e do operador Igor Nascimento, matrícula `05`, à BMA ativa. Para homologar o envio, configurar a palavra-chave do operador, abrir um modelo compatível e conferir o registro em Formulários e aprovações.
