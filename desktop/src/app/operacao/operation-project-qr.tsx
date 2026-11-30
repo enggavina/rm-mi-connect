@@ -5,7 +5,7 @@ import styles from './operation.module.css';
 
 const codePattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function OperationProjectQr({ endpoint }: { endpoint: string }) {
+export function OperationProjectQr({ endpoint, onRead }: { endpoint: string; onRead?: never } | { endpoint?: never; onRead(code: string): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [scanning, setScanning] = useState(false);
@@ -59,7 +59,8 @@ export function OperationProjectQr({ endpoint }: { endpoint: string }) {
               release();
               dialog.current?.close();
               if (codePattern.test(decoded.data)) {
-                window.location.assign(`${endpoint}?codigo=${encodeURIComponent(decoded.data.toLowerCase())}`);
+                if (onRead) onRead(decoded.data.toLowerCase());
+                else window.location.assign(`${endpoint}?codigo=${encodeURIComponent(decoded.data.toLowerCase())}`);
               } else {
                 setError('Use o QR Code de uma etiqueta EM ou digite o código do projeto.');
               }
@@ -84,20 +85,20 @@ export function OperationProjectQr({ endpoint }: { endpoint: string }) {
       document.removeEventListener('visibilitychange', closeWhenHidden);
       window.removeEventListener('pagehide', release);
     };
-  }, [endpoint, scanning]);
+  }, [endpoint, onRead, scanning]);
 
   return <section className={styles.card}>
-    <h2>Abrir pelo QR Code</h2>
-    <p className={styles.muted}>Leia a etiqueta EM para abrir um projeto desta célula.</p>
+    {!onRead && <><h2>Abrir pelo QR Code</h2>
+      <p className={styles.muted}>Leia a etiqueta EM para abrir um projeto desta célula.</p></>}
     <button type="button" className={styles.secondaryButton} onClick={() => {
       setError('');
       setReady(false);
       dialog.current?.showModal();
       setScanning(true);
     }}>Ler QR Code</button>
-    <button type="button" className={styles.secondaryButton} aria-expanded={manual}
-      onClick={() => setManual(!manual)}>{manual ? 'Cancelar digitação do código' : 'Digitar código do projeto'}</button>
-    {manual && <form action={endpoint} className={styles.loginForm}>
+    {!onRead && <button type="button" className={styles.secondaryButton} aria-expanded={manual}
+      onClick={() => setManual(!manual)}>{manual ? 'Cancelar digitação do código' : 'Digitar código do projeto'}</button>}
+    {!onRead && manual && <form action={endpoint} className={styles.loginForm}>
       <label className={styles.field}>Código do projeto (UUID)
         <input name="codigo" autoComplete="off" autoCapitalize="none" spellCheck={false}
           maxLength={36} required placeholder="Cole o código exibido na etiqueta EM" />

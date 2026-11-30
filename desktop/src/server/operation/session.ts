@@ -25,6 +25,9 @@ import { confirmedFormRevision, entryFormProof, formModel, formRecord, matchesRe
 import { checksFormAssets, confirmedEvidenceForm, formMediaUpload, issueFormAssetReceipt, openFormPlan, operationForForm,
   prepareFormEvidence, preparedFormPayload, type ProposedForm } from './form-evidence';
 import { attachmentSignatureMatches } from '../web/project-dossier-policy';
+import { issueReceivingOpening, openReceivingPlan, prepareReceivingPlan, readReceivingDraftFields, readReceivingOpening,
+  receivingChoice, receivingDraft, receivingDraftMedia, receivingPayload, receivingProject, receivingSnapshot, receivingUpload,
+  type ProposedReceiving, type ReceivingLookup } from './receiving-plan';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -558,7 +561,12 @@ export async function submitBrowserCellStatus(path: ActivityPath, input: CellSta
 export async function sendNativeReceiving(token: string, operatorToken: string, submission: string,
   phase: 'open' | 'complete', payload: Record<string, unknown>, workshopOrigin?: string) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken, workshopOrigin);
-  const input = { p_client_submission_id: submission, p_phase: phase, p_params: payload, p_operator_token: operatorToken };
+  return sendReceiving(scope, token, submission, phase, payload);
+}
+
+async function sendReceiving(scope: OperationScope, token: string, submission: string,
+  phase: 'open' | 'complete', payload: Record<string, unknown>) {
+  const input = { p_client_submission_id: submission, p_phase: phase, p_params: payload, p_operator_token: scope.p_operator_token };
   const permit = await operationClient(true).rpc('rm_authorize_mobile_receiving_workshop_v1', { ...scope, ...input });
   if (permit.error) return permit;
   const receipt = await operationClient(false, token).rpc('rm_mobile_receiving_workshop_v1', input);
@@ -566,6 +574,122 @@ export async function sendNativeReceiving(token: string, operatorToken: string, 
     return { data: null, error: { code: 'PT503' } };
   }
   return receipt;
+}
+
+async function lookupReceiving(scope: OperationScope, input: ReceivingLookup) {
+  const result = await operationClient(true).rpc('rm_online_receiving_lookup_v1', { ...scope, p_kind: input.kind, p_query: input.query });
+  if (result.error) checkCatalogError(result.error);
+  const { kind, workshop_id, items } = z.object({ kind: z.string(), workshop_id: z.uuid(), items: z.array(z.unknown()).max(35) }).parse(result.data);
+  if (kind !== input.kind || workshop_id !== scope.p_workshop_context.workshop.id) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+  return input.kind === 'project' ? { projects: z.array(receivingProject).parse(items), clients: [] }
+    : { projects: [], clients: z.array(receivingChoice).parse(items) };
+}
+
+export function lookupBrowserReceiving(input: ReceivingLookup) {
+  return readBrowserOperation(scope => lookupReceiving(scope, input));
+}
+
+async function loadReceivingDraft(scope: OperationScope, token: string, draftId: string | null) {
+  const reply = await accessReceivingDraft(scope, token, { action: 'read', draftId });
+  if (reply.error) checkCatalogError(reply.error);
+  return reply.data == null ? null : receivingDraft.parse(reply.data);
+}
+
+export function loadBrowserReceiving() {
+  return readBrowserOperation(async (scope, token) => {
+    const draft = await loadReceivingDraft(scope, token, null);
+    if (!draft) return { protocol: randomUUID(), receivedAt: new Date().toISOString(), draft: null, project: null, customer: null, reserved: false };
+    const fields = readReceivingDraftFields(draft);
+    const [target, client] = await Promise.all([
+      fields?.projectId ? lookupReceiving(scope, { kind: 'project', query: fields.projectId }) : null,
+      fields?.customerId ? lookupReceiving(scope, { kind: 'client_id', query: fields.customerId }) : null,
+    ]);
+    return { protocol: draft.id, receivedAt: fields?.arrival ?? '', draft: fields,
+      project: target?.projects[0] ?? null, customer: client?.clients[0] ?? null,
+      reserved: !fields || !!(fields.projectId && !target?.projects[0]) };
+  });
+}
+
+export function readBrowserReceivingMedia(draftId: string, slot: string) {
+  return readBrowserOperation(async (scope, token) => {
+    const draft = await loadReceivingDraft(scope, token, draftId);
+    if (!draft || draft.id !== draftId || draft.state !== 'draft') return null;
+    const reference = receivingDraftMedia(draft, slot);
+    return reference ? readBrowserAsset(scope, reference, slot === 'nota-fiscal' ? 'document' : 'project_photo') : null;
+  });
+}
+
+export function prepareBrowserReceiving(input: ProposedReceiving) {
+  return readBrowserOperation(async (scope, token) => {
+    const [draft, customer, project] = await Promise.all([
+      loadReceivingDraft(scope, token, null),
+      lookupReceiving(scope, { kind: 'client_id', query: input.customerId }),
+      input.projectId ? lookupReceiving(scope, { kind: 'project', query: input.projectId }) : null,
+    ]);
+    if ((draft && (draft.id !== input.protocol || draft.revision !== input.revision)) || (!draft && input.revision !== 0)) {
+      return { status: 'conflict' as const };
+    }
+    if (customer.clients[0]?.id !== input.customerId || input.projectId && project?.projects[0]?.id !== input.projectId) {
+      throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    }
+    const ticket = prepareReceivingPlan(input, operationActor(scope), draft);
+    return ticket ? { status: 'ok' as const, ticket } : { status: 'invalid' as const };
+  });
+}
+
+export function uploadBrowserReceiving(read: () => Promise<{ ticket: string; opening?: string; asset: string; file: File } | null>) {
+  return readBrowserOperation(async () => {
+    const input = await read();
+    if (!input) return { status: 'invalid' as const };
+    const { scope } = await browserAuthority();
+    const plan = openReceivingPlan(input.ticket, operationActor(scope));
+    if (!plan || plan.intent === 'submit' && !readReceivingOpening(input.ticket, input.opening)) {
+      throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    }
+    const asset = receivingUpload(plan, input.asset);
+    if (!asset || input.file.type !== asset.mime || input.file.size !== asset.size) return { status: 'invalid' as const };
+    const bytes = new Uint8Array(await input.file.arrayBuffer());
+    if (!attachmentSignatureMatches(bytes, asset.mime) || createHash('sha256').update(bytes).digest('hex') !== asset.sha256) {
+      return { status: 'invalid' as const };
+    }
+    const result = await storeWorkshopMedia(scope, asset, bytes, async () => {
+      const current = (await browserAuthority()).scope;
+      if (!openReceivingPlan(input.ticket, operationActor(current))) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+      return current;
+    });
+    if (result.error) return browserPhotoFailure(result.error);
+    return { status: 'ok' as const, asset: input.asset };
+  });
+}
+
+export function runBrowserReceiving(input: { phase: 'open' | 'save' | 'complete'; ticket: string; opening?: string }) {
+  return readBrowserOperation(async (scope, token) => {
+    const plan = openReceivingPlan(input.ticket, operationActor(scope));
+    const phase = input.phase;
+    if (!plan || (phase === 'save') !== (plan.intent === 'draft')) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    if (phase === 'save') {
+      const reply = await accessReceivingDraft(scope, token, { action: 'save', draftId: plan.protocol, saveId: plan.saveId,
+        expectedRevision: plan.revision, payload: receivingSnapshot(plan, required('SUPABASE_URL')) });
+      if (reply.error) return browserPhotoFailure(reply.error);
+      const draft = readReceivingDraftFields(receivingDraft.parse(reply.data));
+      if (!draft || draft.protocol !== plan.protocol || draft.revision !== plan.revision + 1) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+      return { status: 'ok' as const, draft };
+    }
+    const opening = phase === 'complete' ? readReceivingOpening(input.ticket, input.opening) : null;
+    if (phase === 'complete' && !opening) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    const payload = receivingPayload(plan, phase === 'complete' ? required('SUPABASE_URL') : undefined);
+    const reply = await sendReceiving(scope, token, plan.protocol, phase, payload);
+    if (reply.error) return browserPhotoFailure(reply.error);
+    const value = z.object({ projeto_id: z.uuid(), equipamento_id: z.uuid(), attachments_pending: z.boolean().optional() }).parse(reply.data);
+    const receipt = { protocol: plan.protocol, project: value.projeto_id, equipment: value.equipamento_id };
+    if (plan.projectId && receipt.project !== plan.projectId
+      || opening && (receipt.project !== opening.project || receipt.equipment !== opening.equipment || receipt.protocol !== opening.protocol)) {
+      throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+    }
+    if (phase === 'open') return { status: 'ok' as const, opening: issueReceivingOpening(input.ticket, receipt),
+      pending: value.attachments_pending !== false };
+    return { status: 'ok' as const, receipt };
+  });
 }
 
 export async function sendNativeWorkshopMutation(token: string, operatorToken: string, submission: string,
@@ -739,7 +863,11 @@ export async function storeWorkshopMedia(scope: OperationScope, input: NativeMed
 
 export async function sendNativeReceivingDraft(token: string, operatorToken: string, workshopOrigin: string, args: Record<string, unknown>) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken, workshopOrigin);
-  const request = { p_request_id: randomUUID(), p_args: args, p_operator_token: operatorToken };
+  return accessReceivingDraft(scope, token, args);
+}
+
+async function accessReceivingDraft(scope: OperationScope, token: string, args: Record<string, unknown>) {
+  const request = { p_request_id: randomUUID(), p_args: args, p_operator_token: scope.p_operator_token };
   const permit = await operationClient(true).rpc('rm_authorize_receiving_draft_workshop_v1', { ...scope, ...request });
   if (permit.error) return permit;
   return await operationClient(false, token).rpc('rm_mobile_receiving_draft_workshop_v1', request);

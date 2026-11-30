@@ -28,6 +28,7 @@ export function OperationMenu({ operatorName, workshop }: { operatorName: string
           <h3>{operatorName}</h3>
           {workshop && <p className={styles.muted}>{workshop}</p>}
           <a href="/operacao" className={styles.primaryButton}>Minhas células</a>
+          <a href="/operacao/recebimento" className={styles.secondaryButton}>Recebimento de equipamento</a>
           <SwitchOperator />
         </section>
         <form action="/operacao/sair" method="post" className={styles.buttonForm}>
