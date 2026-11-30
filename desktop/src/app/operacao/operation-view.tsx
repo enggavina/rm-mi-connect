@@ -3,8 +3,9 @@ import type { OperationResult } from '@/server/operation/service';
 import { templateSections } from '@/components/web/form-template-model';
 import { canFillOnline } from '@/shared/online-form';
 import { Icon } from '@/components/web/icons';
-import { Details, Empty, PageHeading, Pagination, Status } from '@/components/web/ui';
-import { OperationBack, OperationScreen, operationIssue, projectTitle, type OperationRoute } from './operation-screen';
+import { Details, Empty, Pagination, Status } from '@/components/web/ui';
+import { OperationBack, OperationHeading, OperationNotice, OperationScreen, operationIssue, projectTitle, type OperationRoute } from './operation-screen';
+import { SwitchOperator } from './operation-menu';
 import { OperationFormEditor } from './operation-form-editor';
 import styles from './operation.module.css';
 
@@ -13,39 +14,40 @@ export function operationPageNumber(page?: string | string[]) {
   return typeof page === 'string' && /^[1-9][0-9]{0,4}$/.test(page) ? Number(page) : Number.NaN;
 }
 
-function OperationCells({ items, base }: { items: Extract<OperationData, { kind: 'cells' }>['items']; base: OperationRoute }) {
+function OperationCells({ items, base, operatorName }: { items: Extract<OperationData, { kind: 'cells' }>['items'];
+  base: OperationRoute; operatorName: string }) {
   return <>
-    <PageHeading eyebrow={base === '/operacao/validacao' ? 'VALIDAÇÃO OPERACIONAL' : undefined}
-      title="Escolha sua célula" description="Abra uma célula para consultar os projetos liberados na sua oficina." />
-    {items.length > 0 ? <ul className={styles.cards} aria-label="Células permitidas">
-      {items.map(cell => <li key={cell.id}>
-        <a className={styles.card} href={`${base}/celulas/${cell.id}`}>
-          <h2>{cell.nome}</h2>
-          <span className={styles.cardAction}>Ver projetos <Icon name="arrow" size={15} /></span>
-        </a>
+    <OperationHeading eyebrow={base === '/operacao/validacao' ? 'Validação operacional' : 'Operação'}
+      title="Escolha sua célula" description="Selecione onde você vai trabalhar para consultar os projetos alocados." />
+    <div className={styles.row}>
+      <span className={styles.badge}>{items.length} {items.length === 1 ? 'célula disponível' : 'células disponíveis'}</span>
+      <span className={styles.muted}>{operatorName}</span>
+    </div>
+    {base === '/operacao' && <SwitchOperator />}
+    {items.length > 0 ? <ul className={`${styles.cards} ${styles.cellCards}`} aria-label="Células permitidas">
+      {items.map(cell => <li key={cell.id} className={styles.card}>
+        <h2>{cell.nome}</h2>
+        <a className={styles.primaryButton} href={`${base}/celulas/${cell.id}`}>Entrar em {cell.nome}</a>
       </li>)}
-    </ul> : <section className="panel">
-      <Empty icon="board" title="Nenhuma célula disponível" detail="Consulte o responsável pela oficina para verificar suas permissões de célula." />
-    </section>}
+    </ul> : <OperationNotice>Nenhuma célula está vinculada a este operador. Solicite o vínculo ao supervisor.</OperationNotice>}
   </>;
 }
 
 function OperationProjects({ data, base }: { data: Extract<OperationData, { kind: 'projects' }>; base: OperationRoute }) {
   const cellPath = `${base}/celulas/${data.cell.id}`;
   return <>
-    <OperationBack href={base}>Voltar às células</OperationBack>
-    <PageHeading eyebrow={data.cell.nome} title="Projetos da célula" />
+    <OperationBack href={base}>Trocar célula</OperationBack>
+    <OperationHeading eyebrow={data.cell.nome} title="Projetos alocados" description="Abra um projeto ou consulte as atividades da célula." />
+    <span className={styles.badge}>{data.total} {data.total === 1 ? 'projeto alocado' : 'projetos alocados'}</span>
     {data.items.length > 0 ? <ul className={styles.cards} aria-label="Projetos liberados">
-      {data.items.map(project => <li key={project.id}>
-        <a className={styles.card} href={`${cellPath}/projetos/${project.id}`}>
-          <div>
-            <h2>{projectTitle(project)}</h2>
-            {project.cliente && <p>{project.cliente}</p>}
-            {project.numero && project.nome && <p>{project.nome}</p>}
-            {project.status && <div className={styles.status}><Status value={project.status} /></div>}
-          </div>
-          <span className={styles.cardAction}>Abrir projeto <Icon name="arrow" size={15} /></span>
-        </a>
+      {data.items.map(project => <li key={project.id} className={styles.card}>
+        <h2>{projectTitle(project)}</h2>
+        <p>{project.cliente || 'Cliente não informado'}</p>
+        {project.numero && project.nome && <p className={styles.muted}>{project.nome}</p>}
+        {project.descricao && project.descricao !== project.nome && <p>{project.descricao}</p>}
+        {project.status && <div><Status value={project.status} /></div>}
+        <a className={styles.primaryButton} href={`${cellPath}/projetos/${project.id}`}
+          aria-label={`Abrir projeto · ${projectTitle(project)}`}>Abrir projeto</a>
       </li>)}
     </ul> : <section className="panel">
       <Empty title={data.total ? 'Página sem projetos' : 'Nenhum projeto liberado'} detail={data.total ? 'Volte para o início da lista.' : 'Os projetos aparecem aqui quando são liberados para esta célula.'}>
@@ -60,27 +62,57 @@ function OperationProjects({ data, base }: { data: Extract<OperationData, { kind
 
 function OperationProject({ data, base }: { data: Extract<OperationData, { kind: 'project' }>; base: OperationRoute }) {
   const { project } = data;
+  const projectPath = `${base}/celulas/${data.cell.id}/projetos/${project.id}`;
   return <>
-    <OperationBack href={`${base}/celulas/${data.cell.id}`}>Voltar aos projetos da célula</OperationBack>
-    <PageHeading eyebrow={data.cell.nome} title={projectTitle(project)} description={project.numero ? project.nome ?? undefined : undefined}
-      actions={project.status && <Status value={project.status} />} />
-    <section className={`panel panel-content ${styles.projectInfo}`} aria-label="Informações do projeto">
-      <Details values={[["Cliente", project.cliente], ["Descrição", project.descricao]]} />
+    <OperationBack href={`${base}/celulas/${data.cell.id}`}>Projetos da célula</OperationBack>
+    <OperationHeading eyebrow={`${data.cell.nome} · ${projectTitle(project)}`} title={projectTitle(project)} description="Acesse as informações e atividades deste projeto." />
+    <section className={styles.card} aria-label="Resumo do projeto">
+      {project.status && <div><Status value={project.status} /></div>}
+      <h2>{project.descricao || project.nome || 'Equipamento'}</h2>
+      <p>{project.cliente || 'Cliente não informado'}</p>
     </section>
-    <section aria-labelledby="formularios-projeto">
+    {base === '/operacao' ? <ul className={`${styles.cards} ${styles.projectMenus}`} aria-label="Atividades do projeto">
+      <li><a className={styles.card} href={`${projectPath}/informacoes`}>
+        <span className={styles.cardAction}><Icon name="file" size={26} /><Icon name="chevron" size={20} /></span>
+        <h2>Informações do projeto</h2><p className={styles.muted}>Cliente e equipamento</p>
+      </a></li>
+      <li><a className={styles.card} href={`${projectPath}/formularios`}>
+        <span className={styles.cardAction}><Icon name="clipboard" size={26} /><Icon name="chevron" size={20} /></span>
+        <h2>Formulários</h2><p className={styles.muted}>{data.forms.length} {data.forms.length === 1 ? 'vinculado' : 'vinculados'}</p>
+      </a></li>
+    </ul> : <section aria-labelledby="formularios-projeto">
       <h2 id="formularios-projeto" className={styles.heading}>Formulários vinculados</h2>
-      {data.forms.length > 0 ? <ul className={styles.cards}>
-        {data.forms.map(form => <li key={form.id}>
-          <a className={styles.card} href={`${base}/celulas/${data.cell.id}/projetos/${project.id}/formularios/${form.id}`}>
-            <h3>{form.titulo || 'Formulário sem título'}</h3>
-            <span className={styles.cardAction}>Abrir formulário <Icon name="arrow" size={15} /></span>
-          </a>
-        </li>)}
-      </ul> : <div className="panel">
-        <Empty icon="clipboard" title="Nenhum formulário vinculado" detail="Os formulários atribuídos ao projeto nesta célula aparecem aqui." />
-      </div>}
-    </section>
+      <OperationFormLinks data={data} projectPath={projectPath} />
+    </section>}
   </>;
+}
+
+function OperationFormLinks({ data, projectPath }: { data: Extract<OperationData, { kind: 'project' }>; projectPath: string }) {
+  return data.forms.length > 0 ? <ul className={styles.cards} aria-label="Formulários vinculados">
+    {data.forms.map(form => <li key={form.id} className={styles.card}>
+      <h3>{form.titulo || 'Formulário sem título'}</h3>
+      <a className={styles.primaryButton} href={`${projectPath}/formularios/${form.id}`}>
+        {projectPath.startsWith('/operacao/validacao/') ? 'Abrir formulário' : 'Abrir preenchimento'}
+      </a>
+    </li>)}
+  </ul> : <OperationNotice>Nenhum formulário vinculado a este projeto na célula.</OperationNotice>;
+}
+
+export function OperationProjectSection({ result, section }: { result: OperationResult; section: 'informacoes' | 'formularios' }) {
+  if (result.status !== 'ok') return operationIssue(result.status);
+  const { data, workshop, operatorName } = result;
+  if (data.kind !== 'project') return operationIssue('unavailable');
+  const projectPath = `/operacao/celulas/${data.cell.id}/projetos/${data.project.id}`;
+  const info = section === 'informacoes';
+  return <OperationScreen workshop={workshop} operatorName={operatorName}>
+    <OperationBack href={projectPath}>Detalhe do projeto</OperationBack>
+    <OperationHeading eyebrow={`${data.cell.nome} · ${projectTitle(data.project)}`}
+      title={info ? 'Informações do projeto' : 'Formulários'} />
+    {info ? <section className={styles.card}>
+      <h2>Cliente e projeto</h2>
+      <Details values={[[ 'Cliente', data.project.cliente ], [ 'Projeto', data.project.nome ], [ 'Descrição', data.project.descricao ]]} />
+    </section> : <OperationFormLinks data={data} projectPath={projectPath} />}
+  </OperationScreen>;
 }
 
 function OperationForm({ data, base, proof }: { data: Extract<OperationData, { kind: 'form' }>; base: OperationRoute; proof?: string }) {
@@ -89,8 +121,10 @@ function OperationForm({ data, base, proof }: { data: Extract<OperationData, { k
   const canEdit = base === '/operacao' && proof && canFillOnline(questions);
   const sections = templateSections(questions);
   return <>
-    <OperationBack href={projectPath}>Voltar ao projeto</OperationBack>
-    <PageHeading eyebrow={`${cell.nome} · ${projectTitle(project)}`}
+    <OperationBack href={base === '/operacao' ? `${projectPath}/formularios` : projectPath}>
+      {base === '/operacao' ? 'Formulários do projeto' : 'Voltar ao projeto'}
+    </OperationBack>
+    <OperationHeading eyebrow={`${cell.nome} · ${projectTitle(project)}`}
       title={form.titulo || 'Formulário sem título'} description={form.descricao ?? undefined} />
     {canEdit ? <OperationFormEditor data={data} endpoint={`${projectPath}/formularios/${form.id}/enviar`} proof={proof} /> : <>
     <p className={styles.readOnly}>{proof && questions.length ? 'Para preencher este modelo, use o app mobile.' : 'Somente leitura'}</p>
@@ -123,7 +157,7 @@ export function OperationView({ result, kind, base = '/operacao' }: { result: Op
   const { workshop, operatorName, data } = result;
   if (data.kind !== kind) return operationIssue('unavailable', base);
   return <OperationScreen base={base} workshop={workshop} operatorName={operatorName}>
-    {data.kind === 'cells' && <OperationCells items={data.items} base={base} />}
+    {data.kind === 'cells' && <OperationCells items={data.items} base={base} operatorName={operatorName} />}
     {data.kind === 'projects' && <OperationProjects data={data} base={base} />}
     {data.kind === 'project' && <OperationProject data={data} base={base} />}
     {data.kind === 'form' && <OperationForm data={data} base={base} proof={result.submissionProof} />}

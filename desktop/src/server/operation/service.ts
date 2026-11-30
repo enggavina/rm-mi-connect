@@ -101,6 +101,12 @@ export function createOperationService(deps: OperationDeps) {
       maxAge: Math.max(0, Math.floor((expiresAt - now()) / 1000)) };
   }
 
+  function deviceLoginCookie(token: string, limit: number): LoginCookie {
+    const expiresAt = Math.min(limit, now() + deviceLoginLimit);
+    return { envelope: sealDeviceLogin({ token, expiresAt }, deps.cookieKey),
+      maxAge: Math.max(0, Math.floor((expiresAt - now()) / 1000)) };
+  }
+
   return {
     async loadNativeCatalog(token: string, delegation: string, selection: Omit<OperationSelection, 'formId'>,
       android?: { version: string; code: number }) {
@@ -140,11 +146,20 @@ export function createOperationService(deps: OperationDeps) {
     async beginDeviceLogin(input: DeviceCredentials): Promise<LoginCookie> {
       const { token, claims } = await verifyDevice(input);
       try {
-        const expiresAt = Math.min(claims.expiresAt, now() + deviceLoginLimit);
-        return { envelope: sealDeviceLogin({ token, expiresAt }, deps.cookieKey),
-          maxAge: Math.max(0, Math.floor((expiresAt - now()) / 1000)) };
+        return deviceLoginCookie(token, claims.expiresAt);
       } catch (error) {
         await deps.signOut(token).catch(() => undefined);
+        throw error;
+      }
+    },
+    async prepareOperatorSwitch(envelope: string | undefined): Promise<LoginCookie | null> {
+      const saved = openOperationSession(envelope, now(), deps.cookieKey);
+      if (!saved) return null;
+      try {
+        const claims = await verifiedClaims(saved.token);
+        return deviceLoginCookie(saved.token, claims.expiresAt);
+      } catch (error) {
+        if (error instanceof WorkshopContextError && error.status === 401) return null;
         throw error;
       }
     },

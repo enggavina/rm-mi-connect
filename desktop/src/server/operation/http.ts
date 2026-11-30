@@ -36,6 +36,12 @@ function completeLogin(origin: string, { envelope, maxAge }: { envelope: string;
   return setDeviceCookie(response);
 }
 
+function requireOperator(origin: string, { envelope, maxAge }: { envelope: string; maxAge: number }) {
+  const response = go('/operacao/login/operador', origin);
+  response.cookies.set(OPERATION_COOKIE, '', operationCookieOptions(0));
+  return setDeviceCookie(response, envelope, maxAge);
+}
+
 export async function signInOperation(request: Request, previousDevice?: string) {
   const origin = publicOrigin();
   if (!origin) return go('/operacao/login?erro=unavailable');
@@ -49,11 +55,9 @@ export async function signInOperation(request: Request, previousDevice?: string)
       await operationService.cancelDeviceLogin(previousDevice).catch(() => undefined);
       return completeLogin(origin, session);
     }
-    const { envelope, maxAge } = await operationService.beginDeviceLogin(input);
+    const device = await operationService.beginDeviceLogin(input);
     await operationService.cancelDeviceLogin(previousDevice).catch(() => undefined);
-    const response = go('/operacao/login/operador', origin);
-    response.cookies.set(OPERATION_COOKIE, '', operationCookieOptions(0));
-    return setDeviceCookie(response, envelope, maxAge);
+    return requireOperator(origin, device);
   } catch (error) {
     const code = error instanceof WorkshopContextError && error.status === 401 ? 'invalid'
       : error instanceof WorkshopContextError && error.status === 403 ? 'forbidden' : 'unavailable';
@@ -91,6 +95,21 @@ export async function signOutOperation(request: Request, envelope?: string) {
   const response = go('/operacao/login', origin);
   response.cookies.set(OPERATION_COOKIE, '', operationCookieOptions(0));
   return response;
+}
+
+export async function switchOperationOperator(request: Request, envelope?: string) {
+  const origin = publicOrigin();
+  if (!origin) return go('/operacao/login?erro=unavailable');
+  if (!fixedOriginPost(request, origin)) return denied();
+  try {
+    const device = await operationService.prepareOperatorSwitch(envelope);
+    if (device) return requireOperator(origin, device);
+  } catch {
+    return go('/operacao/login?erro=unavailable', origin);
+  }
+  const response = go('/operacao/login?erro=session', origin);
+  response.cookies.set(OPERATION_COOKIE, '', operationCookieOptions(0));
+  return setDeviceCookie(response);
 }
 
 const submissionStatus = { ok: 200, session: 401, forbidden: 403, invalid: 422, changed: 412, conflict: 409, unavailable: 503 };

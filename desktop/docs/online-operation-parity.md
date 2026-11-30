@@ -1,0 +1,43 @@
+# Paridade online do EM Operacional
+
+Referência inicial no Android é o APK 1.2.39, código 42. Compare as telas de `mobile/app` com as rotas de `desktop/src/app/operacao`. A comparação inclui celular e tablet, permissões e confirmações pelo servidor. Cache local, fila offline e instalação de APK são recursos do Android.
+
+Cada linha é um cenário de aceite. Conte como concluído somente depois dos testes de interface e comportamento e da confirmação da entrega em produção. Identidades e dados de teste ficam no ambiente isolado.
+
+| ID | Fluxo Android | Lacuna inicial em /operacao | Caminho web e aceite |
+| --- | --- | --- | --- |
+| 01 | Login do dispositivo (`login.tsx`) | Login publicado com interface própria do portal | `login` · marca, campos, erro, carregamento e transição para identificação |
+| 02 | Identificação do operador (`identify.tsx`) | Interface própria e rótulos diferentes | `login/operador` · matrícula, palavra-chave, retorno à conta do dispositivo e oficina confirmada por Acessos |
+| 03 | Menu e troca de operador (`celula.tsx`, `Screen`) | Saída exige novo login de dispositivo | `trocar-operador` · escolher outro operador com a mesma sessão válida do tablet e revalidar os vínculos |
+| 04 | Células autorizadas (`celula.tsx`) | Listagem com cartões do portal | `page.tsx` · apresentação Android e seleção de célula autorizada, com aviso quando a lista estiver vazia |
+| 05 | Projetos alocados (`projetos.tsx`) | Listagem com cartão reduzido e outra paginação | `celulas/[cellId]` · mostrar cliente, equipamento, status e prazo e navegar pelo resultado paginado |
+| 06 | Busca e status (`projetos.tsx`) | Lista sem pesquisa e filtros | Lista da célula · pesquisar OS, cliente ou equipamento e filtrar status, inclusive aprovações pendentes |
+| 07 | Abrir projeto por QR (`projetos.tsx`) | Ausente | Lista da célula · usar câmera ou digitar código e exigir projeto elegível nesta célula |
+| 08 | Foto frontal e histórico (`projetos.tsx`) | Ausentes no cartão | Cartão da lista · ampliar foto frontal, ver histórico de aprovações e abrir comentários |
+| 09 | Alterar status (`projetos.tsx`) | Status somente leitura | Cartão da lista · aplicar opções e pré-requisitos do Android, reusar o protocolo e exibir o novo status |
+| 10 | Resumo e navegação (`projeto.tsx`) | Resumo básico e formulários na mesma página | Detalhe do projeto · dados da célula, progresso de fotos e cartões para todas as atividades |
+| 11 | Informações (`informacoes-projeto.tsx`) | Cliente e descrição | Subrota `informacoes` · identificação, datas, dados elétricos, construção e execução por célula |
+| 12 | Apontamentos (`execucao.tsx`) | Ausentes | Subrota de execução · iniciar, pausar, retomar e encerrar, com histórico e regras de concorrência |
+| 13 | Lista de formulários (`formularios.tsx`) | Modelos vinculados consultáveis no resumo | Subrota `formularios` · separar preenchimento e registros, incluir status, revisão solicitada e modelo ativo |
+| 14 | Texto e seleções (`registro-form.tsx`) | Parte dos controles e visual diferentes | Editor · texto curto/longo, número, datas, opções simples/múltiplas, seções recolhidas e recolhimento durante a rolagem |
+| 15 | Evidências e N/A (`registro-form.tsx`) | Alguns tipos disponíveis somente no Android | Editor · foto, antes/depois, assinatura e N/A conforme regra da pergunta, com envio protegido |
+| 16 | Enviar e confirmar (`registro-form.tsx`, `confirmacao.tsx`) | Envio com subconjunto de tipos | Editor e confirmação · todos os tipos, obrigatoriedade, código, protocolo reutilizável e registro no portal |
+| 17 | Consultar e corrigir resposta (`revisao-form.tsx`) | Ausente | Registro do formulário · ver respostas e mídias anteriores e reenviar correções permitidas com autoria |
+| 18 | Peritagem (`peritagem.tsx`) | Ausente | Lista e editor · exibir os formulários de peritagem da alocação e exercitar o ciclo aplicável |
+| 19 | Galeria (`galeria.tsx`) | Ausente | Subrota de galeria · abrir somente fotos da OS na oficina, com ampliação e metadados |
+| 20 | Foto obrigatória (`registro-fotos.tsx`) | Ausente | Registro de fotos · escolher slot e título, incluir comentário opcional e atualizar o progresso confirmado |
+| 21 | Foto complementar (`registro-fotos.tsx`) | Ausente | Registro de fotos · título livre, mídia e comentário, sem consumir slot obrigatório |
+| 22 | Aprovações de etapa (`aprovacao.tsx`) | Ausentes | Subrota de aprovações · aplicar ações liberadas no estado atual, exigir justificativa quando aplicável e mostrar histórico |
+| 23 | Documentos (`documentos.tsx`) | Ausentes | Subrota de documentos · consultar anexos e pastas, abrir nota fiscal e relatórios com proteção por oficina |
+| 24 | Comentários (`comentarios.tsx`) | Ausentes | Subrota e atalho do cartão · comentar, mostrar protocolo e conferir persistência, autor e leitura por outro operador autorizado |
+| 25 | Recebimento com OS (`recebimento.tsx`) | Ausente | Menu do operador · localizar a OS autorizada, preencher as etapas, anexar e conferir o protocolo em Recebimentos |
+| 26 | Recebimento sem OS (`recebimento.tsx`) | Ausente | Menu do operador · abrir protocolo e concluir as etapas e anexos, com registro imediato no portal |
+| 27 | Isolamento e confirmações (`confirmacao.tsx`, catálogos e operações) | Rotas atuais conferidas em piloto, novos fluxos precisam de aceite | Em duas oficinas, testar os mesmos fluxos no Android e web, recusar acessos cruzados e verificar a visão administrativa e os reenvios |
+
+## Primeira entrega de interface e acesso
+
+O cabeçalho, os campos, os botões e as dimensões dos cartões de `/operacao` seguem o APK de referência. A troca de operador encerra o acesso do navegador à área de trabalho e reaproveita a sessão válida do dispositivo para a identificação. A entrada do novo operador consulta novamente Acessos e as permissões da célula. O estado intermediário expira após cinco minutos ou junto com a sessão do dispositivo.
+
+**Validação do pacote** em Chromium com 390 e 800 pixels. Os cenários 01 a 03 passaram com duas oficinas simuladas, incluindo credenciais inválidas e carregamento, troca por outra matrícula e recusa de acesso à célula anterior. A regressão abriu o projeto e o formulário vinculado, recusou a OS da outra oficina e confirmou reenvio do mesmo protocolo nas duas oficinas simuladas. As duas telas de entrada foram comparadas com o APK 1.2.39/código 42 no emulador. A validação no navegador usou respostas simuladas de Auth, RPC e Acessos.
+
+A lista de células, a lista de projetos e as subrotas de informações e formulários receberam o novo layout. Os cenários 04, 05, 10, 11 e 13 ainda exigem os campos e ações da matriz. A projeção usada pelo Android para catálogo e seções de projeto já está na migração 138 e nas funções de `src/server/operation/project-cache.ts` e `src/server/operation/session.ts`. Ela fornece o caminho para a pesquisa, os cartões de projeto e os documentos com escopo de oficina.

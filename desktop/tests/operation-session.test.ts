@@ -193,6 +193,27 @@ test('operator can retry a rejected password and a cancelled or expired device c
   assert.equal(attempts, 2);
 });
 
+test('switching the operator keeps the verified device while requiring a new operator and workshop check', async () => {
+  const { service, calls } = fixture();
+  const current = await service.login(credentials);
+  const pending = await service.prepareOperatorSwitch(current.envelope);
+  assert.ok(pending);
+  assert.equal(pending.maxAge, 300);
+  assert.equal(openDeviceLogin(pending.envelope, now, key)?.token, accessToken);
+  assert.deepEqual(await service.load(pending.envelope, {}), { status: 'session' });
+  const next = await service.identifyDeviceLogin(pending.envelope, credentials);
+  assert.equal(next.status, 'ok');
+  assert.deepEqual(calls.slice(-5), ['verify', 'verify', 'identify', 'identity', 'authority']);
+  assert.equal(calls.filter(call => call === 'signIn').length, 1);
+  assert.equal(calls.includes('signOut'), false);
+
+  const revoked = fixture({
+    verify: async () => null,
+  });
+  assert.equal(await revoked.service.prepareOperatorSwitch(current.envelope), null);
+  assert.equal(await service.prepareOperatorSwitch(undefined), null);
+});
+
 test('login denies a bad operator, revoked delegation and a tablet that requires MFA', async () => {
   for (const patch of [{ identify: async () => ({ data: { authenticated: false }, error: null }) },
     { readIdentity: async () => ({ data: null, error: { code: '42501' } }) },

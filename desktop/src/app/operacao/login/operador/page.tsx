@@ -1,8 +1,8 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { AccessLayout } from '@/components/web/access';
 import { openDeviceLogin, OPERATION_DEVICE_COOKIE } from '@/server/operation/policy';
 import { OperationLoginForm } from '../operation-login-form';
+import { OperationHeading, OperationScreen } from '../../operation-screen';
 import styles from '../../operation.module.css';
 
 const errors = {
@@ -17,10 +17,11 @@ export default async function OperatorLoginPage({ searchParams }: { searchParams
 
   const { erro } = await searchParams;
   const error = typeof erro === 'string' && Object.hasOwn(errors, erro) ? errors[erro as keyof typeof errors] : undefined;
-  return <AccessLayout title="Identifique o operador" description="Informe sua matrícula e sua palavra-chave para acessar as células da sua oficina.">
-    <OperationLoginForm step="operator" error={error} />
+  return <OperationScreen auth>
+    <OperationHeading eyebrow="Acesso à operação" title="Identifique o operador" description="Suas permissões definem as células disponíveis." />
+    <section className={styles.card}><OperationLoginForm step="operator" error={error} /></section>
     <form action="/operacao/login/cancelar" method="post" className={styles.changeDevice}>
-      <button className="button secondary" type="submit">Trocar conta do dispositivo</button>
+      <button type="submit">Renovar acesso do dispositivo</button>
     </form>
-  </AccessLayout>;
+  </OperationScreen>;
 }
