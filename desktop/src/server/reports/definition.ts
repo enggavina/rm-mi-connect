@@ -12,6 +12,7 @@ const blockSchema = z.object({
   width: z.number().positive().max(450),
   height: z.number().positive().max(450),
   readOnly: z.boolean().optional(),
+  photoGrid: z.literal(true).optional(),
 }).passthrough();
 
 const textContent = z.string().max(8000);
@@ -80,6 +81,25 @@ export const reportDefinitionSchema = z.object({
   const names = new Set(blocks.map(block => block.name));
   if (names.size !== blocks.length || definition.conditions.some(rule => !names.has(rule.source) || !names.has(rule.field))) {
     context.addIssue({ code: 'custom', message: 'Use nomes de bloco únicos e vincule as condições a blocos existentes.' });
+  }
+  const { basePdf, schemas } = definition.layout;
+  const [top, right, bottom, left] = basePdf.padding;
+  if (basePdf.staticSchema?.some(block => block.photoGrid)) {
+    context.addIssue({ code: 'custom', message: 'Inclua a galeria de fotos no conteúdo da página.' });
+  }
+  for (const [index, page] of schemas.entries()) {
+    const grids = page.filter(block => block.photoGrid);
+    if (!grids.length) continue;
+    const grid = grids[0];
+    const cells = (grid.columnStyles as { cellType?: Record<string, unknown> } | null)?.cellType;
+    const { x, y } = grid.position;
+    if (grids.length > 1 || grid.type !== 'table' || grid.readOnly || !Array.isArray(grid.head) || grid.head.length !== 2
+      || cells?.[0] === 'image' || cells?.[1] !== 'image' || grid.width < 45 || grid.height < 15
+      || x < left || x + grid.width > basePdf.width - right || y < top || y + grid.height + 8 > basePdf.height - bottom
+      || page.some(block => block !== grid && block.position.y + block.height > y)) {
+      context.addIssue({ code: 'custom', path: ['layout', 'schemas', index],
+        message: 'Posicione uma galeria de duas colunas abaixo dos outros blocos, dentro das margens da página.' });
+    }
   }
 });
 

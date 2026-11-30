@@ -23,6 +23,7 @@ function renderBlock(block: Block) {
   const content = typeof block.content === 'string' ? block.content : '';
   if (block.type === 'image') return raster.test(content) ? <img src={content} alt={block.name} /> : <span className={s.placeholder}>{block.name}</span>;
   if (block.type !== 'table') return content || <span className={s.placeholder}>{block.name}</span>;
+  if (block.photoGrid) return <span className={s.placeholder}>Duas fotos por linha</span>;
 
   const headers = Array.isArray(block.head) ? block.head.map(String) : [];
   let rows: string[][] = [];

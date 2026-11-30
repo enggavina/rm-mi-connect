@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { PDFDocument } from '@pdfme/pdf-lib';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import { renderReportPdf } from '../src/server/reports/pdf';
+import { prepareReport, renderReportPdf } from '../src/server/reports/pdf';
+import { layOutReportPhotoGrids } from '../src/server/reports/photo-grid';
 import { collectReportPhotos, maxReportSourceBytes, projectReportSourcesSchema, ReportSourceLimitError, resolveProjectReport } from '../src/server/reports/project-sources';
 import { maxReportPhotoBytes, maxReportPhotoSourceBytes, prepareReportPhoto, reportPhotoByteBudget } from '../src/server/reports/photo-content';
 import { starterReport } from '../src/server/reports/starter-templates';
@@ -210,6 +211,59 @@ test('a seleção de dezenove JPEG grandes cabe no PDF preservando a seleção e
   assert.deepEqual(report.references.fotos.map(reference => 'id' in reference && reference.id), selected.map(photo => photo.id));
   assert.ok(report.references.fotos.every(ref => ref.kind === 'photo' && ref.sha256 === asset.sha256 && ref.renderedSha256 === asset.renderedSha256));
   assert.ok((await PDFDocument.load(await renderReportPdf(definition, report.values))).getPageCount() > 1);
+});
+
+test('a galeria em duas colunas conserva a ordem, as legendas e a seleção em páginas de quatro fotos', async () => {
+  const definition = starterReport('fotos');
+  const gallery = definition.layout.schemas[0].find(block => block.name === 'fotos');
+  assert.ok(gallery);
+  gallery.photoGrid = true;
+  gallery.height = 70;
+  const selected = Array.from({ length: 7 }, (_, index) => ({ ...photo(100 + index, `Vista ${index + 1}`, 'Ensaios'), selecao_relatorio: true }));
+  const photos = [photo(130, 'Fora da seleção', 'Ensaios'), ...selected,
+    { ...photo(140, 'Outra OS', 'Ensaios', id(33)), selecao_relatorio: true }];
+  const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Galeria', version: 1, category: 'fotos' },
+    blueprint: { definition, bindings: [{ kind: 'gallery', field: 'fotos', required: true, selectedOnly: true }] }, records: [], photos });
+  const assets = await photoAssets(photos);
+  const report = resolveProjectReport(sources, assets);
+  assert.deepEqual(report.references.fotos.map(ref => ref.kind === 'photo' && ref.id), selected.map(photo => photo.id));
+  const prepared = prepareReport(definition, report.values);
+  const layout = await layOutReportPhotoGrids(prepared.template, prepared.inputs[0]);
+  const images = layout.template.schemas.map(page => page.filter(block => block.type === 'image'));
+  assert.deepEqual(images.map(page => page.length), [4, 3]);
+  assert.deepEqual(images.flat().map(block => layout.inputs[0][block.name]), selected.map(photo => assets.get(photo.id)?.image));
+  for (const [pageIndex, blocks] of images.entries()) {
+    assert.equal(blocks[0].position.y, blocks[1].position.y);
+    assert.ok(blocks[0].position.x < blocks[1].position.x);
+    const captions = layout.template.schemas[pageIndex].filter(block => block.type === 'text' && block.name.startsWith('Foto do anexo'));
+    assert.deepEqual(captions.map(block => block.position.y), blocks.map(block => block.position.y + block.height + 2));
+    assert.deepEqual(captions.map(block => layout.inputs[0][block.name]), selected.slice(pageIndex * 4, pageIndex * 4 + 4)
+      .map(photo => [photo.titulo, photo.cell_name, photo.legenda].join('\n')));
+  }
+  assert.equal((await PDFDocument.load(await renderReportPdf(definition, report.values))).getPageCount(), 2);
+  assert.equal(projectReportSourcesSchema.safeParse({ ...sources, blueprint: { definition, bindings: [] } }).success, false);
+});
+
+test('uma legenda maior que a coluna continua em outras páginas sem repetir a foto', async () => {
+  const definition = starterReport('fotos');
+  const gallery = definition.layout.schemas[0].find(block => block.name === 'fotos');
+  assert.ok(gallery);
+  gallery.photoGrid = true;
+  gallery.height = 65;
+  const asset = (await photoAssets([{ id: id(1) }])).get(id(1));
+  assert.ok(asset);
+  const caption = Array.from({ length: 105 }, (_, index) => `Linha ${index}: descrição da evidência fotográfica`).join('\n');
+  const values = { fotos: [[caption, asset.image]] };
+  const prepared = prepareReport(definition, values);
+  const layout = await layOutReportPhotoGrids(prepared.template, prepared.inputs[0]);
+  const blocks = layout.template.schemas.flat();
+  const text = blocks.find(block => block.type === 'text' && block.name.startsWith('Foto do anexo'));
+  assert.ok(text);
+  assert.equal(text.width, gallery.width);
+  assert.equal(text.overflow, 'expand');
+  assert.equal(layout.inputs[0][text.name], caption);
+  assert.equal(blocks.filter(block => block.type === 'image').length, 1);
+  assert.ok((await PDFDocument.load(await renderReportPdf(definition, values))).getPageCount() > 2);
 });
 
 test('uma foto que já cabe conserva os bytes e o limite de renderização continua explícito', async () => {

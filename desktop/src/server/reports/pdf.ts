@@ -1,6 +1,7 @@
 import { generate } from '@pdfme/generator';
 import type { Schema } from '@pdfme/common';
 import { reportPlugins } from './plugins';
+import { layOutReportPhotoGrids } from './photo-grid';
 import { reportImageContent, reportLayout, reportTableValue, type ReportDefinition, type ReportValue } from './definition';
 
 type Condition = ReportDefinition['conditions'][number];
@@ -55,6 +56,7 @@ function subtractHiddenRows(page: Schema[], hidden: Set<string>, compact: Set<st
   });
 }
 
-export function renderReportPdf(definition: ReportDefinition, values: Readonly<Record<string, ReportValue>> = {}) {
-  return generate({ ...prepareReport(definition, values), plugins: reportPlugins });
+export async function renderReportPdf(definition: ReportDefinition, values: Readonly<Record<string, ReportValue>> = {}) {
+  const prepared = prepareReport(definition, values);
+  return generate({ ...await layOutReportPhotoGrids(prepared.template, prepared.inputs[0]), plugins: reportPlugins });
 }

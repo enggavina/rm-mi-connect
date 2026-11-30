@@ -102,6 +102,10 @@ export const reportAuthoringSchema = z.object({
     }
     seen.add(binding.field);
   }
+  const galleryFields = new Set(bindings.filter(binding => binding.kind === 'gallery').map(binding => binding.field));
+  if ([...byName.values()].some(block => block.photoGrid && !galleryFields.has(block.name))) {
+    context.addIssue({ code: 'custom', path: ['bindings'], message: 'Vincule a galeria de duas colunas às fotos do projeto.' });
+  }
 });
 
 export type ReportAuthoring = z.infer<typeof reportAuthoringSchema>;

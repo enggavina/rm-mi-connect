@@ -17,7 +17,10 @@ const tableFormats = {
   comparison: { head: ['Ponto e legendas', 'Antes', 'Depois'], widths: [42, 29, 29], photos: [1, 2] },
 };
 
-function configureBlock(block: ReportLayoutBlock, binding: ReportBinding | null, columns?: string[]): ReportLayoutBlock {
+function configureBlock(block: ReportLayoutBlock, binding: ReportBinding | null, columns?: string[], photoGrid?: boolean): ReportLayoutBlock {
+  const gridEnabled = binding?.kind === 'gallery' && photoGrid === true;
+  const height = gridEnabled && !block.photoGrid ? Math.max(block.height, 66) : block.height;
+  block = { ...block, height, photoGrid: gridEnabled ? true : undefined };
   if (!binding) return block;
   if (binding.kind !== 'measurements' && binding.kind !== 'gallery' && binding.kind !== 'comparison') {
     return { ...block, readOnly: false };
@@ -57,11 +60,11 @@ export function ReportTemplateEditor({ model, sources }: { model: ReportTemplate
     changeDraft({ definition, bindings: updated.filter(binding => current.has(binding.field)) });
   }
 
-  function bind(name: string, value: ReportBinding | null, columns?: string[]) {
+  function bind(name: string, value: ReportBinding | null, columns?: string[], photoGrid?: boolean) {
     const bindings = draft.bindings.filter(item => item.field !== name);
     if (value) bindings.push(value);
     const layout = draft.definition.layout;
-    const schemas = layout.schemas.map(page => page.map(block => block.name === name ? configureBlock(block, value, columns) : block));
+    const schemas = layout.schemas.map(page => page.map(block => block.name === name ? configureBlock(block, value, columns, photoGrid) : block));
     changeDraft({ definition: { ...draft.definition, layout: { ...layout, schemas } }, bindings });
   }
 
@@ -115,7 +118,8 @@ export function ReportTemplateEditor({ model, sources }: { model: ReportTemplate
       {status && <p className={s.status} role={status.error ? 'alert' : 'status'}>{status.text}</p>}
       <div inert={pending}><ReportLayoutEditor value={draft.definition} onChange={changeLayout} fieldEditor={block => <ReportFieldEditor
         block={block} binding={draft.bindings.find(binding => binding.field === block.name)} names={names} sources={sources}
-        condition={draft.definition.conditions.find(condition => condition.field === block.name)} onBind={(value, columns) => bind(block.name, value, columns)}
+        condition={draft.definition.conditions.find(condition => condition.field === block.name)}
+        onBind={(value, columns, photoGrid) => bind(block.name, value, columns, photoGrid)}
         onRule={rule => changeDraft({ ...draft, definition: { ...draft.definition,
           conditions: [...draft.definition.conditions.filter(condition => condition.field !== block.name), ...(rule ? [rule] : [])] } })} />} /></div>
     </section>

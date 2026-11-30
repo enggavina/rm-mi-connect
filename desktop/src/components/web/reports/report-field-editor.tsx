@@ -24,7 +24,7 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
   condition?: Rule;
   names: string[];
   sources: ReportSources;
-  onBind: (value: ReportBinding | null, columns?: string[]) => void;
+  onBind: (value: ReportBinding | null, columns?: string[], photoGrid?: boolean) => void;
   onRule: (value: Rule | null) => void;
 }) {
   const initialChecklist = binding?.kind === 'measurements' ? binding.checklistRows : undefined;
@@ -95,7 +95,8 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
           ? 'Escolha pelo menos uma pergunta para a tabela.' : 'Preencha a origem do bloco.');
       return;
     }
-    onBind(parsed.data, kind === 'formTable' ? formColumns : undefined);
+    onBind(parsed.data, kind === 'formTable' ? formColumns : undefined,
+      kind === 'gallery' && data.get('photoGrid') === 'on');
   }
 
   function saveRule(event: FormEvent<HTMLFormElement>) {
@@ -165,8 +166,11 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
       {questionError && <p role="alert" className={s.status}>{questionError}</p>}
       {isPhoto && <label>Título da foto<input name="title" maxLength={140} defaultValue={binding && 'title' in binding ? binding.title : ''} /></label>}
       {(kind === 'photo' || kind === 'gallery') && <label>Etapa<input name="stage" maxLength={140} defaultValue={binding && 'stage' in binding ? binding.stage : ''} /></label>}
-      {kind === 'gallery' && <label className={s.checkbox}><input type="checkbox" name="selectedOnly"
-        defaultChecked={binding?.kind === 'gallery' ? binding.selectedOnly === true : true} /> Usar somente fotos marcadas para relatório</label>}
+      {kind === 'gallery' && <>
+        <label className={s.checkbox}><input type="checkbox" name="selectedOnly"
+          defaultChecked={binding?.kind === 'gallery' ? binding.selectedOnly === true : true} /> Usar somente fotos marcadas para relatório</label>
+        <label className={s.checkbox}><input type="checkbox" name="photoGrid" defaultChecked={block.photoGrid === true} /> Duas fotos por linha</label>
+      </>}
       {kind === 'comparison' && <>
         <label>Etapa antes<input name="before" required maxLength={140} defaultValue={binding?.kind === 'comparison' ? binding.beforeStage : ''} /></label>
         <label>Etapa depois<input name="after" required maxLength={140} defaultValue={binding?.kind === 'comparison' ? binding.afterStage : ''} /></label>
