@@ -1241,6 +1241,11 @@
             "has_approved_records_on_classified_equipment": true
           }
         ],
+        "checklist_items": 72,
+        "answer_and_observation_pairs_confirmed_in_same_word_row": 72,
+        "standalone_question_links": 2,
+        "approved_occurrences_on_classified_equipment": 1,
+        "metadata_fields_pending": ["ords_approved_by", "ords_tested_by", "ords_tested_date", "ords_verified_by"],
         "status": "needs_technical_confirmation"
       }
     },
@@ -1370,6 +1375,67 @@
       "assigned_evaluator_present": false
     },
     "recorded_forms_with_hipot_data_candidates": 0,
+    "sectioned_review_draft": {
+      "sections": 9,
+      "legacy_fields": 125,
+      "direct_question_links": 107,
+      "fixture_pdf_pages": 11,
+      "published": false
+    },
+    "comparison_with_pdf_of_same_os": {
+      "os": "2026-06-17019",
+      "legacy_pdf_pages_compared": [6, 7],
+      "measurements_compared": 11,
+      "values_and_units_agreed": 11,
+      "conclusion_fields_compared": 10,
+      "conclusion_fields_agreed": 10,
+      "scope": "Condições do ensaio, isolamento U1 a 60 s, resistências ôhmicas U1/V1/W1, surto U1/V1/W1 e conclusões registradas.",
+      "pending": "A Engenharia precisa confirmar a regra para Hipot legado marcado como N/A, autoria, data de execução, desequilíbrio calculado e a equivalência do parecer e das evidências."
+    },
     "status": "needs_technical_confirmation"
+  },
+  "bma_acbt_final_v6_review": {
+    "source": "[IA-IP] Teste Eletrico Final AC-BT V6",
+    "form": "Testes Elétricos Finais Para Motores AC-BT",
+    "legacy_fields": 133,
+    "direct_question_links": 115,
+    "calculation_or_raw_value_to_review": 15,
+    "source_needed_fields": ["equipament_situation", "imbalance_02_ohm_1", "imbalance_02_ohm_2"],
+    "approved_form_occurrences_on_classified_equipment": 23,
+    "sectioned_review_draft": {
+      "sections": 8,
+      "fixture_pdf_pages": 11,
+      "published": false
+    },
+    "status": "needs_technical_confirmation"
+  },
+  "bma_photo_pilot_review": {
+    "os": "2026-06-17019",
+    "selected_gallery_photos": 19,
+    "legacy_annex_pages": [13, 14, 15, 16, 17],
+    "legacy_annex_images": 19,
+    "selected_photos_with_title_found_in_legacy_annex": 18,
+    "selected_photos_without_title": 1,
+    "run_out_candidate_pairs": 1,
+    "status": "needs_visual_confirmation_and_real_issuance"
+  },
+  "measurement_question_selection_release": {
+    "date": "2026-11-30",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "commit": "e51f08b62ecf4095a3adb3e49790fad25703010e",
+    "railway_deployment": "2d2e637d-745a-4b95-87c1-12ead704ebc2",
+    "railway_status": "SUCCESS",
+    "supabase_migration": 145,
+    "supabase_migration_sha256": "5948f775b222f4546b59beb4559470e267dd67a6949debfdd0b2fd52ae5c0fc5",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46470532492",
+    "web_tests_passed": 760,
+    "postgres_isolated_tests_passed": true,
+    "health_http": 200,
+    "anonymous_editor_http": 307,
+    "anonymous_catalog_api_http": 401,
+    "pilot_models_expected": 3,
+    "pilot_models_in_production": 0,
+    "pilot_models_published": 0,
+    "pilot_models_accepted_by_engineering": 0
   }
 }
