@@ -1,12 +1,10 @@
-import { MessageSquare } from 'lucide-react';
 import type { OperationData } from '@/server/operation/policy';
 import type { OperationResult } from '@/server/operation/service';
 import type { BrowserOperationResult } from '@/server/operation/session';
 import type { OperationCell } from '@/server/operation/browser-catalog';
 import { templateSections } from '@/components/web/form-template-model';
 import { canFillOnline } from '@/shared/online-form';
-import { Icon } from '@/components/web/icons';
-import { Details, Empty, Pagination, Status } from '@/components/web/ui';
+import { Empty, Pagination, Status } from '@/components/web/ui';
 import { OperationBack, OperationHeading, OperationNotice, OperationScreen, operationIssue, projectTitle, type OperationRoute } from './operation-screen';
 import { SwitchOperator } from './operation-menu';
 import { OperationFormEditor } from './operation-form-editor';
@@ -82,23 +80,10 @@ function OperationProject({ data, base }: { data: Extract<OperationData, { kind:
       <h2>{project.descricao || project.nome || 'Equipamento'}</h2>
       <p>{project.cliente || 'Cliente não informado'}</p>
     </section>
-    {base === '/operacao' ? <ul className={`${styles.cards} ${styles.projectMenus}`} aria-label="Atividades do projeto">
-      <li><a className={styles.card} href={`${projectPath}/informacoes`}>
-        <span className={styles.cardAction}><Icon name="file" size={26} /><Icon name="chevron" size={20} /></span>
-        <h2>Informações do projeto</h2><p className={styles.muted}>Cliente e equipamento</p>
-      </a></li>
-      <li><a className={styles.card} href={`${projectPath}/formularios`}>
-        <span className={styles.cardAction}><Icon name="clipboard" size={26} /><Icon name="chevron" size={20} /></span>
-        <h2>Formulários</h2><p className={styles.muted}>{data.forms.length} {data.forms.length === 1 ? 'vinculado' : 'vinculados'}</p>
-      </a></li>
-      <li><a className={styles.card} href={`${projectPath}/comentarios`}>
-        <span className={styles.cardAction}><MessageSquare size={26} aria-hidden="true" /><Icon name="chevron" size={20} /></span>
-        <h2>Comentários</h2><p className={styles.muted}>Histórico e observações da célula</p>
-      </a></li>
-    </ul> : <section aria-labelledby="formularios-projeto">
+    <section aria-labelledby="formularios-projeto">
       <h2 id="formularios-projeto" className={styles.heading}>Formulários vinculados</h2>
       <OperationFormLinks data={data} projectPath={projectPath} />
-    </section>}
+    </section>
   </>;
 }
 
@@ -113,20 +98,15 @@ function OperationFormLinks({ data, projectPath }: { data: Extract<OperationData
   </ul> : <OperationNotice>Nenhum formulário vinculado a este projeto na célula.</OperationNotice>;
 }
 
-export function OperationProjectSection({ result, section }: { result: OperationResult; section: 'informacoes' | 'formularios' }) {
+export function OperationProjectForms({ result }: { result: OperationResult }) {
   if (result.status !== 'ok') return operationIssue(result.status);
   const { data, workshop, operatorName } = result;
   if (data.kind !== 'project') return operationIssue('unavailable');
   const projectPath = `/operacao/celulas/${data.cell.id}/projetos/${data.project.id}`;
-  const info = section === 'informacoes';
   return <OperationScreen workshop={workshop} operatorName={operatorName}>
     <OperationBack href={projectPath}>Detalhe do projeto</OperationBack>
-    <OperationHeading eyebrow={`${data.cell.nome} · ${projectTitle(data.project)}`}
-      title={info ? 'Informações do projeto' : 'Formulários'} />
-    {info ? <section className={styles.card}>
-      <h2>Cliente e projeto</h2>
-      <Details values={[[ 'Cliente', data.project.cliente ], [ 'Projeto', data.project.nome ], [ 'Descrição', data.project.descricao ]]} />
-    </section> : <OperationFormLinks data={data} projectPath={projectPath} />}
+    <OperationHeading eyebrow={`${data.cell.nome} · ${projectTitle(data.project)}`} title="Formulários" />
+    <OperationFormLinks data={data} projectPath={projectPath} />
   </OperationScreen>;
 }
 

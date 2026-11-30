@@ -1,6 +1,10 @@
-import { loadOperation } from '@/server/operation/session';
-import { OperationProjectSection } from '../../../../../operation-view';
+import { notFound } from 'next/navigation';
+import { loadBrowserProjectInformation } from '@/server/operation/session';
+import { projectActivityPath } from '@/server/operation/project-activity';
+import { OperationProjectInformation } from '../../../../../operation-project-overview';
 
-export default async function OperationProjectInformation({ params }: { params: Promise<{ cellId: string; projectId: string }> }) {
-  return <OperationProjectSection result={await loadOperation(await params)} section="informacoes" />;
+export default async function ProjectInformationPage({ params }: { params: Promise<{ cellId: string; projectId: string }> }) {
+  const path = projectActivityPath.safeParse(await params);
+  if (!path.success) notFound();
+  return <OperationProjectInformation result={await loadBrowserProjectInformation(path.data)} />;
 }

@@ -49,6 +49,8 @@ const detail = envelope.extend({
   mode: z.enum(['project', 'forms', 'gallery', 'comments', 'documents', 'offline']), project_id: z.uuid(),
   revision, unchanged: z.boolean(), tables: z.partialRecord(validTables, z.array(row)),
 }).strict();
+export type OperationProjectDetail = z.infer<typeof detail>;
+export type OperationProjectRow = z.infer<typeof row>;
 
 export function checkedProjectResult(value: unknown, expected: NativeProjectSelection) {
   const parsed = (expected.mode === 'list' ? page : detail).safeParse(value);

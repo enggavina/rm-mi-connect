@@ -195,6 +195,49 @@ end
 $comments$;
 select 'PASS: two offices share confirmed operator comments with the scoped management dossier' result;
 
+insert into public.rm_equipamentos(id,projeto_id,descricao,numero_serie,potencia,grau_ip)
+ values(pg_temp.mc_id(920),pg_temp.mc_id(301),'Descrição cadastrada no equipamento','Serial isolado','80 kW','IP55');
+update public.rm_projetos set equipamento_id=pg_temp.mc_id(920),nota_fiscal='NF-ISOLADA',
+ arquivo_nota_fiscal_url='https://ellpxfbsrbhblyizvbbk.supabase.co/storage/v1/object/authenticated/rm-documentos/qa/invoice.pdf',
+ data_contratual='2026-11-30 13:15:00+00'
+ where id=pg_temp.mc_id(301);
+update public.rm_celulas_projeto set responsavel_id=pg_temp.mc_id(41),horas_previstas=4.5,motivo_bloqueio='Inspeção pendente',bloqueada='sim'
+ where id=pg_temp.mc_id(401);
+insert into public.rm_docs(id,projeto_id,nome,arquivo_url)
+ values(pg_temp.mc_id(921),pg_temp.mc_id(301),'Manual isolado',
+ 'https://ellpxfbsrbhblyizvbbk.supabase.co/storage/v1/object/authenticated/rm-documentos/qa/manual.pdf');
+insert into public.rm_documentos(id,projeto_id,nome,arquivo_url)
+ values(pg_temp.mc_id(922),pg_temp.mc_id(301),'Relatório isolado',null);
+
+do $details$
+declare detail jsonb; docs jsonb; gallery jsonb; media jsonb; foreign_media jsonb; urls text[];
+begin
+ detail:=pg_temp.mc_read(1,'project',101,301)->'tables';
+ docs:=pg_temp.mc_read(1,'documents',101,301)->'tables';
+ gallery:=pg_temp.mc_read(1,'gallery',101,301)->'tables';
+ perform pg_temp.mc_check(detail->'rm_projetos'->0->>'nota_fiscal'='NF-ISOLADA'
+  and detail->'rm_equipamentos'->0->>'potencia'='80 kW'
+  and detail->'rm_equipamentos'->0->>'grau_ip'='IP55'
+  and detail->'rm_clientes'->0->>'nome'='Cliente local BMA'
+  and detail->'rm_celulas_projeto'->0->>'motivo_bloqueio'='Inspeção pendente'
+  and detail->'rm_celulas_projeto'->0->>'responsavel_id'=pg_temp.mc_id(41)::text,
+  'o mesmo snapshot usado no Android tem identificação, datas, equipamento e execução');
+ perform pg_temp.mc_check(docs->'rm_docs'->0->>'nome'='Manual isolado' and docs->'rm_documentos'->0->>'nome'='Relatório isolado'
+  and pg_temp.mc_read(2,'documents',101,301) is null and pg_temp.mc_read(2,'project',101,301) is null
+  and pg_temp.mc_read(2,'gallery',101,301) is null,
+  'o detalhe, os documentos e as fotos exigem oficina e célula do projeto');
+ urls:=array[docs->'rm_projetos'->0->>'arquivo_nota_fiscal_url',docs->'rm_docs'->0->>'arquivo_url',
+  (select f->>'foto_url' from jsonb_array_elements(gallery->'rm_fotos') f where f->>'id'=pg_temp.mc_id(802)::text)];
+ media:=public.rm_mobile_workshop_media_v1(pg_temp.mc_id(11),pg_temp.mc_id(21),repeat('1',64),pg_temp.mc_context(1),urls);
+ foreign_media:=public.rm_mobile_workshop_media_v1(pg_temp.mc_id(12),pg_temp.mc_id(22),repeat('2',64),pg_temp.mc_context(2),urls);
+ perform pg_temp.mc_check(jsonb_array_length(media->'files')=3
+  and (select count(*)=2 from jsonb_array_elements(media->'files') f where f->>'source'='document')
+  and (select count(*)=1 from jsonb_array_elements(media->'files') f where f->>'source'='project_photo')
+  and foreign_media->'files'='[]'::jsonb,'somente a oficina de origem pode resolver os arquivos e as fotos');
+end
+$details$;
+select 'PASS: native project details and media signing sources scoped in two offices' result;
+
 create function pg_temp.mc_write_status(office int, protocol uuid, allocation int, next_status text) returns jsonb
 language plpgsql as $$
 declare args jsonb:=jsonb_build_object('p_celula_projeto_id',pg_temp.mc_id(allocation),'p_status',next_status);

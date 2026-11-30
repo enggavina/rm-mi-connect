@@ -6,14 +6,22 @@ import type { approvalsTimeline } from '@/server/operation/project-activity';
 import s from './operation.module.css';
 
 export function OperationFrontPhoto({ endpoint, title }: { endpoint: string; title: string }) {
+  return <OperationPhotoPreview endpoint={endpoint} label={`Vista frontal · ${title}`} actionLabel={`Ampliar foto frontal · ${title}`} frontal />;
+}
+
+export function OperationPhotoPreview({ endpoint, label, actionLabel = `Ampliar foto · ${label}`, frontal = false }: {
+  endpoint: string; label: string; actionLabel?: string; frontal?: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [thumbnail, setThumbnail] = useState<'loading' | 'ready' | 'missing'>('loading');
   const [open, setOpen] = useState(false);
   const [original, setOriginal] = useState<'loading' | 'ready' | 'missing'>('loading');
-  const label = `Vista frontal · ${title}`;
   return <div className={s.photoBlock}>
-    {thumbnail === 'missing' ? <p className={s.muted}>Foto frontal não disponível neste projeto.</p> : <>
-      <button type="button" className={s.photoButton} aria-label={`Ampliar foto frontal · ${title}`}
+    {thumbnail === 'missing' ? <>
+      <p className={s.muted}>{frontal ? 'Foto frontal não disponível neste projeto.' : 'Miniatura indisponível.'}</p>
+      {!frontal && <a className={s.secondaryButton} href={`${endpoint}?original=1`} target="_blank" rel="noreferrer">Abrir foto original</a>}
+    </> : <>
+      <button type="button" className={frontal ? s.photoButton : s.galleryPhotoButton} aria-label={actionLabel}
         disabled={thumbnail !== 'ready'} onClick={() => {
           setOriginal('loading');
           setOpen(true);
@@ -22,13 +30,13 @@ export function OperationFrontPhoto({ endpoint, title }: { endpoint: string; tit
         <img src={endpoint} alt={label} loading="lazy" decoding="async" referrerPolicy="no-referrer"
           onLoad={() => setThumbnail('ready')} onError={() => setThumbnail('missing')} />
       </button>
-      {thumbnail === 'ready' && <p className={s.muted}>Toque na foto frontal para ampliar.</p>}
+      {frontal && thumbnail === 'ready' && <p className={s.muted}>Toque na foto frontal para ampliar.</p>}
     </>}
     <dialog ref={dialog} aria-label={label} className={s.photoDialog} onClose={() => setOpen(false)}>
       {open && <div className={s.photoDialogBody}>
         <p>{label}</p>
         {original === 'loading' && <p role="status">Carregando foto…</p>}
-        {original === 'missing' ? <p role="alert">Foto frontal não disponível.</p> :
+        {original === 'missing' ? <p role="alert">{frontal ? 'Foto frontal não disponível.' : 'Não foi possível abrir a foto.'}</p> :
           <img src={`${endpoint}?original=1`} alt={label} referrerPolicy="no-referrer"
             onLoad={() => setOriginal('ready')} onError={() => setOriginal('missing')} />}
         <button className={s.secondaryButton} type="button" onClick={() => dialog.current?.close()}>Fechar foto</button>

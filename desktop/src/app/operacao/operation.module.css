@@ -220,14 +220,24 @@ a.card:hover { border-color: var(--red); }
 .photoBlock { display: grid; gap: 6px; }
 .photoButton { padding: 0; width: 100%; height: 190px; border-radius: 12px; background: var(--soft); overflow: hidden; }
 .photoButton img { width: 100%; height: 100%; object-fit: contain; }
+.galleryPhotoButton { composes: photoButton; height: 260px; }
 .photoDialog { border: 0; border-radius: 16px; padding: 16px; width: min(900px, calc(100% - 24px)); color: var(--ink); }
 .photoDialog::backdrop { background: #0e1724c9; }
 .photoDialogBody { display: grid; gap: 12px; }
 .photoDialogBody img { width: 100%; max-height: 70dvh; object-fit: contain; }
 .activityRows { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .activityRows > li { border-top: 1px solid var(--line); padding-top: 8px; }
+.informationToggle { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; list-style: none; }
+.informationToggle::-webkit-details-marker { display: none; }
+.informationToggle > span { display: grid; gap: 4px; }
+.informationToggle > svg { flex-shrink: 0; transform: rotate(90deg); color: var(--red); }
+.informationCard[open] .informationToggle > svg { transform: rotate(-90deg); }
+.informationTitle { font-weight: 750; font-size: 20px; line-height: 27px; }
+.informationFields { display: grid; gap: 12px; margin: 0; }
+.informationFields > div { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 12px; }
+.informationFields dd { margin: 0; white-space: pre-wrap; }
 .statusTrigger { display: flex; gap: 6px; align-items: center; justify-self: start; min-height: 44px; padding: 0; color: var(--red); background: transparent; }
-.statusDialog {
+.selectionDialog {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -242,11 +252,11 @@ a.card:hover { border-color: var(--red); }
   color: var(--ink);
 }
 .statusDialogBody { display: grid; gap: 20px; }
-.statusDialog h3 { font-size: 20px; line-height: 27px; }
+.selectionDialog h3 { margin: 0; font-size: 20px; line-height: 27px; }
 .statusProtocol { overflow-wrap: anywhere; }
-.statusPicker { display: grid; gap: 14px; }
-.statusCancel { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding-inline: 10px; color: var(--red); background: transparent; font-weight: 700; }
-.statusOptions { display: grid; gap: 8px; }
+.selectionPicker { display: grid; gap: 14px; }
+.selectionCancel { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding-inline: 10px; color: var(--red); background: transparent; font-weight: 700; }
+.selectionOptions { display: grid; gap: 8px; }
 .commentHistory { display: grid; gap: 12px; }
 .commentHistory h2 { margin: 0; }
 .commentText { white-space: pre-wrap; overflow-wrap: anywhere; }

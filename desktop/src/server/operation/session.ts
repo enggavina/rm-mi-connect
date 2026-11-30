@@ -14,6 +14,8 @@ import { operationCellCatalogPage, type OperationCell } from './browser-catalog'
 import { approvalsTimeline, commentTarget, commentTimeline, confirmedComment, issueCommentProof, matchesCommentProof,
   type CommentSubmission } from './project-activity';
 import { cellStatusRequirements, confirmsCellStatus, issueStatusProof, readStatusProof, type CellStatusSubmission } from './cell-status';
+import { operationProjectInformation, operationProjectSummary } from './project-information';
+import { projectDocuments, projectGallery, type GalleryType } from './project-library';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -145,7 +147,7 @@ async function readProjectList(scope: OperationScope, selection: NativeProjectSe
 }
 
 type ActivityPath = { cellId: string; projectId: string };
-async function readProjectSection(scope: OperationScope, path: ActivityPath, mode: 'project' | 'comments' | 'forms' | 'gallery') {
+async function readProjectSection(scope: OperationScope, path: ActivityPath, mode: 'project' | 'comments' | 'forms' | 'gallery' | 'documents') {
   const selection = { ...path, mode };
   const reply = await readOperationProjects(scope, selection);
   if (reply.error) checkCatalogError(reply.error);
@@ -166,6 +168,66 @@ export async function loadBrowserProjectApprovals(path: ActivityPath) {
   return readBrowserOperation(async scope => {
     const result = await readProjectSection(scope, path, 'project');
     return result && approvalsTimeline(result.tables, result.cell_id, result.project_id);
+  });
+}
+
+export function loadBrowserProjectSummary(path: ActivityPath) {
+  return readBrowserOperation(async scope => {
+    const [detail, gallery] = await Promise.all([
+      readProjectSection(scope, path, 'project'), readProjectSection(scope, path, 'gallery').catch(error => {
+        if (error instanceof WorkshopContextError && error.status === 503) return null;
+        throw error;
+      }),
+    ]);
+    if (!detail) return null;
+    const photos = gallery ? projectGallery(gallery) : null;
+    return { ...operationProjectSummary(detail),
+      photoProgress: photos && { required: photos.required, confirmed: photos.confirmed, total: photos.photos.length } };
+  });
+}
+
+export function loadBrowserProjectInformation(path: ActivityPath) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, path, 'project');
+    return detail && operationProjectInformation(detail);
+  });
+}
+
+export function loadBrowserProjectGallery(path: ActivityPath, type: GalleryType, page: number) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, path, 'gallery');
+    if (!detail) return null;
+    const { cell, title, cellId, projectId, photos } = projectGallery(detail);
+    const selected = photos.filter(photo => !type || photo.category === type);
+    const pages = Math.max(1, Math.ceil(selected.length / 12));
+    const current = Math.min(page, pages);
+    return { cell, title, cellId, projectId, total: selected.length, page: current, pages,
+      photos: selected.slice((current - 1) * 12, current * 12).map(({ reference, ...photo }) => photo) };
+  });
+}
+
+export function loadBrowserProjectDocuments(path: ActivityPath) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, path, 'documents');
+    if (!detail) return null;
+    const listing = projectDocuments(detail);
+    return { ...listing, documents: listing.documents.map(({ reference, ...item }) => ({ ...item, hasFile: !!reference })) };
+  });
+}
+
+export function loadBrowserGalleryPhoto(path: ActivityPath, photoId: string, thumbnail: boolean) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, path, 'gallery');
+    const reference = detail && projectGallery(detail).photos.find(photo => photo.id === photoId)?.reference;
+    return reference ? readBrowserAsset(scope, reference, 'project_photo', thumbnail) : null;
+  });
+}
+
+export function loadBrowserProjectDocument(path: ActivityPath, documentId: string) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, path, 'documents');
+    const reference = detail && projectDocuments(detail).documents.find(item => item.id === documentId)?.reference;
+    return reference ? readBrowserAsset(scope, reference, 'document') : null;
   });
 }
 
@@ -203,10 +265,16 @@ export async function loadBrowserFrontPhoto(path: ActivityPath, thumbnail: boole
     const list = await readProjectList(scope, { ...path, mode: 'list' });
     const reference = list?.items[0]?.front_photo_url;
     if (!reference) return null;
-    const reply = await readOperationMedia(scope, [reference], thumbnail, true);
-    if (reply.error) checkCatalogError(reply.error);
-    return reply.data?.files.find(file => file.reference === reference)?.url ?? null;
+    return readBrowserAsset(scope, reference, 'project_photo', thumbnail);
   });
+}
+
+async function readBrowserAsset(scope: OperationScope, reference: string, source: 'project_photo' | 'document', thumbnail = false) {
+  if (!reference.startsWith('https://') || reference.length > 2048) return null;
+  const reply = await readOperationMedia(scope, [reference], thumbnail, source);
+  if (reply.error?.code === '22023') return null;
+  if (reply.error) checkCatalogError(reply.error);
+  return reply.data?.files.find(file => file.reference === reference)?.url ?? null;
 }
 
 export async function loadBrowserCellStatus(path: ActivityPath) {
@@ -346,7 +414,9 @@ export async function loadNativeWorkshopMedia(token: string, operatorToken: stri
   return readOperationMedia(scope, urls, thumbnail);
 }
 
-async function readOperationMedia(scope: OperationScope, urls: string[], thumbnail: boolean, photoOnly = thumbnail) {
+type MediaSource = z.infer<typeof workshopMediaMatch>['source'];
+async function readOperationMedia(scope: OperationScope, urls: string[], thumbnail: boolean,
+  expectedSource: MediaSource | undefined = thumbnail ? 'project_photo' : undefined) {
   const service = operationClient(true);
   const { data, error } = await service.rpc('rm_mobile_workshop_media_v1', { ...scope, p_urls: urls });
   if (error) return { data: null, error };
@@ -362,7 +432,7 @@ async function readOperationMedia(scope: OperationScope, urls: string[], thumbna
     return data?.signedUrl;
   }
   const files = await Promise.all([...new Set(urls)].map(async reference => {
-    const matches = checked.data.files.filter(match => match.url === reference && (!photoOnly || match.source === 'project_photo'));
+    const matches = checked.data.files.filter(match => match.url === reference && (!expectedSource || match.source === expectedSource));
     const archive = matches.find(match => match.archive_path !== undefined);
     if (archive) {
       const url = await resolveWorkshopArchive(archive.archive_path, origin, sign, checked.data.workshop_id, thumbnail);

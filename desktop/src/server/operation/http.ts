@@ -5,7 +5,7 @@ import { WorkshopContextError } from '../web/workshop-context';
 import { OPERATION_COOKIE, OPERATION_DEVICE_COOKIE, OPERATION_LOGIN_PATH, operationCookieOptions,
   readOperationCredentials, readOperationText, readOperatorCredentials, type OperationSelection } from './policy';
 import { loadBrowserCellStatus, loadBrowserCellStatusRequirements, operationService, submitBrowserCellStatus,
-  submitBrowserProjectComment } from './session';
+  submitBrowserProjectComment, type BrowserOperationResult } from './session';
 import { commentSubmission, projectActivityPath } from './project-activity';
 import { cellStatusSubmission, type CellStatusSubmission } from './cell-status';
 
@@ -117,6 +117,20 @@ export async function switchOperationOperator(request: Request, envelope?: strin
 
 const submissionStatus = { ok: 200, session: 401, forbidden: 403, invalid: 422, changed: 412, conflict: 409, unavailable: 503 };
 const projectActionStatus = { ...submissionStatus, missing: 404 };
+
+export function operationAssetResponse(result: BrowserOperationResult<string>) {
+  const headers = { ...SSO_HEADERS, 'X-Content-Type-Options': 'nosniff' };
+  if (result.status === 'ok') {
+    return new Response(null, { status: 303, headers: { ...headers, Location: result.data } });
+  }
+  const messages = { session: 'Identifique novamente o operador para abrir o arquivo.',
+    forbidden: 'Arquivo indisponível para este operador.',
+    missing: 'Arquivo indisponível neste projeto.',
+    unavailable: 'Não foi possível abrir o arquivo. Tente novamente.' };
+  return new Response(messages[result.status], {
+    status: projectActionStatus[result.status], headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' },
+  });
+}
 
 export async function submitOperationForm(request: Request, envelope: string | undefined, selection: OperationSelection) {
   const origin = publicOrigin();

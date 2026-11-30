@@ -154,22 +154,22 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
       <span className={s.badge}>{label}</span><Pencil aria-hidden="true" size={15} />
       {attempt.current && !receipt && <span className={s.alertBadge}>Envio pendente</span>}
     </button>
-    <dialog ref={dialog} className={s.statusDialog} aria-label={choosing ? 'Novo status' : `Status da célula · ${title}`}
+    <dialog ref={dialog} className={s.selectionDialog} aria-label={choosing ? 'Novo status' : `Status da célula · ${title}`}
       onClose={close} onCancel={event => {
         if (choosing) closePicker();
         if (choosing || sending.current) event.preventDefault();
       }}>
-      {choosing ? <div className={s.statusPicker}>
+      {choosing ? <div className={s.selectionPicker}>
         <div className={s.cardHeader}>
           <h3>Novo status</h3>
-          <button ref={cancelPickerButton} type="button" className={s.statusCancel} onClick={() => closePicker()}>
+          <button ref={cancelPickerButton} type="button" className={s.selectionCancel} onClick={() => closePicker()}>
             <X size={20} aria-hidden="true" />Cancelar
           </button>
         </div>
         <label className={s.field}>Buscar
           <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
         </label>
-        <div className={s.statusOptions}>
+        <div className={s.selectionOptions}>
           {options.map(option => <button key={option} className={option === selected ? s.primaryButton : s.secondaryButton}
               aria-pressed={option === selected} type="button" onClick={() => closePicker(option)}>
               {option === selected && <span aria-hidden="true">✓</span>}{cellStatusLabels[option]}
