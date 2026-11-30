@@ -893,6 +893,12 @@
             "has_approved_records_on_classified_equipment": true
           }
         ],
+        "direct_question_links_in_review_draft": 13,
+        "legacy_columns_mapped": ["Prensa-cabo", "Aprovação", "Instrumento", "Data de calibração"],
+        "fixture_pdf_pages": 1,
+        "pilot_occurrence_status": "em_an_lise",
+        "approved_occurrences_with_all_13_questions_answered": 1,
+        "approved_occurrences_for_this_form_in_pilot": 0,
         "status": "needs_technical_confirmation"
       }
     },
@@ -1050,6 +1056,12 @@
             "has_approved_records_on_classified_equipment": true
           }
         ],
+        "word_expressions_reviewed": 155,
+        "question_links_after_normalizing_spaces_in_word_tags": 127,
+        "additional_links_recovered_from_spaces": 11,
+        "remaining_word_cells_without_source": 24,
+        "remaining_word_rows_without_source": ["Itens elétricos 16 a 20", "Rebobinamento, item 11"],
+        "approval_metadata_without_confirmed_source": ["delin_approved_by", "delin_tested_by", "delin_verified_by", "tested_date"],
         "status": "needs_technical_confirmation"
       }
     },
@@ -1245,6 +1257,26 @@
         "answer_and_observation_pairs_confirmed_in_same_word_row": 72,
         "standalone_question_links": 2,
         "approved_occurrences_on_classified_equipment": 1,
+        "checklist_review_draft": {
+          "sections": 5,
+          "direct_question_links": 146,
+          "fixture_pdf_pages": 5,
+          "fixture_response_observation_pairs_verified": 72,
+          "published": false
+        },
+        "approved_occurrence_read_only_review": {
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "items_answered": 72,
+          "items_with_observation": 72,
+          "project_number_matches_os": true,
+          "recorded_equipment_type_present": true,
+          "operator_present": true,
+          "reviewer_present": false,
+          "responsible_present": false,
+          "assigned_evaluator_present": false,
+          "review_date_present": false,
+          "completion_date_present": false
+        },
         "metadata_fields_pending": ["ords_approved_by", "ords_tested_by", "ords_tested_date", "ords_verified_by"],
         "status": "needs_technical_confirmation"
       }
@@ -1443,6 +1475,26 @@
     "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46470532492",
     "web_tests_passed": 760,
     "postgres_isolated_tests_passed": true,
+    "health_http": 200,
+    "anonymous_editor_http": 307,
+    "anonymous_catalog_api_http": 401,
+    "pilot_models_expected": 3,
+    "pilot_models_in_production": 0,
+    "pilot_models_published": 0,
+    "pilot_models_accepted_by_engineering": 0
+  },
+  "report_checklist_rows_release": {
+    "date": "2026-11-30",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "commit": "f91ca43bb20ccdaa54930dc668583222899e7170",
+    "railway_deployment": "07bc4f28-d534-424c-b5f3-3070db37152a",
+    "railway_status": "SUCCESS",
+    "supabase_migration": 147,
+    "supabase_migration_sha256": "37f4f1331d92347f73b4d2b459969d1a667e30e6edf10f56966380aba155bb1f",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46474596629",
+    "web_tests_passed": 761,
+    "postgres_isolated_tests_passed": true,
+    "chromium_editor_fixture_passed": true,
     "health_http": 200,
     "anonymous_editor_http": 307,
     "anonymous_catalog_api_http": 401,
