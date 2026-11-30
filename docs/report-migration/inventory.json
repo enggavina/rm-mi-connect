@@ -1510,11 +1510,34 @@
   "bma_photo_pilot_review": {
     "os": "2026-06-17019",
     "selected_gallery_photos": 19,
+    "private_archive_objects_confirmed": 19,
+    "private_archive_receipts_matching_source": 19,
+    "private_archive_original_total_bytes": 29341380,
+    "original_base64_total_bytes_before_pdf": 39121872,
+    "original_photos_above_individual_limit": 0,
+    "sources_reused_by_other_os": 0,
     "legacy_annex_pages": [13, 14, 15, 16, 17],
     "legacy_annex_images": 19,
     "selected_photos_with_title_found_in_legacy_annex": 18,
     "selected_photos_without_title": 1,
     "run_out_candidate_pairs": 1,
+    "run_out_primary_photo_files_confirmed": 0,
+    "run_out_before": {
+      "cell": "Peritagem Mecânica",
+      "bubble_live_attachment_count": 1,
+      "attachment_mime_type": "image/jpeg",
+      "attachment_http_status": 200,
+      "matching_private_archive_attachment_count": 0,
+      "visual_match_to_legacy_page_17_confirmed": false
+    },
+    "run_out_after": {
+      "cell": "Balanceamento",
+      "bubble_live_primary_file_count": 0,
+      "bubble_live_attachment_count": 0,
+      "related_form_photo_answers_in_pilot": 0
+    },
+    "approved_acbt_projects_for_two_mapped_form_versions": 1,
+    "acbt_projects_with_private_run_out_pairs_from_target_stages": 0,
     "status": "needs_visual_confirmation_and_real_issuance"
   },
   "measurement_question_selection_release": {
@@ -1571,6 +1594,32 @@
     "health_http": 200,
     "anonymous_editor_http": 307,
     "anonymous_catalog_api_http": 401,
+    "pilot_models_expected": 3,
+    "pilot_models_in_production": 0,
+    "pilot_models_published": 0,
+    "pilot_models_accepted_by_engineering": 0
+  },
+  "report_photo_budget_and_workshop_release": {
+    "date": "2026-11-30",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "commit": "f9c4926a5065ef9d0e4047fc7a9413ed1aa76a0b",
+    "railway_deployment": "fa38f842-30b3-422d-8860-3f0fb53ae1a7",
+    "railway_status": "SUCCESS",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46481800661",
+    "web_tests_passed": 767,
+    "health_http": 200,
+    "anonymous_editor_http": 307,
+    "anonymous_catalog_api_http": 401,
+    "anonymous_project_report_api_http": 401,
+    "catalog_and_editor_use_same_verified_workshop_for_label_and_data": true,
+    "resized_photo_references_keep_original_and_rendered_sha256": true,
+    "synthetic_pdf_stress_test": {
+      "distinct_photos_in_pdf": 19,
+      "input_jpeg_bytes": 35229884,
+      "rendered_data_uri_bytes": 15169621,
+      "pdf_bytes": 11395508,
+      "pdf_pages": 5
+    },
     "pilot_models_expected": 3,
     "pilot_models_in_production": 0,
     "pilot_models_published": 0,
