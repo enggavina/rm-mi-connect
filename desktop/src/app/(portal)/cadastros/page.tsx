@@ -3,6 +3,7 @@ import { PageHeading, Empty, Pagination, Status, display } from '@/components/we
 import { Icon } from '@/components/web/icons';
 import { requireWebUser } from '@/server/web/auth';
 import { canManageCatalogs, catalogLabels, editableKind } from '@/components/web/catalog-model';
+import { reportCatalogEnabled } from '@/server/reports/catalog';
 const kinds: Record<string, string> = { clients: 'Clientes', cells: 'Células', types: 'Tipos de equipamento', users: 'Equipe', forms: 'Modelos de formulário' };
 export default async function Cadastros({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams; const filters = Object.fromEntries(['kind', 'q', 'page'].map(key => [key, typeof params[key] === 'string' ? params[key] as string : undefined]));
@@ -14,6 +15,8 @@ export default async function Cadastros({ searchParams }: { searchParams: Promis
     <nav className="catalog-tabs" aria-label="Gestão dos cadastros">
       {(!access.sso || access.sso.capabilities.includes('em.engineering.read')) && <><a href="/engenharia/titulos">Títulos de Fotos</a><a href="/engenharia">Gestão de Tipos de Equipamentos</a></>}
       {(!access.sso || access.sso.capabilities.includes('em.form_templates.read')) && <a href="/modelos-formularios">Gestão de Formulários</a>}
+      {reportCatalogEnabled() && access.profile.perfil === 'administrador' && access.sso?.capabilities.includes('em.form_templates.manage')
+        && <a href="/modelos-relatorio">Modelos de relatório</a>}
     </nav>
     <section className="panel"><div className="panel-header"><h2>{kinds[data.kind]} <span className="inline-count">{data.total}</span></h2><span className="panel-caption">{data.kind === 'users' && access.sso ? 'Vínculos ativos na Central de Acessos' : 'Catálogo compartilhado com o aplicativo'}</span></div>
       <form className="filters" action="/cadastros"><input type="hidden" name="kind" value={data.kind} /><div className="search-field"><Icon name="search" size={16} /><input aria-label="Buscar no cadastro" name="q" defaultValue={filters.q} maxLength={100} placeholder={`Buscar em ${kinds[data.kind].toLocaleLowerCase('pt-BR')}…`} /></div><button className="button secondary">Buscar</button></form>

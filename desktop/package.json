@@ -18,6 +18,9 @@
     "test:sso-smoke": "tsx tests/runtime-sso-smoke.ts"
   },
   "dependencies": {
+    "@pdfme/common": "6.2.8",
+    "@pdfme/generator": "6.2.8",
+    "@pdfme/schemas": "6.2.8",
     "@react-three/drei": "10.7.6",
     "@react-three/fiber": "9.4.0",
     "@supabase/ssr": "0.12.7",

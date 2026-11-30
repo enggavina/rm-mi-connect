@@ -1,0 +1,138 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { reportBindingSchema, reportProjectFields, type ReportBinding, type ReportQuestions, type ReportSources } from '@/server/reports/authoring';
+import { reportConditionSchema, type ReportDefinition } from '@/server/reports/definition';
+import type { ReportLayoutBlock } from './report-layout-editor';
+import { date } from '../ui';
+import s from './report-designer.module.css';
+
+type Rule = ReportDefinition['conditions'][number];
+const sourceLabels = { fixed: 'Conteúdo do modelo', project: 'Campo do projeto', answer: 'Resposta de formulário',
+  measurements: 'Tabela de respostas do formulário', photo: 'Foto por etapa', gallery: 'Galeria por etapa', comparison: 'Fotos antes e depois' };
+const sourceTypes = { text: ['fixed','project','answer'], image: ['fixed','photo'], table: ['fixed','measurements','gallery','comparison'] } as const;
+const blank = (value: FormDataEntryValue | null) => typeof value === 'string' && value.trim() ? value.trim() : undefined;
+
+export function ReportFieldEditor({ block, binding, condition, names, sources, onBind, onRule }: {
+  block: ReportLayoutBlock;
+  binding?: ReportBinding;
+  condition?: Rule;
+  names: string[];
+  sources: ReportSources;
+  onBind: (value: ReportBinding | null) => void;
+  onRule: (value: Rule | null) => void;
+}) {
+  const [kind, setKind] = useState<ReportBinding['kind'] | 'fixed'>(binding?.kind ?? 'fixed');
+  const [cell, setCell] = useState(binding && 'cellId' in binding ? binding.cellId ?? '' : '');
+  const [form, setForm] = useState(binding && 'formId' in binding ? binding.formId : '');
+  const [question, setQuestion] = useState(binding?.kind === 'answer' ? binding.questionId : '');
+  const [questions, setQuestions] = useState<ReportQuestions>([]);
+  const [questionError, setQuestionError] = useState('');
+  const [sourceError, setSourceError] = useState('');
+  const [ruleError, setRuleError] = useState('');
+  const [operator, setOperator] = useState<Rule['operator']>(condition?.operator ?? 'equals');
+  const [operand, setOperand] = useState(typeof condition?.value === 'number' ? 'number' : typeof condition?.value === 'boolean' ? 'boolean' : 'text');
+  const isForm = kind === 'answer' || kind === 'measurements';
+  const isPhoto = kind === 'photo' || kind === 'gallery' || kind === 'comparison';
+
+  useEffect(() => {
+    setQuestions([]);
+    setQuestionError('');
+    if (kind !== 'answer' || !cell || !form) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ celula: cell, formulario: form });
+    void fetch(`/api/reports/templates?${params}`, { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (!controller.signal.aborted) setQuestions(result);
+    }).catch(() => { if (!controller.signal.aborted) setQuestionError('Não foi possível listar as perguntas.'); });
+    return () => controller.abort();
+  }, [cell, form, kind]);
+
+  function bind(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSourceError('');
+    if (kind === 'fixed') { onBind(null); return; }
+    const data = new FormData(event.currentTarget);
+    const basic = { kind, field: block.name, required: data.get('required') === 'on' };
+    const scoped = cell ? { cellId: cell } : {};
+    const photo = { ...basic, ...scoped, title: blank(data.get('title')) };
+    const input = kind === 'project' ? { ...basic, key: data.get('key') }
+      : kind === 'answer' ? { ...basic, cellId: cell, formId: form, questionId: data.get('question') }
+      : kind === 'measurements' ? { ...basic, cellId: cell, formId: form }
+      : kind === 'comparison' ? { ...photo, beforeStage: blank(data.get('before')), afterStage: blank(data.get('after')) }
+      : { ...photo, stage: blank(data.get('stage')) };
+    const parsed = reportBindingSchema.safeParse(input);
+    if (!parsed.success) { setSourceError('Preencha a origem do bloco.'); return; }
+    onBind(parsed.data);
+  }
+
+  function saveRule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const value = blank(data.get('value'));
+    const source = blank(data.get('source'));
+    setRuleError('');
+    if (!source) { onRule(null); return; }
+    const tested = operator === 'present' ? undefined : operator !== 'equals' || operand === 'number' ? Number(value) : operand === 'boolean' ? value === 'true' : value;
+    const parsed = reportConditionSchema.safeParse({ field: block.name, source, operator, value: tested, collapse: data.get('collapse') === 'on' });
+    if (!parsed.success) { setRuleError('Confira o valor da condição.'); return; }
+    onRule(parsed.data);
+  }
+
+  return <>
+    <form className={s.bindingForm} onSubmit={bind} aria-label="Vínculo do bloco">
+      <label>Origem<select value={kind} onChange={event => setKind(event.target.value as typeof kind)}>
+        {(sourceTypes[block.type as keyof typeof sourceTypes] ?? sourceTypes.text).map(option => <option key={option} value={option}>{sourceLabels[option]}</option>)}
+      </select></label>
+      {kind === 'project' && <label>Campo do projeto<select name="key" defaultValue={binding?.kind === 'project' ? binding.key : 'ordem_servico'}>
+        {Object.entries(reportProjectFields).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>}
+      {(isForm || isPhoto) && <label>Célula<select value={cell} onChange={event => { setCell(event.target.value); setForm(''); setQuestion(''); }} required={isForm}>
+        <option value="">{isForm ? 'Selecione' : 'Qualquer célula do projeto'}</option>
+        {sources.cells.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>}
+      {isForm && <label>Versão do formulário<select value={form} onChange={event => { setForm(event.target.value); setQuestion(''); }} required>
+        <option value="">Selecione</option>
+        {sources.forms.filter(item => item.cell_id === cell).map(item => <option key={item.form_id} value={item.form_id}>
+          {item.form_title} · Versão {item.version} · {date(item.created_at)}
+        </option>)}
+      </select></label>}
+      {kind === 'answer' && <label>Pergunta<select name="question" required value={question} onChange={event => setQuestion(event.target.value)}>
+        <option value="">Selecione</option>
+        {questions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>}
+      {questionError && <p role="alert" className={s.status}>{questionError}</p>}
+      {isPhoto && <label>Título da foto<input name="title" maxLength={140} defaultValue={binding && 'title' in binding ? binding.title : ''} /></label>}
+      {(kind === 'photo' || kind === 'gallery') && <label>Etapa<input name="stage" maxLength={140} defaultValue={binding && 'stage' in binding ? binding.stage : ''} /></label>}
+      {kind === 'comparison' && <>
+        <label>Etapa antes<input name="before" required maxLength={140} defaultValue={binding?.kind === 'comparison' ? binding.beforeStage : ''} /></label>
+        <label>Etapa depois<input name="after" required maxLength={140} defaultValue={binding?.kind === 'comparison' ? binding.afterStage : ''} /></label>
+      </>}
+      {kind !== 'fixed' && <label className={s.checkbox}><input type="checkbox" name="required" defaultChecked={binding?.required ?? true} /> Exigir antes da emissão</label>}
+      <button type="submit" className="button small secondary">Aplicar origem</button>
+      {sourceError && <p role="alert">{sourceError}</p>}
+    </form>
+    <form className={s.bindingForm} onSubmit={saveRule} aria-label="Visibilidade do bloco">
+      <label>Mostrar conforme o campo<select name="source" defaultValue={condition?.source ?? ''}>
+        <option value="">Mostrar sempre</option>
+        {names.filter(name => name !== block.name).map(name => <option key={name} value={name}>{name}</option>)}
+      </select></label>
+      <label>Condição<select value={operator} onChange={event => setOperator(event.target.value as Rule['operator'])}>
+        <option value="equals">Igual a</option><option value="present">Está preenchido</option>
+        <option value="greater">Maior que</option><option value="less">Menor que</option>
+      </select></label>
+      {operator === 'equals' && <label>Tipo de valor<select value={operand} onChange={event => setOperand(event.target.value)}>
+        <option value="text">Texto</option><option value="number">Número</option><option value="boolean">Sim ou não</option>
+      </select></label>}
+      {operator !== 'present' && <label>Valor{operator === 'equals' && operand === 'boolean'
+        ? <select name="value" defaultValue={String(condition?.value ?? true)}><option value="true">Sim</option><option value="false">Não</option></select>
+        : <input name="value" maxLength={300} type={operator === 'equals' && operand === 'text' ? 'text' : 'number'}
+          step="any" defaultValue={String(condition?.value ?? '')} />}</label>}
+      <label className={s.checkbox}><input name="collapse" type="checkbox" defaultChecked={condition?.collapse ?? true} /> Recolher espaço do bloco oculto</label>
+      <button type="submit" className="button small secondary">Aplicar condição</button>
+      {ruleError && <p role="alert">{ruleError}</p>}
+    </form>
+  </>;
+}

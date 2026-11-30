@@ -1,0 +1,84 @@
+import { z } from 'zod';
+import { reportDefinitionSchema } from './definition';
+
+export const reportProjectFields = {
+  ordem_servico: 'Número da OS', cliente: 'Cliente', equipamento: 'Equipamento',
+  fabricante_modelo: 'Fabricante e modelo', numero_serie: 'Número de série',
+  tensao_v: 'Tensão nominal', potencia_kw: 'Potência nominal', escopo: 'Escopo',
+} as const;
+
+const uuid = z.string().uuid();
+const field = z.string().min(1).max(100);
+const optionalLabel = z.string().trim().min(1).max(140).optional();
+const answerSource = { cellId: uuid, formId: uuid };
+const base = { field, required: z.boolean() };
+export const reportBindingSchema = z.discriminatedUnion('kind', [
+  z.object({ ...base, kind: z.literal('project'), key: z.enum(Object.keys(reportProjectFields) as [keyof typeof reportProjectFields, ...(keyof typeof reportProjectFields)[]]) }).strict(),
+  z.object({ ...base, kind: z.literal('answer'), ...answerSource, questionId: uuid }).strict(),
+  z.object({ ...base, kind: z.literal('measurements'), ...answerSource }).strict(),
+  z.object({ ...base, kind: z.literal('photo'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel }).strict(),
+  z.object({ ...base, kind: z.literal('gallery'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel }).strict(),
+  z.object({ ...base, kind: z.literal('comparison'), cellId: uuid.optional(), title: optionalLabel,
+    beforeStage: z.string().trim().min(1).max(140), afterStage: z.string().trim().min(1).max(140) }).strict(),
+]);
+
+export const reportAuthoringSchema = z.object({
+  definition: reportDefinitionSchema,
+  bindings: z.array(reportBindingSchema).max(120),
+}).strict().superRefine(({ definition, bindings }, context) => {
+  const byName = new Map(definition.layout.schemas.flat().map(block => [block.name, block]));
+  const seen = new Set<string>();
+  for (const binding of bindings) {
+    const block = byName.get(binding.field);
+    const expectedType = binding.kind === 'photo' ? 'image'
+      : binding.kind === 'project' || binding.kind === 'answer' ? 'text' : 'table';
+    if (!block || block.readOnly || block.type !== expectedType || seen.has(binding.field)) {
+      context.addIssue({ code: 'custom', path: ['bindings'], message: 'Confira o bloco e a origem de cada campo vinculado.' });
+    }
+    if (binding.kind === 'comparison' && binding.beforeStage === binding.afterStage) {
+      context.addIssue({ code: 'custom', path: ['bindings'], message: 'Escolha etapas diferentes para a comparação.' });
+    }
+    seen.add(binding.field);
+  }
+});
+
+export type ReportAuthoring = z.infer<typeof reportAuthoringSchema>;
+export type ReportBinding = z.infer<typeof reportBindingSchema>;
+
+export const reportCategories = {
+  peritagem: 'Relatório de peritagem', fotos: 'Anexo fotográfico', comparativo: 'Antes e depois',
+  ensaios: 'Relatório de ensaios', outro: 'Outro relatório',
+} as const;
+export const reportCategorySchema = z.enum(['peritagem', 'fotos', 'comparativo', 'ensaios', 'outro']);
+const title = z.string().trim().min(1).max(160);
+const revision = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const version = z.number().int().positive().max(2147483647);
+
+export const reportCatalogCommandSchema = z.discriminatedUnion('operation', [
+  z.object({ operation: z.literal('create'), id: uuid, title, category: reportCategorySchema, useStarter: z.boolean() }).strict(),
+  z.object({ operation: z.literal('duplicate'), id: uuid, sourceId: uuid, title }).strict(),
+  z.object({ operation: z.literal('save'), id: uuid, title, revision, draft: reportAuthoringSchema }).strict(),
+  z.object({ operation: z.literal('publish'), id: uuid, revision }).strict(),
+  z.object({ operation: z.literal('assign'), id: uuid, typeId: uuid, version }).strict(),
+  z.object({ operation: z.literal('unassign'), id: uuid, typeId: uuid, version }).strict(),
+]);
+
+const item = z.object({ id: uuid, name: z.string() });
+export const reportSourcesSchema = z.object({
+  types: z.array(item), cells: z.array(item),
+  forms: z.array(z.object({ cell_id: uuid, cell_name: z.string(), form_id: uuid, form_title: z.string(), version, created_at: z.string() })),
+});
+export const reportQuestionsSchema = z.array(item.extend({ type: z.string() }));
+export const reportTemplateSummarySchema = z.object({ id: uuid, title, category: reportCategorySchema,
+  updated_at: z.string(), revision, latest_version: version.nullable() });
+export const reportTemplateDetailSchema = reportTemplateSummarySchema.omit({ latest_version: true }).extend({
+  draft: reportAuthoringSchema,
+  versions: z.array(z.object({ version, title, draft_revision: revision, published_at: z.string() })),
+  assignments: z.array(z.object({ type_id: uuid, name: z.string(), version })),
+});
+
+export type ReportSources = z.infer<typeof reportSourcesSchema>;
+export type ReportQuestions = z.infer<typeof reportQuestionsSchema>;
+export type ReportTemplateDetail = z.infer<typeof reportTemplateDetailSchema>;
+export type ReportTemplateSummary = z.infer<typeof reportTemplateSummarySchema>;
+export type ReportCatalogCommand = z.infer<typeof reportCatalogCommandSchema>;

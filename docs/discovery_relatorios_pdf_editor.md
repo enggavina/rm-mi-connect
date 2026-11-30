@@ -10,12 +10,12 @@ O teste de integração do Designer no Next.js não foi concluído. A instalaç�
 
 O pdfme documenta a paginação dinâmica para uma página base em branco. Cabeçalhos/rodapés repetidos requerem configuração específica, e imagens de tabela precisam ser validadas antes da geração. Usar as mesmas fontes locais no editor e no worker; imagens inacessíveis não podem ser omitidas silenciosamente. Fontes: [tabelas](https://pdfme.com/docs/tables), [cabeçalhos e rodapés](https://pdfme.com/docs/headers-and-footers) e [fontes](https://pdfme.com/docs/custom-fonts).
 
-## Próximas verificações
+## Integração ao EM Web
 
-- Validar o Designer com Next/React do EM, sem atualizar dependências de produção para contornar incompatibilidades não compreendidas.
-- Ensaiar templates representativos com dados sintéticos, tabelas longas, imagens distintas e ausentes, múltiplas páginas e prévia comparada ao PDF final.
-- Mapear respostas por versão de formulário, preservando respostas históricas sem vínculo atual e a seleção e ordem de fotos do projeto.
-- Definir permissões, atribuição por tipo de equipamento, snapshots, fila durável, retentativas e armazenamento privado antes da emissão real.
-- Instruções de trabalho são destinadas ao preenchimento: sua presença no PDF deve ser uma decisão explícita de produto.
+Em 30/11/2026, o `@pdfme/ui` 6.2.8 foi testado dentro do Next.js 15.5.28. A compilação para o navegador falhou no caminho `@pdfme/ui → @pdfme/converter → clawpdf`, que chegou a `node:fs/promises`. O EM usa seu editor visual por blocos e o pdfme 6.2.8 para gerar PDFs no Node. As versões do React, React DOM e Next.js do portal foram preservadas. [Licença MIT do pdfme](https://github.com/pdfme/pdfme/blob/main/LICENSE.md)
 
-Nenhum pacote foi instalado no produto, nenhum dado de produção foi usado na prova e a geração no portal continua pendente.
+O teste Chromium pelo portal local editou e arrastou um bloco, salvou o rascunho, recarregou a página e confirmou a edição no PDF. Foram gerados laudo de peritagem, anexo fotográfico e comparativo antes e depois. O teste também recusou uma sessão anônima, um perfil sem autorização e uma origem de requisição externa. Não houve chamadas do navegador a serviços externos durante o roteiro.
+
+No backend, 40 medições ocuparam três páginas de tabela com cabeçalho repetido mais uma página de conclusão. A galeria gerou seis páginas com 21 imagens distintas, em formato retrato e paisagem. O cenário aprovado retirou o parecer e recolheu seu espaço. O comparativo indicou uma foto pendente. A prova usou apenas os dados sintéticos dos exemplos.
+
+Os layouts reutilizáveis ficam em `desktop/src/server/reports/starter-templates.ts`. O script `desktop/tests/report-lab-samples.ts` lê os exemplos do legado na pasta fornecida e popula as versões de teste em um diretório local. O modo de demonstração exige um servidor Next em desenvolvimento, `EM_REPORTS_LAB=true` e `EM_REPORT_LAB_SAMPLES_DIR` apontando para esse diretório. [Contrato do módulo](../desktop/src/server/reports/README.md)
