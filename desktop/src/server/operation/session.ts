@@ -249,10 +249,10 @@ export function loadBrowserProjectInformation(path: ActivityPath) {
   });
 }
 
-export function loadBrowserFormCatalog(path: ActivityPath) {
+export function loadBrowserFormCatalog(path: ActivityPath, peritagemOnly: boolean) {
   return readBrowserOperation(async scope => {
     const detail = await readProjectSection(scope, path, 'forms');
-    return detail && operationFormCatalog(detail);
+    return detail && operationFormCatalog(detail, peritagemOnly);
   });
 }
 

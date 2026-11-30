@@ -16,6 +16,8 @@ const text = (value: unknown) => projectText(value) ?? null;
 const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 const indexed = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
+const isPeritagemModel = (model: Row, cell: string) =>
+  model.tipo === 'peritagem' || /(?:^|[^\p{L}\p{N}])peritagem(?:$|[^\p{L}\p{N}])/iu.test(cell);
 
 function recordHeader(row: Row) {
   return { id: row.id, formId: id(row.form_id), title: text(row.descricao), code: text(row.codigo_text),
@@ -35,12 +37,16 @@ export function formCatalog(detail: OperationProjectDetail) {
     models: modelIds.map(key => models.get(key)!), records };
 }
 
-export function operationFormCatalog(detail: OperationProjectDetail) {
+export function operationFormCatalog(detail: OperationProjectDetail, peritagemOnly = false) {
   const { models, records, allocation: _allocation, ...context } = formCatalog(detail);
+  const visibleModels = models.map(row => ({ id: row.id, title: text(row.titulo) ?? 'Formulário sem título',
+    description: text(row.descricao), type: text(row.tipo), active: row.ativo === true, peritagem: isPeritagemModel(row, context.cell) }))
+    .filter(model => !peritagemOnly || model.peritagem);
+  const visibleIds = new Set(visibleModels.map(model => model.id));
   return { ...context,
-    models: models.map(row => ({ id: row.id, title: text(row.titulo) ?? 'Formulário sem título',
-      description: text(row.descricao), type: text(row.tipo), active: row.ativo === true })),
-    records: records.map(recordHeader).sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id)),
+    models: visibleModels,
+    records: records.filter(row => visibleIds.has(String(row.form_id))).map(recordHeader)
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id)),
   };
 }
 export type OperationFormCatalog = ReturnType<typeof operationFormCatalog>;
@@ -140,7 +146,7 @@ export function operationFormRecord(detail: OperationProjectDetail, data: FormRe
   const proof = sections.some(section => section.rows.some(row => row.editable))
     ? sealSso(binding.parse({ ...target, allocation: data.allocation, form: data.model.id }), 'operation-revision') : null;
   return { title: data.title, cell: data.cell, model: text(data.model.titulo) ?? 'Formulário', blocked: data.blocked,
-    record: recordHeader(data.record), sections, proof };
+    peritagem: isPeritagemModel(data.model, data.cell), record: recordHeader(data.record), sections, proof };
 }
 export type OperationFormRecord = ReturnType<typeof operationFormRecord>;
 
@@ -159,7 +165,7 @@ export function operationFormEntry(detail: OperationProjectDetail, data: FormMod
   const proof = !data.blocked && data.model.ativo === true && sections.some(section => section.rows.some(row => row.editable))
     ? sealSso(entryBinding.parse({ ...target, allocation: data.allocation, edition: formEdition(data, detail) }), 'operation-form-entry') : null;
   return { title: data.title, cell: data.cell, model: text(data.model.titulo) ?? 'Formulário', blocked: data.blocked,
-    description: text(data.model.descricao), record: null, sections, proof };
+    peritagem: isPeritagemModel(data.model, data.cell), description: text(data.model.descricao), record: null, sections, proof };
 }
 export type OperationFormEntry = ReturnType<typeof operationFormEntry>;
 

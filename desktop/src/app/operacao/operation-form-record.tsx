@@ -6,6 +6,7 @@ import type { OperationFormRecord as RecordView, OperationFormEntry } from '@/se
 import { projectLabel } from '@/server/operation/project-information';
 import { OperationPhotoPreview } from './operation-project-activity';
 import { FormEvidenceField, type EvidenceValue } from './operation-form-evidence';
+import { operationFormHref } from './operation-form-links';
 import { FormSubmissionProblem, prepareFormDraft, sendFormDraft, type FormEvidenceDraft, type FormReceipt } from './operation-form-submit';
 import s from './operation.module.css';
 
@@ -77,10 +78,11 @@ function answerField(fields: FormData, row: Answer, evidence: EvidenceValue[]): 
   return field;
 }
 
-export function OperationFormRecord({ data, href, catalog, selection, correction, focus }: {
-  data: RecordView | OperationFormEntry; href: string; catalog: string; selection: Selection; correction: boolean; focus?: string;
+export function OperationFormRecord({ data, href, catalog, selection, correction, focus, peritagem }: {
+  data: RecordView | OperationFormEntry; href: string; catalog: string; selection: Selection; correction: boolean; focus?: string; peritagem: boolean;
 }) {
   const record = data.record;
+  const currentHref = operationFormHref(href, peritagem);
   const editing = (!record || correction) && !!data.proof;
   const editable = data.sections.flatMap(section => section.rows).filter(row => row.editable);
   const focusId = focus && editable.find(row => row.questionId === focus)?.id;
@@ -174,8 +176,9 @@ export function OperationFormRecord({ data, href, catalog, selection, correction
         : `${data.sections.reduce((total, section) => total + section.rows.length, 0)} questões`}</span></div>
       {record?.status === 'direcionado' && record.reviewNote && <p className={s.notice}>{record.reviewNote}</p>}
       {data.blocked && <p className={s.errorNotice}>Execução bloqueada pelo planejamento. A consulta permanece disponível.</p>}
-      {record && !editing && data.proof && !correction && <a className={s.primaryButton} href={`${href}?modo=corrigir`}>Corrigir revisão</a>}
-      {record && editing && !receipt && <a className={s.secondaryButton} href={href}>Visualizar respostas</a>}
+      {record && !editing && data.proof && !correction && <a className={s.primaryButton}
+        href={operationFormHref(href, peritagem, { modo: 'corrigir' })}>Corrigir revisão</a>}
+      {record && editing && !receipt && <a className={s.secondaryButton} href={currentHref}>Visualizar respostas</a>}
       {correction && !data.proof && !data.blocked && <p className={s.notice}>Nenhuma resposta disponível para correção neste registro.</p>}
       {!record && !data.proof && !data.blocked && <p className={s.notice}>O preenchimento deste modelo está indisponível nesta alocação.</p>}
       {editing && !receipt && <button type="button" className={s.secondaryButton} disabled={busy || !!draft.current || !!preparing.size}
@@ -200,7 +203,7 @@ export function OperationFormRecord({ data, href, catalog, selection, correction
                     if (active) next.add(key); else next.delete(key);
                     return next;
                   })} /> : null} />
-              : <RecordedAnswer row={row} href={href} canCorrect={!correction && row.editable} key={row.id} />)}
+              : <RecordedAnswer row={row} href={href} canCorrect={!correction && row.editable} peritagem={peritagem} key={row.id} />)}
           </div>
         </details>)}
       </fieldset>
@@ -209,14 +212,16 @@ export function OperationFormRecord({ data, href, catalog, selection, correction
           <p>{record ? receipt.pending ? `Respostas pendentes de revisão · ${receipt.pending}` : 'O registro voltou para análise no portal.'
             : `Registro ${receipt.code} em análise no portal EM.`}</p>
           <p className={s.statusProtocol}>Protocolo {receipt.protocol}</p>
-          <a className={s.secondaryButton} href={record ? href : `${catalog}/registros/${receipt.id}`}>Consultar registro{record && ' atualizado'}</a>
-          {!record && <a className={s.secondaryButton} href={href}>Iniciar novo preenchimento</a>}
+          <a className={s.secondaryButton} href={record ? currentHref : operationFormHref(`${catalog}/registros/${receipt.id}`, peritagem)}>
+            Consultar registro{record && ' atualizado'}
+          </a>
+          {!record && <a className={s.secondaryButton} href={currentHref}>Iniciar novo preenchimento</a>}
         </div>}
         {problem && <div className={s.errorNotice} role="alert">{problem === 'unavailable' && !record
           ? 'O formulário ainda não foi confirmado. Mantenha esta aba aberta e tente o mesmo envio.' : messages[problem]}</div>}
       </div>
       {editing && !receipt && <div className={s.submissionActions}>
-        {problem === 'changed' || problem === 'conflict' ? <a className={s.secondaryButton} href={href}>Atualizar registro</a>
+        {problem === 'changed' || problem === 'conflict' ? <a className={s.secondaryButton} href={currentHref}>Atualizar registro</a>
           : <button type="submit" className={s.primaryButton} disabled={busy || !!preparing.size}>{busy ? progress : draft.current
             ? 'Tentar o mesmo envio' : record ? 'Enviar correções' : 'Concluir e enviar'}</button>}
         {problem === 'session' && <a href="/operacao/login" className={s.secondaryButton} target="_blank" rel="noreferrer">Entrar em nova aba</a>}
@@ -225,7 +230,7 @@ export function OperationFormRecord({ data, href, catalog, selection, correction
   </>;
 }
 
-function RecordedAnswer({ row, href, canCorrect }: { row: Answer; href: string; canCorrect: boolean }) {
+function RecordedAnswer({ row, href, canCorrect, peritagem }: { row: Answer; href: string; canCorrect: boolean; peritagem: boolean }) {
   const media = `${href}/midia/${row.id}`;
   const values = row.items.filter(value => value !== row.answer);
   const content = row.answer || values.length || row.start || row.end || row.time || row.media.length || row.signature;
@@ -248,7 +253,8 @@ function RecordedAnswer({ row, href, canCorrect }: { row: Answer; href: string; 
       </div>}
       {!content && <p className={s.muted}>Sem resposta registrada.</p>}
     </>}
-    {canCorrect && <a className={s.secondaryButton} href={`${href}?modo=corrigir&questao=${row.questionId}`}>Corrigir esta questão</a>}
+    {canCorrect && row.questionId && <a className={s.secondaryButton}
+      href={operationFormHref(href, peritagem, { modo: 'corrigir', questao: row.questionId })}>Corrigir esta questão</a>}
   </article>;
 }
 
