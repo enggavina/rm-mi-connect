@@ -650,7 +650,18 @@
         "templates_docx/Balanceamento (Vertical) v2.docx"
       ],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm"
+      "disposition": "historical_output_matches_family_draft_ready",
+      "binding_evidence_bma": {
+        "form": "[v2] Balanceamento",
+        "form_version": 1,
+        "cell": "Balanceamento",
+        "word_fields": 15,
+        "unique_question_links": 15,
+        "approved_complete_occurrences": 0,
+        "fixture_pdf_pages": 1,
+        "published": false,
+        "status": "needs_approved_occurrence_and_technical_confirmation"
+      }
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Balanceamento.docx",
@@ -753,7 +764,8 @@
         "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx"
       ],
       "generated_outputs_in_workspace": 0,
-      "disposition": "identical_copy"
+      "disposition": "identical_copy",
+      "reuse_model_from": "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx"
     },
     {
       "path": "templates_html/relatorio_fotos - predefinido (auto).docx",
@@ -1346,6 +1358,8 @@
         "nested_archive_docx_reviewed": 68,
         "compared_archive_candidates": 7,
         "matching_tags_max": 15,
+        "historic_dossier_compatible_layout": "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx",
+        "distinct_dossier_pdfs_with_that_layout_signature": 5,
         "catalog_attachment_identity_confirmed": false,
         "live_record_by_id_has_word_or_google_reference": false,
         "development_record_by_live_id_found": false,
@@ -1422,6 +1436,46 @@
     }
   ],
   "operational_model_count": null,
+  "legacy_dossier_reconciliation": {
+    "date": "2026-11-30",
+    "lookup_mode": "Bubble Live data and attachment reads",
+    "bubble_docs_rows": 62,
+    "bubble_docs_pdf_attachments": 49,
+    "bubble_docs_pdf_attachments_read": 49,
+    "bubble_docs_textless_pdf_attachments": 1,
+    "scanned_pdf_page_headers_reviewed": 24,
+    "scanned_pdf_contents": "Documentação de fabricante, desenhos e certificados de exame de tipo.",
+    "bubble_docs_word_attachments_read": 7,
+    "bubble_docs_word_attachments_with_template_expressions": 0,
+    "bubble_documentos_rows": 66,
+    "bubble_documentos_pdf_names_without_attachment_url": 47,
+    "legacy_workspace_pdfs_read": 22,
+    "legacy_workspace_word_files_read": 55,
+    "files_with_final_ex_report_heading_confirmed": 0,
+    "balance_certificate_pdfs": 6,
+    "balance_certificate_distinct_projects": 6,
+    "balance_certificate_bma_projects": 6,
+    "balance_certificate_bma_projects_with_classified_equipment": 4,
+    "balance_certificate_equipment_types_observed": ["MOTOR - AC-BT - EX-D - NORMA", "MOTOR - AC-BT - STANDARD"],
+    "balance_certificate_bma_projects_with_a_bound_balance_form_occurrence": 0,
+    "balance_certificate_pdfs_matching_all_27_labels_of_vertical_v2": 5,
+    "known_catalog_certificate_fields": 13,
+    "vertical_v2_certificate_fields": 15,
+    "vertical_v2_bubble_form_occurrences_in_review": 39,
+    "vertical_v2_bubble_form_occurrences_approved": 0,
+    "vertical_v2_bma_form_occurrences": 25,
+    "vertical_v2_bma_complete_approved_occurrences": 0,
+    "vertical_v2_draft": {
+      "sections": 4,
+      "word_questions_bound": 15,
+      "fixture_pdf_pages": 1,
+      "import_contract_validated": true,
+      "fixture_render_reviewed": true,
+      "status": "awaiting_engineering_review"
+    },
+    "catalog_originals_recovered_from_outputs": 0,
+    "interpretation": "Os dossiês comprovam uso histórico da família de certificados verticais. A identidade do Word original do cadastro Cetificado de balanceamento 2 segue pendente. Antes de publicar o rascunho vertical, confirme as atribuições por equipamento, as unidades dos campos de texto, os padrões e limites técnicos do legado e uma ocorrência aprovada."
+  },
   "bma_form_source_inventory": {
     "owned_active_forms": 63,
     "forms_with_tags": 55,
