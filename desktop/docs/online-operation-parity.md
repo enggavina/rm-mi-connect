@@ -25,8 +25,8 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 17 | Consultar e corrigir resposta (`revisao-form.tsx`) | Ausente | Registro do formulário · ver respostas e mídias anteriores e reenviar correções permitidas com autoria |
 | 18 | Peritagem (`peritagem.tsx`) | Ausente | Lista e editor · exibir os formulários de peritagem da alocação e exercitar o ciclo aplicável |
 | 19 | Galeria (`galeria.tsx`) | Ausente | Subrota `galeria`, `operation-project-library.tsx` e `project-library.ts` · paginar, filtrar e ampliar fotos registradas da OS autorizada com as legendas e os metadados |
-| 20 | Foto obrigatória (`registro-fotos.tsx`) | Ausente | Registro de fotos · escolher slot e título, incluir comentário opcional e atualizar o progresso confirmado |
-| 21 | Foto complementar (`registro-fotos.tsx`) | Ausente | Registro de fotos · título livre, mídia e comentário, sem consumir slot obrigatório |
+| 20 | Foto obrigatória (`registro-fotos.tsx`, `photo-editor.tsx`) | Ausente | Subrota `registro-fotos`, aba Obrigatórias · escolher o item com título cadastrado, capturar ou selecionar a imagem, enviar e atualizar o progresso confirmado |
+| 21 | Foto complementar (`registro-fotos.tsx`, `photo-editor.tsx`) | Ausente | Subrota `registro-fotos`, aba Complementares · registrar com título livre, mídia e comentário opcional e conferir o item obrigatório pendente |
 | 22 | Aprovações de etapa (`aprovacao.tsx`) | Ausentes | Subrota de aprovações · aplicar ações liberadas no estado atual, exigir justificativa quando aplicável e mostrar histórico |
 | 23 | Documentos (`documentos.tsx`) | Ausentes | Subrota `documentos`, `operation-library-controls.tsx` e `project-library.ts` · buscar anexos, nota fiscal, proposta e relatórios e abrir os arquivos autorizados |
 | 24 | Comentários (`comentarios.tsx`) | Ausentes | Subrota e atalho do cartão · comentar, mostrar protocolo e conferir persistência, autor e leitura por outro operador autorizado |
@@ -78,8 +78,18 @@ Os cenários **11, 19 e 23** foram publicados em 30/11/2026 no commit `47a4d4462
 
 Informações do projeto reúne cliente e OS, prazos, identificação, dados elétricos, construção e execução. A galeria exibe fotos registradas com filtros, paginação e ampliação do original. Documentos oferece busca e abertura da nota fiscal, da proposta, dos anexos e dos relatórios disponíveis. Os arquivos abrem por uma referência do projeto e o servidor revalida a célula, a oficina e a mídia antes de autorizar a abertura.
 
-O resumo agora apresenta o escopo, o bloqueio da alocação e o progresso confirmado de fotos obrigatórias. O cenário **10** continua em andamento. Faltam os atalhos para apontamentos, registro de fotos e aprovações e a contagem de revisões no resumo.
+O resumo passou a apresentar o escopo, o bloqueio da alocação e o progresso confirmado de fotos obrigatórias. Naquela entrega, ainda faltavam os atalhos para apontamentos, registro de fotos e aprovações e a contagem de revisões do cenário **10**.
 
 Passaram **754 testes web**, o CI web e Android, **32 verificações no Chromium** em celular e tablet e **16 verificações públicas em produção**. O PostgreSQL isolado e o teste de navegador confirmaram a recusa de fotos e documentos entre duas oficinas. O teste de navegador também abriu um PDF de ensaio em nova aba. A homologação autenticada com o APK e dados reais continua no roteiro integral.
 
-O progresso publicado é de **13 de 27 cenários (48,1%)**. A próxima prioridade é o registro de fotos obrigatórias e complementares, cenários **20 e 21**. O ensaio isolado da próxima entrega confirmou a reserva do arquivo, a autoria e a gravação única ao repetir o protocolo do Android, com armazenamento simulado.
+Ao fim da entrega de informações, galeria e documentos, **13 de 27 cenários (48,1%)** estavam publicados.
+
+## Registro de fotos obrigatórias e complementares
+
+Os cenários **20 e 21** foram publicados em 30/11/2026 no commit `c45f9fcc4478fad5685abf9315d0e85ce7a6ed65`, implantação Railway `9f09a5d0-7372-4729-be4f-0c2f0ce5bb8d` com estado `SUCCESS`. O cartão **Registrar fotos** passou a abrir as duas abas, com câmera ou seleção de arquivo, prévia e comentário opcional. Na aba obrigatória, o título vem do item cadastrado e uma nova evidência atualiza o mesmo item. Na aba complementar, o operador digita o título e cria uma evidência independente. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46465296118)
+
+A foto é enviada ao confirmar. O protocolo vincula uma imagem à alocação, ao dispositivo, ao operador e à oficina. A mesma tentativa conserva o arquivo e os dados enquanto a página permanece aberta. A confirmação só aparece após a reserva, o armazenamento e o recibo do banco. O servidor confirma o acesso antes de receber a imagem, renova o vínculo após a leitura do arquivo e confere novamente a alocação após armazená-lo. A renovação corrigiu a recusa reproduzida quando o vínculo expirava durante o processamento. Arquivos principais em `src/app/operacao/operation-photo-registration.tsx`, `src/app/operacao/operation-photo-input.tsx` e `src/server/operation/browser-photo.ts`.
+
+Passaram **759 testes web**, o CI web e Android, **39 verificações no Chromium** e **22 verificações públicas em produção**. O teste de navegador usou câmera simulada em tamanho de celular e seleção de arquivo em tamanho de tablet, exercitou retentativas e bloqueios e conferiu o arquivo pelo contrato HTTP do Android. O PostgreSQL isolado confirmou uma gravação por protocolo, a autoria e a consulta do recibo no portal da oficina de origem. A homologação autenticada com o APK e dados reais continua no roteiro integral.
+
+O progresso publicado é de **15 de 27 cenários (55,6%)**. A próxima prioridade é **Apontamentos de execução**, cenário **12**. O ensaio isolado confirmou início, pausa, retomada, encerramento e retentativas nas APIs do Android, com histórico por oficina. No cenário **10**, falta integrar os atalhos de apontamentos e aprovações e a contagem de revisões.
