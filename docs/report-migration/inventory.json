@@ -1134,7 +1134,7 @@
       "legacy_workspace_names_to_review": [
         "templates_docx/Run-Out.docx"
       ],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "published_bma_standard",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 33,
         "candidates": [
@@ -1155,17 +1155,49 @@
           "explicit_na_values": 21,
           "project_tag_and_conclusion": 3,
           "bma_approved_occurrences": 4,
-          "bma_approved_occurrences_with_equipment_type_in_em": 0,
+          "bma_approved_occurrences_with_explicit_order_type_in_em": 0,
           "bma_approved_occurrences_with_equipment_type_linked_on_bubble_equipment": 2,
           "bubble_linked_equipment_type": "MOTOR - AC-BT - STANDARD",
-          "responded_fields_for_two_records_with_legacy_equipment_type": [12, 13],
+          "answer_rows_for_two_records_in_initial_audit": [12, 13],
           "fixture_pdf_pages": 1,
           "direct_question_links": 33,
           "legacy_static_assets": 3,
           "import_validated": true,
-          "published": false
+          "published_for_pilot_equipment": false
         },
-        "status": "draft_validated_needs_approved_occurrence"
+        "standalone_publication": {
+          "workshop": "BMA",
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "model_id": "de02bf64-6ead-5930-b539-3b66f2910248",
+          "version": 1,
+          "assignments": 1,
+          "form_version": 1,
+          "linked_questions": 33,
+          "mapped_fields_optional_in_form": 33,
+          "form_approval_required": true,
+          "preview_without_approval_blocked": true,
+          "approved_occurrences": 4,
+          "approved_occurrences_eligible_by_primary_equipment": 2,
+          "exact_approved_occurrence_rendered": true,
+          "numeric_readings_in_mm": 10,
+          "readings_without_values_kept_blank": 20,
+          "source_order_number_and_recorded_conclusion_rendered": true,
+          "source_equipment_tag_blank": true,
+          "populated_fields_in_preview": 12,
+          "pdf_pages": 1,
+          "visual_layout_verified_with_fixture": true,
+          "legacy_word_experiment_preserved_missing_values": true,
+          "same_order_legacy_pdf_available_for_standard_sample": false,
+          "import_sha256": "9653c397fc13b39992f4b80b966d96ce05bbe13bd34dba203478dd49f4ba9b32",
+          "audited_technical_import": true,
+          "portal_health_http_status": 200,
+          "anonymous_catalog_api_http_status": 401,
+          "official_pdf_issued": false,
+          "private_download_verified": false,
+          "dossier_inclusion_verified": false,
+          "engineering_accepted": false
+        },
+        "status": "published_pending_official_emission_and_engineering_acceptance"
       }
     },
     {
