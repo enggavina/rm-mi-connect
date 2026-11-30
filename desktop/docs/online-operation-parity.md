@@ -22,7 +22,7 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 14 | Texto e seleções (`registro-form.tsx`) | Parte dos controles e visual diferentes | Editor · texto curto/longo, número, datas, opções simples/múltiplas, seções recolhidas e recolhimento durante a rolagem |
 | 15 | Evidências e N/A (`registro-form.tsx`) | Alguns tipos disponíveis somente no Android | Editor · foto, antes/depois, assinatura e N/A conforme regra da pergunta, com envio protegido |
 | 16 | Enviar e confirmar (`registro-form.tsx`, `confirmacao.tsx`) | Envio com subconjunto de tipos | Editor e confirmação · todos os tipos, obrigatoriedade, código, protocolo reutilizável e registro no portal |
-| 17 | Consultar e corrigir resposta (`revisao-form.tsx`) | Ausente | Subrota `formularios/registros/[recordId]` · ver respostas e mídias anteriores e reenviar correções com autoria. Falta substituir fotos e assinaturas. |
+| 17 | Consultar e corrigir resposta (`revisao-form.tsx`) | Ausente | Subrota `formularios/registros/[recordId]` · consultar respostas e mídias anteriores e corrigir questões marcadas, incluindo fotos e assinaturas, com confirmação e autoria. |
 | 18 | Peritagem (`peritagem.tsx`) | Ausente | Lista e editor · exibir os formulários de peritagem da alocação e exercitar o ciclo aplicável |
 | 19 | Galeria (`galeria.tsx`) | Ausente | Subrota `galeria`, `operation-project-library.tsx` e `project-library.ts` · paginar, filtrar e ampliar fotos registradas da OS autorizada com as legendas e os metadados |
 | 20 | Foto obrigatória (`registro-fotos.tsx`, `photo-editor.tsx`) | Ausente | Subrota `registro-fotos`, aba Obrigatórias · escolher o item com título cadastrado, capturar ou selecionar a imagem, enviar e atualizar o progresso confirmado |
@@ -122,4 +122,14 @@ A consulta preserva os enunciados e as respostas históricas. Fotos de antes e d
 
 Passaram **764 testes web**, o CI web e Android, **64 verificações no Chromium** em celular e tablet e **39 verificações públicas em produção**. O PostgreSQL isolado confirmou a autoria, o retorno para análise, a preservação dos arquivos originais e as recusas cruzadas de consulta e correção. A homologação autenticada com o APK e o portal continua no roteiro integral.
 
-O progresso publicado é de **19 de 27 cenários (70,4%)**. A próxima prioridade é incluir a captura de evidências e assinaturas no editor e nas correções. O ensaio isolado confirmou que o contrato do Android reserva, valida e confirma fotos de antes e depois e assinatura com o mesmo protocolo.
+Ao fim da entrega do catálogo e da consulta de registros, **19 de 27 cenários (70,4%)** estavam publicados.
+
+## Preenchimento e correção de formulários
+
+Os cenários **14 a 17** foram publicados em 30/11/2026 pelo commit `6f609470cdcdffab735edece670f637f939ba559`, implantação Railway `6a464588-176d-4cca-8819-8ad5325506e1` com estado `SUCCESS`. O editor compartilhado cobre os 14 tipos de pergunta respondíveis do Android, preserva a ordem das questões e recolhe os subtítulos por padrão. O operador pode registrar fotos pela câmera ou pelo seletor do aparelho, capturar pares de antes e depois, desenhar a assinatura e indicar **Não se aplica**. Em uma correção, pode substituir a evidência marcada e preservar cada posição válida do registro anterior. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46483000619)
+
+Cada envio começa com uma preparação vinculada à oficina, ao operador, ao dispositivo, à alocação e ao modelo. Os arquivos ficam na área privada da oficina. O navegador exibe o recibo após o banco confirmar a inspeção ou a revisão. A retentativa reaproveita os arquivos já confirmados e preserva o protocolo e o código do registro. O portal disponibiliza o registro para a oficina de origem com autoria operacional.
+
+Passaram **768 testes web**, **192 testes do Android**, **66 verificações no Chromium** em 390 e 800 pixels e **48 verificações públicas em produção**. No banco isolado, as duas oficinas passaram pelos cenários de inspeção e revisão, com verificação da autoria, da ordem das evidências, da preservação das mídias mantidas e da recusa de retentativa com uma identidade de outra oficina.
+
+O progresso publicado é de **23 de 27 cenários (85,2%)**. Faltam peritagem, recebimentos com e sem OS e a homologação integral lado a lado com o APK e o portal usando identidades de duas oficinas. A próxima prioridade é a peritagem.

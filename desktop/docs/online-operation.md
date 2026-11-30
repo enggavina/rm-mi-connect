@@ -1,6 +1,6 @@
 # EM Operacional Web
 
-O acesso em `/operacao` atende o operador no navegador pelo mesmo serviço Railway do EM. O operador pode entrar, consultar suas células, abrir os projetos liberados e preencher e enviar os formulários compatíveis vinculados a cada alocação da sua oficina ativa.
+O acesso em `/operacao` atende o operador no navegador pelo mesmo serviço Railway do EM. O operador pode entrar, consultar suas células, abrir os projetos liberados e preencher e enviar as inspeções vinculadas a cada alocação da sua oficina ativa.
 
 ## Identidade e oficina
 
@@ -28,17 +28,17 @@ A migração `063` acrescenta a consulta do modelo pelo caminho completo de cél
 
 Selecione **Visualizar respostas** para abrir as respostas enviadas, com os enunciados arquivados, fotos e assinaturas. A abertura de cada imagem confirma o acesso ao projeto, à célula e ao registro. Os registros importados sem vínculo com uma pergunta atual continuam disponíveis para consulta.
 
-Use **Corrigir revisão** ou **Corrigir esta questão** nas respostas sinalizadas pela engenharia. No navegador, corrija texto, números, opções, datas, horários, clientes e colaboradores. As correções de fotos e assinaturas continuam pelo Android. Após **Enviar correções**, a tela mostra o protocolo validado pelo servidor. Se ainda houver respostas sinalizadas, o registro permanece em revisão. Quando todas forem corrigidas, ele volta para análise.
+Use **Corrigir revisão** ou **Corrigir esta questão** nas respostas sinalizadas pela engenharia. O editor permite corrigir os campos e substituir as fotos ou assinaturas solicitadas. Em pares de fotos, é possível substituir uma posição e manter a foto original da outra posição. Após **Enviar correções**, a tela mostra o protocolo validado pelo servidor. Se ainda houver respostas sinalizadas, o registro permanece em revisão. Quando todas forem corrigidas, ele volta para análise.
 
 Se o recibo atrasar, mantenha a tela aberta e toque em **Tentar o mesmo envio**. O servidor confirma o mesmo protocolo com a autoria do operador e o registro da oficina de origem.
 
 ## Envio de inspeção por oficina
 
-A migração `064` habilita texto, número, data, intervalo de datas e escolha simples ou múltipla para o operador identificado. Um modelo com uma pergunta obrigatória de outro tipo é preenchido no aplicativo. Abra as seções do formulário, preencha as respostas e toque em **Enviar formulário**. Após confirmação, o navegador exibe o código do registro, disponível em **Formulários e aprovações** com status **Em análise**.
+Abra os subtítulos na ordem do modelo e use **Recolher seção** durante a rolagem. O editor aceita texto curto e longo, observação, número, data e hora, intervalos, seleções simples e múltiplas, clientes, colaboradores, fotos, pares de antes e depois e assinatura. As fotos podem ser capturadas pela câmera ou selecionadas do aparelho. Para assinar, desenhe no campo com o dedo ou o ponteiro. Use **Não se aplica** em uma questão ou **Preencher N/A nas questões vazias** para aplicar a opção aos campos sem resposta.
 
-A migração `126` aplica esse envio a todas as oficinas ativas em Acessos. A confirmação vincula oficina, dispositivo, operador, célula, projeto e versão do modelo. Um reenvio exato conserva o código e a autoria originais. A equipe da mesma oficina encontra o registro na fila de revisão do portal.
+Toque em **Enviar formulário**. O navegador prepara o registro, envia cada arquivo à área privada da oficina e aguarda a confirmação do banco. Após confirmação, exibe o código do registro, disponível em **Formulários e aprovações** com status **Em análise**.
 
-Se a confirmação atrasar ou a conexão cair, mantenha a página aberta e selecione **Tentar o mesmo envio**. O navegador repete os valores e o protocolo da primeira tentativa. O servidor vincula o protocolo ao operador, dispositivo, oficina e versão do formulário. O banco revalida o acesso, usa a mesma transação de inspeção do aplicativo, devolve o comprovante anterior em retentativas idênticas e mantém intactos os rascunhos legados. O envio web aparece no histórico do projeto com autoria operacional e origem web.
+Se a confirmação atrasar ou a conexão cair, mantenha a página aberta e selecione **Tentar o mesmo envio**. O navegador retoma os arquivos ainda pendentes e repete os valores e o protocolo da primeira tentativa. O servidor vincula a preparação ao operador, dispositivo, oficina, célula, projeto e modelo. O banco revalida o acesso e usa as mesmas transações de inspeção e de revisão do Android. O envio web aparece no histórico do projeto com autoria operacional e origem web.
 
 ## Apontamentos de execução
 
