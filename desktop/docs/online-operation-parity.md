@@ -23,7 +23,7 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 15 | Evidências e N/A (`registro-form.tsx`) | Alguns tipos disponíveis somente no Android | Editor · foto, antes/depois, assinatura e N/A conforme regra da pergunta, com envio protegido |
 | 16 | Enviar e confirmar (`registro-form.tsx`, `confirmacao.tsx`) | Envio com subconjunto de tipos | Editor e confirmação · todos os tipos, obrigatoriedade, código, protocolo reutilizável e registro no portal |
 | 17 | Consultar e corrigir resposta (`revisao-form.tsx`) | Ausente | Subrota `formularios/registros/[recordId]` · consultar respostas e mídias anteriores e corrigir questões marcadas, incluindo fotos e assinaturas, com confirmação e autoria. |
-| 18 | Peritagem (`peritagem.tsx`) | Ausente | Lista e editor · exibir os formulários de peritagem da alocação e exercitar o ciclo aplicável |
+| 18 | Peritagem (`peritagem.tsx`) | Ausente | `formularios?tipo=peritagem` · listar os modelos e registros da alocação de peritagem, preencher, corrigir e retornar ao catálogo |
 | 19 | Galeria (`galeria.tsx`) | Ausente | Subrota `galeria`, `operation-project-library.tsx` e `project-library.ts` · paginar, filtrar e ampliar fotos registradas da OS autorizada com as legendas e os metadados |
 | 20 | Foto obrigatória (`registro-fotos.tsx`, `photo-editor.tsx`) | Ausente | Subrota `registro-fotos`, aba Obrigatórias · escolher o item com título cadastrado, capturar ou selecionar a imagem, enviar e atualizar o progresso confirmado |
 | 21 | Foto complementar (`registro-fotos.tsx`, `photo-editor.tsx`) | Ausente | Subrota `registro-fotos`, aba Complementares · registrar com título livre, mídia e comentário opcional e conferir o item obrigatório pendente |
@@ -132,4 +132,14 @@ Cada envio começa com uma preparação vinculada à oficina, ao operador, ao di
 
 Passaram **768 testes web**, **192 testes do Android**, **66 verificações no Chromium** em 390 e 800 pixels e **48 verificações públicas em produção**. No banco isolado, as duas oficinas passaram pelos cenários de inspeção e revisão, com verificação da autoria, da ordem das evidências, da preservação das mídias mantidas e da recusa de retentativa com uma identidade de outra oficina.
 
-O progresso publicado é de **23 de 27 cenários (85,2%)**. Faltam peritagem, recebimentos com e sem OS e a homologação integral lado a lado com o APK e o portal usando identidades de duas oficinas. A próxima prioridade é a peritagem.
+Ao fim da entrega de preenchimento e correção, **23 de 27 cenários (85,2%)** estavam publicados.
+
+## Peritagem
+
+O cenário **18** foi publicado em 30/11/2026 pelo commit `14b6f7956c9a4a903e14974d66daef6ab96deb3c`, implantação Railway `1ee61d90-e35a-49d1-b395-1b939a5b4cc9` com estado `SUCCESS`. Em **Formulários → Peritagem**, o operador consulta os modelos, envia respostas e corrige registros da alocação. Ao concluir o preenchimento ou a revisão, pode voltar ao catálogo de peritagem. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46489916025)
+
+A consulta aos metadados do Supabase identificou 26 modelos ativos ligados às cinco células de peritagem. O catálogo utiliza a alocação da célula nas oficinas existentes. No banco isolado, os registros chegaram à consulta administrativa da oficina de origem, com autoria e recibo preservados em retentativas. A outra oficina recebeu recusa na consulta.
+
+O pacote combinado passou por **771 testes web**, **192 testes Android**, **70 verificações no Chromium** em 390 e 800 pixels e **51 verificações públicas em produção**.
+
+O progresso publicado é de **24 de 27 cenários (88,9%)**. A próxima entrega cobre o recebimento com e sem OS. A homologação integral lado a lado com o Android e duas oficinas continua pendente.
