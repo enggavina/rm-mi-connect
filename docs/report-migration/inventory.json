@@ -1399,8 +1399,21 @@
     "form": "Testes Elétricos Finais Para Motores AC-BT",
     "legacy_fields": 133,
     "direct_question_links": 115,
-    "calculation_or_raw_value_to_review": 15,
-    "source_needed_fields": ["equipament_situation", "imbalance_02_ohm_1", "imbalance_02_ohm_2"],
+    "correction_inputs_and_derived_outputs_to_validate": 17,
+    "source_needed_fields": ["equipament_situation"],
+    "archived_calculation_evidence": {
+      "source": "src/rm_report_builder/app.py no arquivo 7z",
+      "source_sha256": "57f56e3024a00b43dc9779b6bba0c7d4571c63f4b546b7ed9009af5db346cdbe",
+      "calculation_lines": [[3940, 3979], [3981, 4172]],
+      "call_line": 4211,
+      "temperature_input": "calct_02_ins_t_eqp",
+      "insulation": "8 leituras corrigidas para 40 °C. O legado multiplica por 2 elevado a (T - 40) / 10.",
+      "ohmic": "6 leituras corrigidas para 25 °C. O legado multiplica por (234,5 + 25) / (234,5 + T) e exibe uma casa decimal.",
+      "imbalance_outputs": ["imbalance_02_ohm_1", "imbalance_02_ohm_2"],
+      "imbalance": "Calculado por grupo de terminais sobre as resistências corrigidas antes de arredondar. O legado usa 100 × (máximo / mínimo − 1).",
+      "expected_outputs_verified_with_synthetic_fixture": 6,
+      "pending": "Confirmar se os registros do EM guardam leituras brutas ou já corrigidas, a regra de aprovação, o tratamento para grupos incompletos e a distinção entre zero válido e N/A. O legado omite a tag esperada em desequilíbrio zero e falha com um mínimo igual a zero nos dois grupos."
+    },
     "approved_form_occurrences_on_classified_equipment": 23,
     "sectioned_review_draft": {
       "sections": 8,
