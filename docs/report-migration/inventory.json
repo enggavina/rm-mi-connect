@@ -1133,7 +1133,7 @@
         "templates_docx/ELÉTRICA Ex DE e  Ex -e -n -t inicial.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "editor_draft_pending_rotor_details_and_real_approval",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 35,
         "candidates": [
@@ -1150,7 +1150,57 @@
             "has_approved_records_on_classified_equipment": false
           }
         ],
-        "status": "needs_technical_confirmation"
+        "confirmed_scope": {
+          "workshop": "BMA",
+          "cell": "Peritagem Elétrica",
+          "form": "INSPEÇÃO ELÉTRICA  Ex- De / Ex- E(eb) -n(ec) -t",
+          "version": 1,
+          "equipment_routes": [
+            "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t",
+            "MOTOR - AC-BT - EX-DE - NORMA",
+            "MOTOR - AC-BT - Ex-de WEG"
+          ],
+          "observed_form_occurrences": 26,
+          "submitted_in_current_route_and_pending_review": 20,
+          "approved_occurrences_in_current_route": 0
+        },
+        "word_slots_reviewed": 35,
+        "word_questions_bound": 34,
+        "fields_without_confirmed_source": [
+          "dados_rotor"
+        ],
+        "voltage_and_distance_units_verified": [
+          "V",
+          "mm"
+        ],
+        "cable_gland_review": {
+          "row_two_reading_tag": "e_de_epc_r2",
+          "row_two_evaluation_tag": "e_de_epc_m2",
+          "evaluation_values": [
+            "APROVADO",
+            "REPROVADO",
+            "N/A"
+          ],
+          "row_two_validation_rule": "A leitura vem da pergunta de texto curto. A avaliação vem da pergunta de escolha única, com opções verificadas.",
+          "repeated_instrument_question_tags_resolved_by_independent_question_ids": true,
+          "fixture_verified_reading_and_evaluation_in_separate_columns": true
+        },
+        "pending_reason": "O Word pede os dados do novo rotor. O formulário só registra a necessidade e a substituição.",
+        "editor_review": {
+          "model_id": "2da78963-7bbf-59ee-9cdb-df0b00a60e24",
+          "revision": 1,
+          "audited_technical_import": true,
+          "import_sha256": "7394bc1f4d1f58864f52bba6a678d0129c4a6939d5dd1be8c04a88f1ca032e12",
+          "fixture_pdf_pages": 2,
+          "fixture_pages_visually_reviewed": 2,
+          "fixture_fields_checked": 34,
+          "blocked_without_approval": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
+        "status": "editor_draft_pending_rotor_details_and_real_approval"
       }
     },
     {
@@ -1572,7 +1622,7 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "editor_draft_pending_units_sources_and_real_approval",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 116,
         "candidates": [
@@ -1583,7 +1633,79 @@
             "has_approved_records_on_classified_equipment": false
           }
         ],
-        "status": "needs_technical_confirmation"
+        "confirmed_scope": {
+          "workshop": "BMA",
+          "cell": "Montagem",
+          "form": "[v3] INSPEÇÃO MECÂNICA FINAL EX -DE NORMA",
+          "version": 1,
+          "equipment_routes": [
+            "MOTOR - AC-BT - EX-DE - NORMA"
+          ],
+          "observed_form_occurrences": 7,
+          "submitted_in_current_route_and_pending_review": 1,
+          "approved_occurrences_in_current_route": 0
+        },
+        "word_slots_reviewed": 117,
+        "word_questions_bound": 94,
+        "fields_without_confirmed_source": [
+          "bearings_la",
+          "bearings_loa",
+          "v_i",
+          "cl_v",
+          "aspectos",
+          "ords_recomendacoes_f",
+          "ords_tested_by_f",
+          "ords_verified_by_f",
+          "ords_approved_by_f",
+          "ords_tested_date_f",
+          "insde_p_n_f",
+          "rug_tde_m",
+          "rug_edt_m",
+          "rug_tte_m",
+          "rug_ett_m",
+          "rug_aftd_m",
+          "rug_tdaf_m",
+          "rug_aftt_m",
+          "rug_ttaf_m",
+          "rug_afed_m",
+          "rug_edaf_m",
+          "rug_afet_m",
+          "rug_etaf_m"
+        ],
+        "word_fragments_recovered": [
+          "la_tc_ins2"
+        ],
+        "archive_and_word_role_review": "A inspeção final foi vinculada às perguntas da célula Montagem. As oito perguntas de interstício estão rotuladas como medição inicial inclusive no Word. Seus rótulos foram preservados no rascunho.",
+        "unresolved_roughness_unit": {
+          "measurements": 12,
+          "word_unit": "µm Ra",
+          "form_unit": "mm",
+          "raw_numeric_value_mapped": false,
+          "existing_evaluation_choice_mapped": true
+        },
+        "other_pending_sources": [
+          "número de projeto no cabeçalho",
+          "rolamentos LA e LOA",
+          "volumes do invólucro e da caixa",
+          "aspecto visual",
+          "recomendações finais",
+          "autorias e data de execução"
+        ],
+        "editor_review": {
+          "model_id": "ced47d90-1f79-5778-b3b8-0afa9e221086",
+          "revision": 1,
+          "audited_technical_import": true,
+          "import_sha256": "312dae03c66f4b6df543bdc1e6482ef421ec2ae45312f1be11c072a57a1d503b",
+          "fixture_pdf_pages": 5,
+          "fixture_pages_visually_reviewed": 5,
+          "fixture_fields_checked": 94,
+          "blocked_without_approval": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
+        "status": "editor_draft_pending_units_sources_and_real_approval"
       }
     },
     {
@@ -1608,7 +1730,23 @@
         "catalog_attachment_identity_confirmed": false,
         "live_record_by_id_has_word_or_google_reference": false,
         "development_record_by_live_id_found": false,
-        "development_records_with_exact_title": 0
+        "development_records_with_exact_title": 0,
+        "compatibility_after_tag_normalization": {
+          "normalized_patterns": [
+            "prefixo 2",
+            "sufixos _i e _f"
+          ],
+          "candidate_files": 3,
+          "distinct_content_hashes": 2,
+          "non_weg_word_fields": 144,
+          "non_weg_tag_matches": 107,
+          "weg_word_fields": 228,
+          "weg_tag_matches": 1,
+          "applicable_bma_form": "INSPEÇÃO FINAL DE MOTORES Ex- D - NORMA",
+          "applicable_bma_form_version": 1,
+          "approved_occurrences": 0,
+          "catalog_attachment_identity_confirmed": false
+        }
       }
     },
     {
@@ -2407,6 +2545,31 @@
     "verified_private_pairs_between_mechanical_inspection_and_balancing": 0,
     "pilot_form_photo_answers_in_related_fields": 0,
     "resolved_using_production_equipment_type_rule": true
+  },
+  "bma_catalog_after_exde_inspection_drafts": {
+    "date": "2026-11-30",
+    "workshop": "BMA",
+    "archive_files_reviewed": 71,
+    "catalog_rows_reviewed": 18,
+    "catalog_word_originals_confirmed": 16,
+    "catalog_total": 17,
+    "unrelated_entries": 2,
+    "reconstructed": 15,
+    "review_drafts": 12,
+    "published_and_assigned": 3,
+    "successful_official_issues": 0,
+    "homologated": 0,
+    "operational_model_count_confirmed": false,
+    "pilot": {
+      "expected": 3,
+      "published": 1,
+      "officially_issued": 0,
+      "homologated": 0
+    },
+    "production_catalog_read_only_verification": true,
+    "railway_deployment": "30e197b9-1cba-4451-874c-6ebaf185f9bc",
+    "railway_health_http": 200,
+    "anonymous_catalog_http": 401
   },
   "bma_before_after_expanded_evidence": {
     "date": "2026-11-30",
