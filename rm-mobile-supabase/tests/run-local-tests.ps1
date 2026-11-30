@@ -44,6 +44,8 @@ try {
   $sqlFiles += Join-Path $PSScriptRoot 'web_catalog_workshops.sql'
   $sqlFiles += Join-Path $PSScriptRoot 'web_template_workshops.sql'
   $sqlFiles += Join-Path $PSScriptRoot 'web_report_templates.sql'
+  $sqlFiles += Join-Path $PSScriptRoot 'report_legacy_annex_import.sql'
+  $annexImportFile = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\workshops\report-legacy-imports\bma-ac-bt-photo-annex.json')).Replace('\','/')
   $sqlFiles += Join-Path $PSScriptRoot 'web_workshop_reads.sql'
   $sqlFiles += Join-Path $PSScriptRoot 'web_workshop_operations.sql'
   $sqlFiles += Join-Path $PSScriptRoot 'web_project_live_updates.sql'
@@ -225,7 +227,7 @@ try {
     $migration050Path = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\migrations\050_rm_web_capacity_planning.sql'))
     $migration051Path = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\migrations\051_rm_execution_events.sql'))
     $migration052Path = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\migrations\052_rm_receiving_openings.sql'))
-    & psql -X -q -h 127.0.0.1 -p $Port -U postgres -d rmmi_test -v ON_ERROR_STOP=1 -v "rm_migration_028_path=$migration028Path" -v "rm_migration_029_path=$migration029Path" -v "rm_migration_030_path=$migration030Path" -v "rm_migration_031_path=$migration031Path" -v "rm_migration_032_path=$migration032Path" -v "rm_migration_033_path=$migration033Path" -v "rm_migration_036_path=$migration036Path" -v "rm_migration_037_path=$migration037Path" -v "rm_migration_038_path=$migration038Path" -v "rm_migration_039_path=$migration039Path" -v "rm_migration_040_path=$migration040Path" -v "rm_migration_041_path=$migration041Path" -v "rm_migration_042_path=$migration042Path" -v "rm_migration_043_path=$migration043Path" -v "rm_migration_044_path=$migration044Path" -v "rm_migration_047_path=$migration047Path" -v "rm_migration_049_path=$migration049Path" -v "rm_migration_050_path=$migration050Path" -v "rm_migration_051_path=$migration051Path" -v "rm_migration_052_path=$migration052Path" -c 'SET client_min_messages=warning' -f $executionFile
+    & psql -X -q -h 127.0.0.1 -p $Port -U postgres -d rmmi_test -v ON_ERROR_STOP=1 -v "annex_file=$annexImportFile" -v "rm_migration_028_path=$migration028Path" -v "rm_migration_029_path=$migration029Path" -v "rm_migration_030_path=$migration030Path" -v "rm_migration_031_path=$migration031Path" -v "rm_migration_032_path=$migration032Path" -v "rm_migration_033_path=$migration033Path" -v "rm_migration_036_path=$migration036Path" -v "rm_migration_037_path=$migration037Path" -v "rm_migration_038_path=$migration038Path" -v "rm_migration_039_path=$migration039Path" -v "rm_migration_040_path=$migration040Path" -v "rm_migration_041_path=$migration041Path" -v "rm_migration_042_path=$migration042Path" -v "rm_migration_043_path=$migration043Path" -v "rm_migration_044_path=$migration044Path" -v "rm_migration_047_path=$migration047Path" -v "rm_migration_049_path=$migration049Path" -v "rm_migration_050_path=$migration050Path" -v "rm_migration_051_path=$migration051Path" -v "rm_migration_052_path=$migration052Path" -c 'SET client_min_messages=warning' -f $executionFile
     if ($LASTEXITCODE -ne 0) { throw "Falha em $sqlFile" }
   }
   # The production switch must refuse accidental execution without the explicit
