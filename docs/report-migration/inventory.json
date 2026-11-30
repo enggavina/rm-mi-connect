@@ -472,8 +472,8 @@
         "templates_docx/5 - RM v2/[v2] Balanceamento.docx"
       ],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_until_usage_evidence"
+      "disposition": "historic_variant_supports_residual_field_recovery",
+      "migration_destination": "retain_to_verify_bindings_of_catalog_variant"
     },
     {
       "path": "templates_docx/3 - FM/5 - Balanceamento (Vertical).docx",
@@ -742,7 +742,7 @@
         "templates_docx/Balanceamento (Vertical) v2.docx"
       ],
       "generated_outputs_in_workspace": 0,
-      "disposition": "historical_output_matches_family_draft_ready",
+      "disposition": "historical_layout_matches_and_bma_editor_draft",
       "binding_evidence_bma": {
         "form": "[v2] Balanceamento",
         "form_version": 1,
@@ -752,9 +752,28 @@
         "approved_complete_occurrences": 0,
         "fixture_pdf_pages": 1,
         "published": false,
-        "status": "needs_approved_occurrence_and_technical_confirmation"
+        "status": "needs_approved_occurrence_and_technical_confirmation",
+        "editor_review": {
+          "model_id": "eb7723c2-862b-5fa0-94dd-a3b334bac68d",
+          "word_source_sha256": "8c416c2e3b8b7f41da297c0ce1028b1eaf73377268f8b5190bb7a14ec231189c",
+          "revision": 1,
+          "workshop": "BMA",
+          "technical_import_receipt": true,
+          "import_sha256": "90f64cc361c94489a3f01f4e95644038a0a998792207eaa96f778244f02e18e0",
+          "word_source_distinct_tags": 15,
+          "measurement_and_context_bindings": 15,
+          "fixture_pdf_pages": 1,
+          "fixture_pages_visually_reviewed": 1,
+          "fixture_fields_checked": 15,
+          "blocked_without_exact_approved_form_occurrence": true,
+          "blocked_without_remaining_value": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        }
       },
-      "migration_destination": "review_as_operational_migration_candidate"
+      "migration_destination": "bma_review_draft_pending_unit_criteria_and_approval"
     },
     {
       "path": "templates_docx/5 - RM v2/[v2] Balanceamento.docx",
@@ -1647,7 +1666,7 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "editor_draft_pending_unit_and_criteria_review_and_real_approval",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 13,
         "candidates": [
@@ -1658,7 +1677,48 @@
             "has_approved_records_on_classified_equipment": false
           }
         ],
-        "status": "needs_technical_confirmation"
+        "status": "editor_draft_pending_unit_and_criteria_review_and_real_approval",
+        "editor_review": {
+          "model_id": "23893855-9077-53c8-9e2c-753e9c109d92",
+          "word_source_sha256": "04e1629cc13619b97dab300878c8e5fa30bfff95a1df85a872c7907040527896",
+          "revision": 1,
+          "workshop": "BMA",
+          "technical_import_receipt": true,
+          "import_sha256": "59bdcadc63415f72cf74589b2a92db12f1c33fe9591a1023aca15c2efd936a68",
+          "word_source_distinct_tags": 13,
+          "measurement_and_context_bindings": 15,
+          "fixture_pdf_pages": 1,
+          "fixture_pages_visually_reviewed": 1,
+          "fixture_fields_checked": 15,
+          "blocked_without_exact_approved_form_occurrence": true,
+          "blocked_without_remaining_value": true,
+          "published": false,
+          "assigned": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
+        "confirmed_binding_scope": {
+          "form": "[v2] Balanceamento",
+          "form_version": 1,
+          "cell": "Balanceamento",
+          "candidate_equipment_routes": 7,
+          "real_submitted_on_current_routes": 25,
+          "approved_on_current_routes": 0,
+          "form_requires_approval": true
+        },
+        "duplicated_word_fields_corrected": {
+          "rightmost_remaining_mass": {
+            "repeated_tag_in_original": "f_plan_2",
+            "verified_source_tag": "g_056_r_p2"
+          },
+          "rightmost_remaining_angle": {
+            "repeated_tag_in_original": "f_plan_2_r",
+            "verified_source_tag": "gr_056_r_p2"
+          },
+          "numeric_fields_matched_between_historic_pdf_and_its_form": 10,
+          "actual_found_and_remaining_pairs_differ_in_plane_ii": true
+        },
+        "review_status": "editor_draft_pending_unit_and_criteria_review_and_real_approval"
       }
     },
     {
@@ -2001,7 +2061,14 @@
         "catalog_attachment_identity_confirmed": false,
         "live_record_by_id_has_word_or_google_reference": false,
         "development_record_by_live_id_found": false,
-        "development_records_with_exact_title": 0
+        "development_records_with_exact_title": 0,
+        "compatible_layout_bma_draft": {
+          "model_id": "eb7723c2-862b-5fa0-94dd-a3b334bac68d",
+          "confirmed_as_catalog_attachment": false,
+          "exact_archive_path": "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx",
+          "separate_draft_for_review": true,
+          "published": false
+        }
       }
     },
     {
@@ -2488,7 +2555,8 @@
     "balance_certificate_bma_projects": 6,
     "balance_certificate_bma_projects_with_classified_equipment": 4,
     "balance_certificate_equipment_types_observed": ["MOTOR - AC-BT - EX-D - NORMA", "MOTOR - AC-BT - STANDARD"],
-    "balance_certificate_bma_projects_with_a_bound_balance_form_occurrence": 0,
+    "balance_certificate_bma_projects_with_the_active_v2_balance_form": 0,
+    "balance_certificate_bma_projects_with_the_older_balance_form": 1,
     "balance_certificate_pdfs_matching_all_27_labels_of_vertical_v2": 5,
     "known_catalog_certificate_fields": 13,
     "vertical_v2_certificate_fields": 15,
@@ -2725,6 +2793,72 @@
     "verified_private_pairs_between_mechanical_inspection_and_balancing": 0,
     "pilot_form_photo_answers_in_related_fields": 0,
     "resolved_using_production_equipment_type_rule": true
+  },
+  "balance_certificate_source_and_dossier_audit": {
+    "date": "2026-11-30",
+    "historic_bma_dossier_projects_checked": 6,
+    "projects_with_the_older_balance_form": 1,
+    "projects_with_the_active_v2_form": 0,
+    "same_project_historic_form_and_certificate": {
+      "dossier_numeric_fields": 10,
+      "matching_numeric_fields": 10,
+      "found_and_remaining_on_second_plane_differ_in_dossier": true,
+      "matches_in_second_plane_found": 2,
+      "matches_in_second_plane_remaining": 2,
+      "original_layout_catalog_labels_matched": 26,
+      "vertical_v2_layout_labels_matched": 27,
+      "same_project_form_review_state": "em_an_lise"
+    },
+    "old_form_has_no_current_equipment_route": true,
+    "approved_current_v2_occurrences": 0,
+    "submitted_current_v2_occurrences": 25,
+    "current_v2_routes_with_submissions": {
+      "MOTOR - AC-BT - STANDARD": 11,
+      "MOTOR - AC-BT - EX-DE - NORMA": 2,
+      "MOTOR FAST - AC-BT - STANDARD": 3,
+      "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t": 9
+    },
+    "measurement_cells_from_current_v2_audited": 250,
+    "measurement_cells_with_bare_numbers": 248,
+    "measurement_cells_with_explicit_grams_degrees_or_gram_millimeter": 0,
+    "engineering_review_before_release": {
+      "recorded_values_preserved": true,
+      "automatic_criteria_applied": false,
+      "catalog_drafts_retain_archived_specification_text_for_review": true,
+      "pending": [
+        "Aplicabilidade dos certificados por equipamento",
+        "Unidades e tolerâncias de massa e desequilíbrio por plano",
+        "Referência normativa, grau e precisão",
+        "Identificação e assinatura do certificado"
+      ],
+      "iso_21940_11_rotor_type_and_plane_scope": "https://www.iso.org/standard/54074.html"
+    }
+  },
+  "bma_catalog_after_balance_drafts": {
+    "date": "2026-11-30",
+    "workshop": "BMA",
+    "archive_files_reviewed": 71,
+    "catalog_rows_reviewed": 18,
+    "catalog_word_originals_confirmed": 16,
+    "catalog_total": 21,
+    "unrelated_entries": 2,
+    "reconstructed": 19,
+    "review_drafts": 15,
+    "published_and_assigned": 4,
+    "successful_official_issues": 0,
+    "homologated": 0,
+    "operational_model_count_confirmed": false,
+    "pilot": {
+      "expected": 3,
+      "published": 1,
+      "officially_issued": 0,
+      "homologated": 0
+    },
+    "production_catalog_read_only_verification": true,
+    "railway_deployment": "30e197b9-1cba-4451-874c-6ebaf185f9bc",
+    "railway_health_http": 200,
+    "anonymous_catalog_http": 401,
+    "change": "Dois certificados de balanceamento registrados para revisão na BMA"
   },
   "bma_catalog_after_standard_initial_draft": {
     "date": "2026-11-30",
