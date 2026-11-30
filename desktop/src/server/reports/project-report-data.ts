@@ -45,18 +45,19 @@ function assertReportQuery(error: { code: string } | null) {
   }
 }
 
-async function querySources(access: ReportAccess, context: ReportContext, project: string, template?: string) {
-  const result = await reportDatabase().rpc('rm_sso_project_report_sources_v1', {
+async function querySources(access: ReportAccess, context: ReportContext, project: string, template?: string, recordId?: string) {
+  const result = await reportDatabase().rpc(recordId ? 'rm_sso_project_report_occurrence_v1' : 'rm_sso_project_report_sources_v1', {
     p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_template: template ?? null,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'),
+    ...(recordId ? { p_record: recordId } : {}),
   });
   assertReportQuery(result.error);
   return result.data as unknown;
 }
 
-export async function getProjectReportModels(access: ReportAccess, project: string) {
+export async function getProjectReportModels(access: ReportAccess, project: string, recordId?: string) {
   const context = await readSsoWorkshopContext(access.sso);
-  return projectReportListSchema.parse(await querySources(access, context, project)).models;
+  return projectReportListSchema.parse(await querySources(access, context, project, undefined, recordId)).models;
 }
 
 async function readImage(access: ReportAccess, reference: PhotoReference, signal: AbortSignal) {
@@ -165,10 +166,13 @@ export async function validateProjectReportWorkshop(access: ReportAccess, projec
   await querySources(access, latest, project);
 }
 
-export async function getProjectReportSnapshot(access: ReportAccess, project: string, template: string, signal: AbortSignal) {
+export async function getProjectReportSnapshot(access: ReportAccess, project: string, template: string, signal: AbortSignal, recordId?: string) {
   const context = await readSsoWorkshopContext(access.sso);
-  const sources = projectReportSourcesSchema.parse(await querySources(access, context, project, template));
-  if (sources.project.id !== project || sources.model.id !== template) throw new ReportCatalogError(503, 'As fontes da OS não puderam ser confirmadas.');
+  const sources = projectReportSourcesSchema.parse(await querySources(access, context, project, template, recordId));
+  if (sources.project.id !== project || sources.model.id !== template
+    || (recordId && !sources.records.some(record => record.approved?.id === recordId))) {
+    throw new ReportCatalogError(503, 'As fontes da OS não puderam ser confirmadas.');
+  }
   const photoContext = await readSsoWorkshopContext(access.sso);
   if (photoContext.workshop.id !== context.workshop.id) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado. Entre novamente.');
   const assets = await loadProjectReportPhotos(access, photoContext, project, collectReportPhotos(sources), signal);

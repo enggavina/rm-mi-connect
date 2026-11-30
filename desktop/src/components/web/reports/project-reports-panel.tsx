@@ -26,10 +26,11 @@ async function request(endpoint: string, signal: AbortSignal, body?: object) {
   throw new Error(typeof result.error === 'string' ? result.error : 'Não foi possível consultar os relatórios da OS.');
 }
 
-export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssue, showDossier }: {
-  projectId: string; canManage: boolean; showHistory: boolean; canIssue: boolean; showDossier: boolean;
+export function ProjectReportsPanel({ projectId, recordId, canManage, showHistory, canIssue, showDossier }: {
+  projectId: string; recordId?: string; canManage: boolean; showHistory: boolean; canIssue: boolean; showDossier: boolean;
 }) {
   const endpoint = `/api/reports/projects/${projectId}`;
+  const catalogEndpoint = recordId ? `${endpoint}?${new URLSearchParams({ registro: recordId })}` : endpoint;
   const [models, setModels] = useState<Model[] | null>(null);
   const [selected, setSelected] = useState('');
   const [check, setCheck] = useState<ReportCheckResult | null>(null);
@@ -49,11 +50,11 @@ export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssu
 
   useEffect(() => {
     const controller = new AbortController();
-    void request(endpoint, controller.signal).then(response => response.json()).then((result: { models: Model[] }) => {
+    void request(catalogEndpoint, controller.signal).then(response => response.json()).then((result: { models: Model[] }) => {
       if (!controller.signal.aborted) setModels(result.models);
     }).catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
-  }, [endpoint, reload]);
+  }, [catalogEndpoint, reload]);
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => () => jobRequest.current?.abort(), []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
@@ -89,7 +90,7 @@ export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssu
           pendingJob.current = { modelId: check.model.id, digest: check.digest, requestId: crypto.randomUUID() };
         }
       }
-      const body = jobId ? { operation: 'retry', jobId } : { operation: 'issue', ...pendingJob.current };
+      const body = jobId ? { operation: 'retry', jobId } : { operation: 'issue', ...pendingJob.current, recordId };
       await request(`${endpoint}/jobs`, controller.signal, body);
       pendingJob.current = null;
       setCursor(null);
@@ -113,7 +114,7 @@ export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssu
     setPreview('');
     if (operation === 'check') setCheck(null);
     try {
-      const response = await request(endpoint, controller.signal, { operation, model: selected,
+      const response = await request(endpoint, controller.signal, { operation, model: selected, recordId,
         ...(operation === 'preview' ? { digest: check?.digest } : {}) });
       if (operation === 'check') {
         const data = await response.json() as ReportCheckResult;
@@ -133,11 +134,14 @@ export function ProjectReportsPanel({ projectId, canManage, showHistory, canIssu
   return <><section className="panel" aria-labelledby="project-reports-title">
     <div className="panel-header"><h2 id="project-reports-title">Relatórios da OS</h2></div>
     <div className="panel-content">
+      {recordId && <p>Relatórios para o <a className="text-link" href={`/formularios/${recordId}`}>registro selecionado</a>.
+        {' '}<a className="text-link" href={`/projetos/${projectId}?tab=relatorios`}>Ver todos os modelos da OS</a></p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {!models && (error ? <button type="button" className="button secondary" onClick={() => { setError(''); setReload(value => value + 1); }}>
         Tentar novamente
       </button> : <p role="status">Consultando modelos atribuídos…</p>)}
-      {models?.length === 0 && <p>Nenhum modelo publicado foi atribuído a este tipo de equipamento. {canManage &&
+      {models?.length === 0 && <p>{recordId ? 'Nenhum modelo publicado usa esta versão do formulário nesta célula.'
+        : 'Nenhum modelo publicado foi atribuído a este tipo de equipamento.'} {canManage &&
         <a className="text-link" href="/modelos-relatorio">Abrir modelos de relatório</a>}</p>}
       {!!models?.length && <>
         <div className="field"><label htmlFor="project-report-model">Modelo de relatório</label>

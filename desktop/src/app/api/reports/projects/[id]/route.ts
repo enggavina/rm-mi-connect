@@ -9,11 +9,11 @@ import { getProjectReportModels, getProjectReportSnapshot, projectReportErrorRes
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const paramsSchema = z.object({ id: z.string().uuid() });
-const selector = z.string().uuid();
+const selector = z.string().uuid().transform(value => value.toLowerCase());
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const inputSchema = z.discriminatedUnion('operation', [
-  z.object({ operation: z.literal('check'), model: selector }).strict(),
-  z.object({ operation: z.literal('preview'), model: selector, digest }).strict(),
+  z.object({ operation: z.literal('check'), model: selector, recordId: selector.optional() }).strict(),
+  z.object({ operation: z.literal('preview'), model: selector, digest, recordId: selector.optional() }).strict(),
 ]);
 const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
 
@@ -23,10 +23,15 @@ async function projectId(context: { params: Promise<{ id: string }> }) {
   return parsed.data.id.toLowerCase();
 }
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const access = await requireProjectReports();
-    const models = await getProjectReportModels(access, await projectId(context));
+    const query = new URL(request.url).searchParams;
+    const occurrence = selector.optional().safeParse(query.get('registro') ?? undefined);
+    if (!occurrence.success || query.getAll('registro').length > 1) {
+      throw new ReportCatalogError(400, 'Confira o registro de formulário selecionado.');
+    }
+    const models = await getProjectReportModels(access, await projectId(context), occurrence.data);
     return Response.json({ models }, { headers: privateHeaders });
   } catch (error) { return projectReportErrorResponse(error); }
 }
@@ -50,8 +55,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const id = await projectId(context);
     const parsed = inputSchema.safeParse(await readReportJson(request));
     if (!parsed.success) throw new ReportCatalogError(400, 'Confira o modelo de relatório selecionado.');
-    const { operation, model } = parsed.data;
-    const snapshot = await getProjectReportSnapshot(access, id, model.toLowerCase(), request.signal);
+    const { operation, model, recordId } = parsed.data;
+    const snapshot = await getProjectReportSnapshot(access, id, model, request.signal, recordId);
     if (operation === 'check') {
       await validateProjectReportWorkshop(access, id, snapshot.workshop);
       return Response.json({ model: snapshot.model, checks: snapshot.checks, digest: snapshot.digest }, { headers: privateHeaders });
