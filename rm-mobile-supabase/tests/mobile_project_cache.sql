@@ -195,6 +195,90 @@ end
 $comments$;
 select 'PASS: two offices share confirmed operator comments with the scoped management dossier' result;
 
+savepoint execution_contract;
+insert into auth.users(id) values(pg_temp.mc_id(18));
+insert into public.rm_users(id,auth_user_id,nome,perfil,status)
+ values(pg_temp.mc_id(38),pg_temp.mc_id(18),'Gestão local dos apontamentos','administrador','ativo');
+do $execution_contract$
+declare
+ office int; sequence int; allocation uuid; session_id uuid; protocol uuid; prior uuid; stale uuid;
+ kind text; state text; args jsonb; result jsonb; replay jsonb; snapshot jsonb; filters jsonb; portal jsonb;
+ operation constant text:='rm_record_execution_event_v1';
+begin
+ for office in 1..2 loop
+  allocation:=pg_temp.mc_id(400+office); session_id:=gen_random_uuid(); prior:=null;
+  perform set_config('request.jwt.claim.sub',pg_temp.mc_id(10+office)::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('session_id',pg_temp.mc_id(20+office),'aal','aal1')::text,true);
+  for sequence in 1..4 loop
+   protocol:=gen_random_uuid();
+   kind:=(array['start','pause','resume','finish'])[sequence];
+   state:=(array['running','paused','running','finished'])[sequence];
+   args:=jsonb_build_object('p_session_id',session_id,'p_allocation_id',allocation,'p_previous_event_id',prior,
+    'p_kind',kind,'p_occurred_at',clock_timestamp(),'p_pause_reason',case when kind='pause' then 'intervalo' end,
+    'p_note',null,'p_effort_minutes',case when kind='finish' then 20 end,'p_operador_id',pg_temp.mc_id(40+office));
+   perform public.rm_authorize_mobile_workshop_mutation_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+    pg_temp.mc_context(office),protocol,operation,args);
+   set local role authenticated;
+   result:=public.rm_mobile_workshop_mutate_v1(protocol,operation,args,repeat(office::text,64));
+   reset role;
+   perform pg_temp.mc_check(result->>'disposition'='accepted' and result->>'event_id'=protocol::text
+    and result->>'session_id'=session_id::text and result->>'projeto_id'=pg_temp.mc_id(300+office)::text
+    and result->'confirmacao'->>'operador_id'=pg_temp.mc_id(40+office)::text
+    and result->'confirmacao'->>'oficina_id'=pg_temp.mc_id(office)::text,
+    'o apontamento foi confirmado com a autoria e a oficina do operador');
+   perform public.rm_authorize_mobile_workshop_mutation_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+    pg_temp.mc_context(office),protocol,operation,args);
+   set local role authenticated;
+   replay:=public.rm_mobile_workshop_mutate_v1(protocol,operation,args,repeat(office::text,64));
+   reset role;
+   perform pg_temp.mc_check(replay=result||'{"idempotent_replay":true}'::jsonb,'a repetição exata manteve o recibo');
+   snapshot:=public.rm_mobile_workshop_execution_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+    pg_temp.mc_context(office),allocation)->'snapshot';
+   perform pg_temp.mc_check(snapshot->'session'->>'state'=state and (snapshot->>'events_total')::int=sequence,
+    'o contrato do Android retornou estado e histórico sem eventos duplicados');
+   if sequence=1 then stale:=protocol; end if;
+   prior:=protocol;
+  end loop;
+  perform pg_temp.mc_check(snapshot->'session'->>'confirmed_minutes'='20'
+   and (select a.status='pendente' from public.rm_celulas_projeto a where a.id=allocation),
+   'os minutos declarados foram registrados e a alocação conservou o status');
+  protocol:=gen_random_uuid();
+  args:=args||jsonb_build_object('p_previous_event_id',stale,'p_kind','pause','p_pause_reason','intervalo',
+   'p_effort_minutes',null,'p_occurred_at',clock_timestamp());
+  perform public.rm_authorize_mobile_workshop_mutation_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+   pg_temp.mc_context(office),protocol,operation,args);
+  set local role authenticated;
+  result:=public.rm_mobile_workshop_mutate_v1(protocol,operation,args,repeat(office::text,64));
+  reset role;
+  perform pg_temp.mc_check(result->>'disposition'='review' and result->>'review_reason'='previous_event_mismatch',
+   'uma ação de outra aba com sequência antiga foi preservada para revisão');
+  filters:=jsonb_build_object('project_id',null,'cell_id',null,'session_id',session_id,'include_closed',true);
+  perform set_config('request.jwt.claim.sub',pg_temp.mc_id(18)::text,true);
+  portal:=rm_private.workshop_execution_snapshot_v1(filters,pg_temp.mc_id(office));
+  perform pg_temp.mc_check(portal->'detail'->'session'->>'state'='finished'
+   and portal->'detail'->'session'->>'operator_id'=pg_temp.mc_id(40+office)::text
+   and portal->'detail'->>'events_total'='5' and portal->'detail'->'session'->>'needs_review'='true'
+   and rm_private.workshop_execution_snapshot_v1(filters,pg_temp.mc_id(3-office)) is null,
+   'o portal recebe apenas o histórico da oficina de origem e conserva o estado confirmado');
+  begin
+   perform public.rm_mobile_workshop_execution_v1(pg_temp.mc_id(13-office),pg_temp.mc_id(23-office),repeat((3-office)::text,64),
+    pg_temp.mc_context(3-office),allocation);
+   raise exception 'Leitura cruzada de execução aceita.';
+  exception when no_data_found then null;
+  end;
+  begin
+   perform public.rm_authorize_mobile_workshop_mutation_v1(pg_temp.mc_id(13-office),pg_temp.mc_id(23-office),repeat((3-office)::text,64),
+    pg_temp.mc_context(3-office),gen_random_uuid(),operation,args||jsonb_build_object('p_operador_id',pg_temp.mc_id(43-office)));
+   raise exception 'Gravação cruzada de execução aceita.';
+  exception when insufficient_privilege or no_data_found then null;
+  end;
+ end loop;
+end
+$execution_contract$;
+select 'PASS: four execution transitions and exact retries remain scoped to two offices' result;
+rollback to savepoint execution_contract;
+release savepoint execution_contract;
+
 savepoint photo_contract;
 do $photo_contract$
 declare office int; protocol uuid; selection uuid; reserved jsonb; stored jsonb; plan jsonb;
