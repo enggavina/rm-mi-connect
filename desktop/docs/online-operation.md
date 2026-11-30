@@ -40,6 +40,12 @@ Confira os dados e toque em **Confirmar registro**. Se a confirmação atrasar, 
 
 O portal administrativo mostra os registros da oficina de origem em **Planejamento → Apontamentos da oficina**. O navegador e o Android consultam a mesma projeção e gravam na mesma transação de execução. O servidor revalida a identidade, a autorização da célula e a oficina em cada consulta e tentativa.
 
+## Aprovações de etapas
+
+O cartão **Aprovações de etapas** no detalhe do projeto mostra as decisões aprovadas e as que aguardam decisão. Abra o cartão para consultar o destino, as ações disponíveis e o histórico com data e autoria. **Liberar** aparece nas etapas de liberação. **Retornar** e **Aprovar** dependem da configuração de retorno, do status atual da célula e da autorização do operador.
+
+Selecione a ação e toque em **Confirmar decisão**. Ao retornar, informe o motivo na observação. A decisão é confirmada pelo servidor e entra no histórico da oficina. Em caso de interrupção, mantenha a página aberta e toque em **Tentar o mesmo envio**. A retentativa mantém o protocolo e os dados confirmados. Se a última decisão retirar a etapa da lista de projetos ativos, a página continua exibindo o histórico para os operadores autorizados na célula.
+
 ## Validação e piloto
 
 A suíte `rm-mobile-supabase/tests/online_operation_reads.sql` usa BMA, BRJ e BBH em banco descartável. Verifica acessos recíprocos, vínculos de célula, registros não classificados, contexto inválido, revogação e execução restrita ao servidor. As três oficinas têm identidades e registros próprios no teste. Em 26/11/2026, Acessos confirmou em produção o vínculo da conta Digital e do operador Igor Nascimento, matrícula `05`, à BMA ativa. Para homologar o envio, configurar a palavra-chave do operador, abrir um modelo compatível e conferir o registro em Formulários e aprovações.

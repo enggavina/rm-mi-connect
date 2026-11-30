@@ -15,7 +15,7 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 07 | Abrir projeto por QR (`projetos.tsx`) | Ausente | Lista da célula · usar câmera ou digitar código e exigir projeto elegível nesta célula |
 | 08 | Foto frontal e histórico (`projetos.tsx`) | Ausentes no cartão | Cartão da lista · ampliar foto frontal, ver histórico de aprovações e abrir comentários |
 | 09 | Alterar status (`projetos.tsx`, `cell-status-action.tsx`) | Status somente leitura | `operation-cell-status.tsx` e subrota `status` · buscar as opções, cancelar, conferir os pré-requisitos, reusar o protocolo e exibir o novo status |
-| 10 | Resumo e navegação (`projeto.tsx`) | Resumo básico e formulários na mesma página | Detalhe do projeto · dados da célula, progresso de fotos e cartões para todas as atividades |
+| 10 | Resumo e navegação (`projeto.tsx`) | Resumo básico e formulários na mesma página | `operation-project-overview.tsx` · dados da célula, progresso de fotos, revisões solicitadas e oito cartões na ordem do Android |
 | 11 | Informações (`informacoes-projeto.tsx`) | Cliente e descrição | Subrota `informacoes`, `operation-project-overview.tsx` e `project-information.ts` · abrir os seis grupos com identificação, datas, dados elétricos, construção e execução por célula |
 | 12 | Apontamentos (`execucao.tsx`) | Ausentes | Subrota `execucao/[allocationId]`, `operation-execution.tsx` e `project-execution.ts` · iniciar, pausar, retomar e encerrar, com histórico, recibo e regras de concorrência |
 | 13 | Lista de formulários (`formularios.tsx`) | Modelos vinculados consultáveis no resumo | Subrota `formularios` · separar preenchimento e registros, incluir status, revisão solicitada e modelo ativo |
@@ -27,7 +27,7 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 19 | Galeria (`galeria.tsx`) | Ausente | Subrota `galeria`, `operation-project-library.tsx` e `project-library.ts` · paginar, filtrar e ampliar fotos registradas da OS autorizada com as legendas e os metadados |
 | 20 | Foto obrigatória (`registro-fotos.tsx`, `photo-editor.tsx`) | Ausente | Subrota `registro-fotos`, aba Obrigatórias · escolher o item com título cadastrado, capturar ou selecionar a imagem, enviar e atualizar o progresso confirmado |
 | 21 | Foto complementar (`registro-fotos.tsx`, `photo-editor.tsx`) | Ausente | Subrota `registro-fotos`, aba Complementares · registrar com título livre, mídia e comentário opcional e conferir o item obrigatório pendente |
-| 22 | Aprovações de etapa (`aprovacao.tsx`) | Ausentes | Subrota de aprovações · aplicar ações liberadas no estado atual, exigir justificativa quando aplicável e mostrar histórico |
+| 22 | Aprovações de etapa (`aprovacao.tsx`) | Ausentes | Subrota `aprovacao` e `operation-stage-approvals.tsx` · escolher ações pelo estado e pela autorização, justificar retorno, confirmar e consultar o histórico |
 | 23 | Documentos (`documentos.tsx`) | Ausentes | Subrota `documentos`, `operation-library-controls.tsx` e `project-library.ts` · buscar anexos, nota fiscal, proposta e relatórios e abrir os arquivos autorizados |
 | 24 | Comentários (`comentarios.tsx`) | Ausentes | Subrota e atalho do cartão · comentar, mostrar protocolo e conferir persistência, autor e leitura por outro operador autorizado |
 | 25 | Recebimento com OS (`recebimento.tsx`) | Ausente | Menu do operador · localizar a OS autorizada, preencher as etapas, anexar e conferir o protocolo em Recebimentos |
@@ -102,4 +102,14 @@ O navegador consulta a mesma projeção do Android e envia após a revisão dos 
 
 Passaram **760 testes web**, o CI web e Android, **48 verificações no Chromium** em 390 e 800 pixels e **28 verificações públicas em produção**. O PostgreSQL isolado confirmou as quatro transições, retentativas e autoria nas duas oficinas simuladas. Também verificou o histórico na projeção do portal, a recusa cruzada de consultas e gravações e o encaminhamento de uma ação recebida fora de ordem para revisão. A comparação autenticada lado a lado com o APK e o portal faz parte da homologação integral do cenário **27**.
 
-O progresso publicado é de **16 de 27 cenários (59,3%)**. A próxima prioridade é **Aprovações de etapas**, cenário **22**. O ensaio isolado do contrato do Android aceitou liberar, retornar e aprovar nas oficinas de origem e reusar os protocolos com a decisão já registrada. No cenário **10**, ainda faltam o cartão de aprovações e a contagem de revisões.
+Ao fim da entrega de apontamentos, **16 de 27 cenários (59,3%)** estavam publicados.
+
+## Aprovações de etapas e resumo do projeto
+
+Os cenários **10 e 22** foram publicados em 30/11/2026 pela migração **146** do Supabase e pelo commit `60a99053fc0849d6e435eba6ae5ac3e767643d36`, implantação Railway `4f60896e-b4d9-4410-bb16-44216c454050` com estado `SUCCESS`. O resumo tem os oito cartões na ordem do Android, com contagens de aprovadas, pendentes e revisões solicitadas. O servidor calcula o total de revisões na alocação sem carregar as respostas. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46473809307)
+
+A página de aprovação apresenta a célula de origem, o destino, as ações válidas e o histórico. O retorno exige observação. As ações dependem do estado da etapa e da autorização do operador. A gravação usa o mesmo contrato transacional do Android, com confirmação de autoria e oficina. Se a última decisão retirar a etapa da lista ativa, a consulta do histórico continua disponível aos operadores autorizados e a retentativa idêntica retorna a decisão original.
+
+Passaram **760 testes web**, o CI web e Android, **56 verificações no Chromium** em 390 e 800 pixels e **33 verificações públicas em produção**. O PostgreSQL isolado confirmou as três decisões, a autoria e a recusa de consultas e gravações cruzadas. O ensaio verificou que uma decisão já gravada pode ser recuperada pelo mesmo protocolo e que um protocolo novo recebe recusa. A homologação autenticada com o APK e o portal continua no roteiro integral.
+
+O progresso publicado é de **18 de 27 cenários (66,7%)**. A próxima prioridade é a lista de formulários com registros enviados e revisões. O ensaio isolado do contrato Android confirmou a consulta de respostas marcadas para revisão, a correção com retorno para análise, a retentativa e a recusa cruzada nas duas oficinas.
