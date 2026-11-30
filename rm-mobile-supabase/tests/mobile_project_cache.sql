@@ -194,4 +194,83 @@ begin
 end
 $comments$;
 select 'PASS: two offices share confirmed operator comments with the scoped management dossier' result;
+
+create function pg_temp.mc_write_status(office int, protocol uuid, allocation int, next_status text) returns jsonb
+language plpgsql as $$
+declare args jsonb:=jsonb_build_object('p_celula_projeto_id',pg_temp.mc_id(allocation),'p_status',next_status);
+ operation constant text:='rm_update_cell_status_v1'; result jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',pg_temp.mc_id(10+office)::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('session_id',pg_temp.mc_id(20+office),'aal','aal1')::text,true);
+ perform public.rm_authorize_mobile_workshop_mutation_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),
+  repeat(office::text,64),pg_temp.mc_context(office),protocol,operation,args);
+ set local role authenticated;
+ result:=public.rm_mobile_workshop_mutate_v1(protocol,operation,args,repeat(office::text,64));
+ reset role;
+ return result;
+exception when others then reset role; raise;
+end$$;
+
+update public.rm_registros_formulario set preenchido=false where id=pg_temp.mc_id(721);
+insert into public.rm_fotos(id,projeto_id,celula_id,celula_projeto_id,categoria_foto,titulo)
+ values(pg_temp.mc_id(804),pg_temp.mc_id(302),pg_temp.mc_id(102),pg_temp.mc_id(402),'obrigat_ria','Foto requerida BRJ');
+
+do $statuses$
+declare office int; protocol uuid; receipt jsonb; replay jsonb; plan jsonb; args jsonb; snapshot jsonb; allocation uuid;
+begin
+ for office in 1..2 loop
+  protocol:=gen_random_uuid();
+  allocation:=pg_temp.mc_id(400+office);
+  begin
+   perform pg_temp.mc_write_status(office,gen_random_uuid(),403-office,'em_dia');
+   raise exception 'Status da outra oficina alterado.';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+   perform pg_temp.mc_write_status(office,protocol,400+office,'finalizado');
+   raise exception 'A célula foi finalizada com formulário pendente.';
+  exception when invalid_parameter_value then
+   if position('formulários vinculados' in sqlerrm)=0 then raise; end if;
+  end;
+
+  if office=1 then
+   update public.rm_registros_formulario set preenchido=true where id=pg_temp.mc_id(721);
+  else
+   insert into public.rm_registros_formulario(projeto_id,celula_id,form_id)
+    values(pg_temp.mc_id(302),pg_temp.mc_id(102),pg_temp.mc_id(602));
+  end if;
+  begin
+   perform pg_temp.mc_write_status(office,protocol,400+office,'finalizado');
+   raise exception 'A célula foi finalizada com foto obrigatória pendente.';
+  exception when invalid_parameter_value then
+   if position('fotos obrigatórias' in sqlerrm)=0 then raise; end if;
+  end;
+  update public.rm_fotos set foto_url='https://example.invalid/required.png'
+   where projeto_id=pg_temp.mc_id(300+office) and celula_id=pg_temp.mc_id(100+office) and categoria_foto='obrigat_ria';
+  receipt:=pg_temp.mc_write_status(office,protocol,400+office,'finalizado');
+  if office=2 then
+   perform pg_temp.mc_check(pg_temp.mc_read(office,'list',100+office,300+office,1) is null,
+    'finalização sem aprovações retira a alocação do catálogo');
+   snapshot:=public.rm_mobile_workshop_execution_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),
+    repeat(office::text,64),pg_temp.mc_context(office),allocation)->'snapshot';
+   perform pg_temp.mc_check(snapshot->'allocation'->>'id'=allocation::text and snapshot->'allocation'->>'visible'='false'
+    and snapshot->>'operator_id'=pg_temp.mc_id(40+office)::text,'a alocação ainda pode ser autenticada para confirmar o protocolo');
+  end if;
+  replay:=pg_temp.mc_write_status(office,protocol,400+office,'finalizado');
+  perform pg_temp.mc_check(replay=receipt||'{"idempotent_replay":true}'::jsonb and receipt->>'status'='finalizado'
+   and receipt->'confirmacao'->>'oficina_id'=pg_temp.mc_id(office)::text
+   and receipt->'confirmacao'->>'operador_id'=pg_temp.mc_id(40+office)::text
+   and exists(select 1 from public.rm_celulas_projeto a where a.id=allocation and a.modified_by_id=pg_temp.mc_id(40+office)
+    and a.status_historico=array['finalizado']::public.rm_status_cel_proj_enum[] and a.data_fim_real is not null),
+   'reenvio do mesmo protocolo mantém uma alteração de status e a autoria original');
+
+  args:=jsonb_build_object('q','OS-CACHE-'||office,'status','finalizado','cell',pg_temp.mc_id(100+office),'page',1,'project_details',true);
+  plan:=rm_private.workshop_project_read_data_v1('planning_list',args,pg_temp.mc_id(office));
+  perform pg_temp.mc_check(plan->'rows'->0->>'id'=allocation::text and plan->'rows'->0->>'status'='finalizado'
+   and rm_private.workshop_project_read_data_v1('planning_list',args,pg_temp.mc_id(3-office))->'rows'='[]'::jsonb,
+   'o Planejamento administrativo exibe o novo status somente na oficina da alocação');
+ end loop;
+end
+$statuses$;
+select 'PASS: workshop status prerequisites, idempotent completion and planning visibility in two offices' result;
 rollback;

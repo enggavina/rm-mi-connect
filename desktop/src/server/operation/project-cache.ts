@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { operatorToken, readOperationText } from './policy';
 import { WorkshopContextError } from '../web/workshop-context';
+import { cellStatuses } from '../web/cell-statuses';
 
 const modes = ['list', 'project', 'forms', 'gallery', 'comments', 'documents', 'offline'] as const;
-export const projectListStatuses = ['', 'waiting', 'pendente', 'retornado', 'liberado_para_ensaios_parciais', 'liberado_para_impregna__o',
-  'liberado_para_montagem', 'para_execu__o', 'em_dia', 'finalizado', 'atrasado', 'n_a', 'aguardando_coleta', 'coletado'] as const;
+export const projectListStatuses = ['', 'waiting', ...cellStatuses] as const;
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const requestSchema = z.object({
   operatorToken, mode: z.enum(modes), cellId: z.uuid(), projectId: z.uuid().optional(),

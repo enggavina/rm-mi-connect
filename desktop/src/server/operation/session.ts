@@ -13,6 +13,7 @@ import { checkedProjectResult, type NativeProjectSelection, type OperationProjec
 import { operationCellCatalogPage, type OperationCell } from './browser-catalog';
 import { approvalsTimeline, commentTarget, commentTimeline, confirmedComment, issueCommentProof, matchesCommentProof,
   type CommentSubmission } from './project-activity';
+import { cellStatusRequirements, confirmsCellStatus, issueStatusProof, readStatusProof, type CellStatusSubmission } from './cell-status';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -144,7 +145,7 @@ async function readProjectList(scope: OperationScope, selection: NativeProjectSe
 }
 
 type ActivityPath = { cellId: string; projectId: string };
-async function readProjectActivity(scope: OperationScope, path: ActivityPath, mode: 'project' | 'comments') {
+async function readProjectSection(scope: OperationScope, path: ActivityPath, mode: 'project' | 'comments' | 'forms' | 'gallery') {
   const selection = { ...path, mode };
   const reply = await readOperationProjects(scope, selection);
   if (reply.error) checkCatalogError(reply.error);
@@ -154,36 +155,36 @@ async function readProjectActivity(scope: OperationScope, path: ActivityPath, mo
   return result;
 }
 
-function commentBinding(scope: OperationScope, cell: string, project: string, allocation: string) {
+function allocationScope(scope: OperationScope, cell: string, project: string) {
   const { workshop, principals } = scope.p_workshop_context;
   const operator = principals.find(principal => principal.kind === 'operator')?.subject;
   if (!operator) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
-  return { device: scope.p_auth_user_id, operator, workshop: workshop.id, cell, project, allocation };
+  return { device: scope.p_auth_user_id, operator, workshop: workshop.id, cell, project };
 }
 
 export async function loadBrowserProjectApprovals(path: ActivityPath) {
   return readBrowserOperation(async scope => {
-    const result = await readProjectActivity(scope, path, 'project');
+    const result = await readProjectSection(scope, path, 'project');
     return result && approvalsTimeline(result.tables, result.cell_id, result.project_id);
   });
 }
 
 export async function loadBrowserProjectComments(path: ActivityPath) {
   return readBrowserOperation(async scope => {
-    const result = await readProjectActivity(scope, path, 'comments');
+    const result = await readProjectSection(scope, path, 'comments');
     if (!result) return null;
     const target = commentTarget(result.tables);
-    const proof = issueCommentProof(commentBinding(scope, result.cell_id, result.project_id, target.allocation));
+    const proof = issueCommentProof({ ...allocationScope(scope, result.cell_id, result.project_id), allocation: target.allocation });
     return { cell: result.cell_name, title: target.title, proof, timeline: commentTimeline(result.tables, result.cell_id, result.project_id) };
   });
 }
 
 export async function submitBrowserProjectComment(path: ActivityPath, input: CommentSubmission) {
   return readBrowserOperation(async (scope, deviceToken) => {
-    const result = await readProjectActivity(scope, path, 'comments');
+    const result = await readProjectSection(scope, path, 'comments');
     if (!result) return null;
     const { allocation } = commentTarget(result.tables);
-    if (!matchesCommentProof(input.proof, commentBinding(scope, result.cell_id, result.project_id, allocation))) {
+    if (!matchesCommentProof(input.proof, { ...allocationScope(scope, result.cell_id, result.project_id), allocation })) {
       throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
     }
     const reply = await sendWorkshopMutation(scope, deviceToken, input.protocol, 'rm_add_cell_comment_v1',
@@ -205,6 +206,56 @@ export async function loadBrowserFrontPhoto(path: ActivityPath, thumbnail: boole
     const reply = await readOperationMedia(scope, [reference], thumbnail, true);
     if (reply.error) checkCatalogError(reply.error);
     return reply.data?.files.find(file => file.reference === reference)?.url ?? null;
+  });
+}
+
+export async function loadBrowserCellStatus(path: ActivityPath) {
+  return readBrowserOperation(async scope => {
+    const list = await readProjectList(scope, { ...path, mode: 'list' });
+    const project = list?.items[0];
+    if (!list || !project) return null;
+    const binding = { ...allocationScope(scope, list.cell_id, project.project_id), allocation: project.allocation_id };
+    return { current: project.status, proof: issueStatusProof(binding, project.status) };
+  });
+}
+
+export async function loadBrowserCellStatusRequirements(path: ActivityPath) {
+  return readBrowserOperation(async scope => {
+    const [forms, gallery] = await Promise.all([
+      readProjectSection(scope, path, 'forms'), readProjectSection(scope, path, 'gallery'),
+    ]);
+    if (!forms || !gallery) return null;
+    return cellStatusRequirements(forms.tables, gallery.tables, forms.cell_id, forms.project_id);
+  });
+}
+
+export async function submitBrowserCellStatus(path: ActivityPath, input: CellStatusSubmission) {
+  return readBrowserOperation(async (scope, token) => {
+    const expected = allocationScope(scope, path.cellId.toLowerCase(), path.projectId.toLowerCase());
+    const target = readStatusProof(input.proof, expected);
+    if (!target) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    if (input.status === target.current) return { status: 'invalid' as const };
+
+    const list = await readProjectList(scope, { ...path, mode: 'list' });
+    if (list) {
+      if (list.items[0]?.allocation_id !== target.allocation) return null;
+    } else {
+      // Finalizing can remove the allocation from the visible catalog before a lost response is retried.
+      const snapshot = await readWorkshopExecution(scope, target.allocation);
+      if (snapshot.error?.code === 'P0002') return null;
+      if (snapshot.error) checkCatalogError(snapshot.error);
+      const allocation = snapshot.data?.snapshot?.allocation;
+      if (!allocation || allocation.project_id !== target.project || allocation.cell_id !== target.cell
+        || snapshot.data.snapshot.operator_id !== target.operator) return null;
+    }
+    const reply = await sendWorkshopMutation(scope, token, input.protocol, 'rm_update_cell_status_v1',
+      { p_celula_projeto_id: target.allocation, p_status: input.status });
+    if (reply.error?.code === 'PT409' || reply.error?.code === '23505') return { status: 'conflict' as const };
+    if (reply.error?.code === '22023') return { status: 'invalid' as const };
+    if (reply.error?.code === 'P0002' || reply.error?.code === 'PT410') return null;
+    if (reply.error) checkCatalogError(reply.error);
+    if (!confirmsCellStatus(reply.data, { ...target, status: input.status })) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+    return { status: 'ok' as const, value: input.status, protocol: input.protocol };
   });
 }
 
@@ -276,6 +327,10 @@ async function readOperationProjects(scope: OperationScope, selection: NativePro
 
 export async function loadNativeWorkshopExecution(token: string, operatorToken: string, workshopOrigin: string, allocation: string) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken, workshopOrigin);
+  return readWorkshopExecution(scope, allocation);
+}
+
+async function readWorkshopExecution(scope: OperationScope, allocation: string) {
   const { data, error } = await operationClient(true).rpc('rm_mobile_workshop_execution_v1', { ...scope, p_allocation_id: allocation });
   if (error) return { data: null, error };
   if (!data || data.workshop_id !== scope.p_workshop_context.workshop.id || data.snapshot?.allocation?.id !== allocation.toLowerCase()) {

@@ -4,8 +4,10 @@ import { onlineFormSubmission, type OnlineFormSubmission } from '../../shared/on
 import { WorkshopContextError } from '../web/workshop-context';
 import { OPERATION_COOKIE, OPERATION_DEVICE_COOKIE, OPERATION_LOGIN_PATH, operationCookieOptions,
   readOperationCredentials, readOperationText, readOperatorCredentials, type OperationSelection } from './policy';
-import { operationService, submitBrowserProjectComment } from './session';
+import { loadBrowserCellStatus, loadBrowserCellStatusRequirements, operationService, submitBrowserCellStatus,
+  submitBrowserProjectComment } from './session';
 import { commentSubmission, projectActivityPath } from './project-activity';
+import { cellStatusSubmission, type CellStatusSubmission } from './cell-status';
 
 function publicOrigin() {
   try {
@@ -114,6 +116,7 @@ export async function switchOperationOperator(request: Request, envelope?: strin
 }
 
 const submissionStatus = { ok: 200, session: 401, forbidden: 403, invalid: 422, changed: 412, conflict: 409, unavailable: 503 };
+const projectActionStatus = { ...submissionStatus, missing: 404 };
 
 export async function submitOperationForm(request: Request, envelope: string | undefined, selection: OperationSelection) {
   const origin = publicOrigin();
@@ -146,4 +149,30 @@ export async function submitOperationComment(request: Request, selection: { cell
   } catch {
     return NextResponse.json({ status: 'invalid' }, { status: 422, headers: SSO_HEADERS });
   }
+}
+
+export async function readOperationCellStatus(request: Request, selection: { cellId: string; projectId: string }) {
+  const path = projectActivityPath.safeParse(selection);
+  if (!path.success) return NextResponse.json({ status: 'missing' }, { status: 404, headers: SSO_HEADERS });
+  const requirements = new URL(request.url).searchParams.get('requisitos') === '1';
+  const result = requirements ? await loadBrowserCellStatusRequirements(path.data) : await loadBrowserCellStatus(path.data);
+  return NextResponse.json(result.status === 'ok' ? result.data : { status: result.status },
+    { status: projectActionStatus[result.status], headers: SSO_HEADERS });
+}
+
+export async function submitOperationCellStatus(request: Request, selection: { cellId: string; projectId: string }) {
+  const origin = publicOrigin();
+  if (!origin || !fixedOriginPost(request, origin)) return denied();
+  const path = projectActivityPath.safeParse(selection);
+  if (!path.success) return NextResponse.json({ status: 'missing' }, { status: 404, headers: SSO_HEADERS });
+  const text = await readOperationText(request, /^application\/json(?:\s*;|$)/i, 4096);
+  let input: CellStatusSubmission;
+  try {
+    input = cellStatusSubmission.parse(JSON.parse(text ?? 'null'));
+  } catch {
+    return NextResponse.json({ status: 'invalid' }, { status: 422, headers: SSO_HEADERS });
+  }
+  const result = await submitBrowserCellStatus(path.data, input);
+  const outcome = result.status === 'ok' ? result.data : { status: result.status };
+  return NextResponse.json(outcome, { status: projectActionStatus[outcome.status], headers: SSO_HEADERS });
 }

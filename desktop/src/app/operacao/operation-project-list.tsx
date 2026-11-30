@@ -1,17 +1,18 @@
 import { MessageSquare } from 'lucide-react';
-import { date, display, Pagination } from '@/components/web/ui';
+import { date, Pagination } from '@/components/web/ui';
 import type { BrowserProjectFilters } from '@/server/operation/browser-catalog';
 import { projectListStatuses, type OperationProjectPage } from '@/server/operation/project-cache';
 import type { BrowserOperationResult } from '@/server/operation/session';
+import { cellStatusLabels, type CellStatus } from '@/server/web/cell-statuses';
 import { OperationBack, OperationHeading, OperationNotice, OperationScreen, operationIssue } from './operation-screen';
 import { OperationProjectQr } from './operation-project-qr';
 import { OperationApprovalsHistory, OperationFrontPhoto } from './operation-project-activity';
+import { OperationCellStatus } from './operation-cell-status';
 import styles from './operation.module.css';
 
-function projectStatusLabel(status: string) {
+function projectStatusLabel(status: '' | 'waiting' | CellStatus) {
   if (status === 'waiting') return 'Aguardando aprovação';
-  if (status === 'liberado_para_ensaios_parciais') return 'Liberado para ensaios parciais';
-  return status ? display(status) : 'Todos';
+  return status ? cellStatusLabels[status] : 'Todos';
 }
 
 export function OperationProjectList({ result, filters }: {
@@ -40,7 +41,7 @@ export function OperationProjectList({ result, filters }: {
       </label>
       <label className={styles.field}>Status
         <select name="status" defaultValue={filters.status ?? ''}>
-          {[...projectListStatuses.filter(status => status !== 'waiting'), 'waiting'].map(status =>
+          {([...projectListStatuses.filter(status => status !== 'waiting'), 'waiting'] as const).map(status =>
             <option key={status} value={status}>{projectStatusLabel(status)}</option>)}
         </select>
       </label>
@@ -70,8 +71,8 @@ export function OperationProjectList({ result, filters }: {
           {project.name && <p className={styles.muted}>{project.name}</p>}
           {project.equipment && project.equipment !== project.name && <p>{project.equipment}</p>}
           {project.front_photo_url && <OperationFrontPhoto title={title} endpoint={`${projectPath}/foto-frontal`} />}
+          <OperationCellStatus key={project.allocation_updated_at} title={title} status={project.status} endpoint={`${projectPath}/status`} />
           <div className={styles.row}>
-            <span className={styles.badge}>{projectStatusLabel(project.status)}</span>
             <span className={styles.badge}>{project.approved_count} {project.approved_count === 1 ? 'etapa aprovada' : 'etapas aprovadas'}</span>
             <span className={styles.badge}>{project.approval_log_count} {project.approval_log_count === 1 ? 'registro no histórico' : 'registros no histórico'}</span>
             {project.blocked && <span className={styles.alertBadge}>Execução bloqueada</span>}

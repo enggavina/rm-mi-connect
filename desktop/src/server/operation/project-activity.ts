@@ -9,19 +9,19 @@ export const commentSubmission = z.object({
 }).strict();
 export type CommentSubmission = z.infer<typeof commentSubmission>;
 
-const binding = z.object({
+export const projectAllocationBinding = z.object({
   device: z.uuid(), operator: z.uuid(), workshop: z.uuid(),
   cell: z.uuid(), project: z.uuid(), allocation: z.uuid(),
 }).strict();
-type CommentBinding = z.infer<typeof binding>;
+type CommentBinding = z.infer<typeof projectAllocationBinding>;
 
 export function issueCommentProof(expected: CommentBinding) {
-  return sealSso(binding.parse(expected), 'operation-comment');
+  return sealSso(projectAllocationBinding.parse(expected), 'operation-comment');
 }
 
 export function matchesCommentProof(proof: string, expected: CommentBinding) {
   try {
-    const value = binding.parse(openSso(proof, 'operation-comment'));
+    const value = projectAllocationBinding.parse(openSso(proof, 'operation-comment'));
     return Object.keys(value).every(key => value[key as keyof CommentBinding] === expected[key as keyof CommentBinding]);
   } catch {
     return false;

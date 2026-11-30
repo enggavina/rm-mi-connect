@@ -226,6 +226,24 @@ a.card:hover { border-color: var(--red); }
 .photoDialogBody img { width: 100%; max-height: 70dvh; object-fit: contain; }
 .activityRows { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .activityRows > li { border-top: 1px solid var(--line); padding-top: 8px; }
+.statusTrigger { display: flex; gap: 6px; align-items: center; justify-self: start; min-height: 44px; padding: 0; color: var(--red); background: transparent; }
+.statusDialog {
+  width: min(600px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 24px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--background);
+  color: var(--ink);
+}
+.statusDialog::backdrop { background: #0e1724c9; }
+.statusDialogBody { display: grid; gap: 20px; }
+.statusDialog h3 { font-size: 20px; line-height: 27px; }
+.statusProtocol { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .statusDialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 16px 16px 0 0; }
+}
 .commentHistory { display: grid; gap: 12px; }
 .commentHistory h2 { margin: 0; }
 .commentText { white-space: pre-wrap; overflow-wrap: anywhere; }
