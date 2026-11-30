@@ -6,6 +6,7 @@ import { maxReportSourceBytes, ReportSourceLimitError, type ReportPhotoContent }
 export const maxReportPhotoBytes = 2 * 1024 * 1024;
 const maxPixels = 16_000_000;
 const captionAndTextBudget = 1024 * 1024;
+const jpegEnd = Buffer.from([0xff, 0xd9]);
 
 export function reportPhotoByteBudget(count: number) {
   // Base64 uses four bytes for every three input bytes. Allow for each data URI and its padding.
@@ -17,20 +18,22 @@ export async function prepareReportPhoto(bytes: Buffer, mime: 'image/png' | 'ima
   signal?: AbortSignal): Promise<ReportPhotoContent | null> {
   if (bytes.length > maxReportPhotoBytes) return null;
   const pdf = await PDFDocument.create();
+  const jpegHasTrailer = mime === 'image/jpeg' && !bytes.subarray(-2).equals(jpegEnd);
   if (mime === 'image/png') {
     if (bytes.length < 24 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a'
       || bytes.readUInt32BE(16) * bytes.readUInt32BE(20) > maxPixels) return null;
     // The PNG decoder reads its ArrayBuffer from offset zero.
     await pdf.embedPng(Uint8Array.from(bytes));
   } else {
-    if (bytes.length < 4 || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) return null;
+    if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8 || (jpegHasTrailer && !bytes.includes(jpegEnd, 2))) return null;
     const image = await pdf.embedJpg(bytes);
     if (image.width * image.height > maxPixels) return null;
   }
   signal?.throwIfAborted();
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   let rendered = bytes;
-  if (bytes.length > maximumBytes) {
+  // Legacy cameras can append data after the JPEG image. Decode it through Sharp for the PDF and retain the source hash.
+  if (jpegHasTrailer || bytes.length > maximumBytes) {
     for (const [pixels, quality] of [[1600, 90], [1200, 88], [960, 86], [800, 84]]) {
       const image = sharp(bytes, { limitInputPixels: maxPixels }).autoOrient()
         .resize({ width: pixels, height: pixels, fit: 'inside', withoutEnlargement: true });

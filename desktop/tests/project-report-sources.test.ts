@@ -185,6 +185,23 @@ test('uma foto que já cabe conserva os bytes e o limite de renderização conti
   assert.equal(await prepareReportPhoto(Buffer.from('texto'), 'image/png'), null);
 });
 
+test('um JPEG legado com bytes após o fim da imagem retém a origem e gera um JPEG limpo para o PDF', async () => {
+  const jpeg = await sharp({ create: { width: 48, height: 24, channels: 3, background: '#2162a3' } }).jpeg().toBuffer();
+  const original = Buffer.concat([jpeg, Buffer.from('dados de câmera após a imagem')]);
+  const asset = await prepareReportPhoto(original, 'image/jpeg', reportPhotoByteBudget(1));
+  assert.ok(asset?.renderedSha256);
+  const rendered = Buffer.from(asset.image.split(',')[1], 'base64');
+  assert.equal(asset.sha256, createHash('sha256').update(original).digest('hex'));
+  assert.equal(asset.renderedSha256, createHash('sha256').update(rendered).digest('hex'));
+  assert.notEqual(asset.renderedSha256, asset.sha256);
+  assert.equal(rendered.readUInt16BE(rendered.length - 2), 0xffd9);
+  const metadata = await sharp(rendered).metadata();
+  assert.equal(metadata.width, 48);
+  assert.equal(metadata.height, 24);
+  assert.equal(await prepareReportPhoto(jpeg.subarray(0, -2), 'image/jpeg'), null);
+  assert.equal((await prepareReportPhoto(jpeg, 'image/jpeg'))?.renderedSha256, undefined);
+});
+
 test('o checklist mantém a observação na linha do item e usa respostas de uma única ocorrência aprovada', async () => {
   const definition = starterReport('peritagem');
   const table = definition.layout.schemas[0].find(block => block.name === 'ensaios')!;
