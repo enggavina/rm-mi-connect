@@ -1541,6 +1541,20 @@
       "fixture_pdf_pages": 11,
       "published": false
     },
+    "assessment_column_review": {
+      "os": "2026-06-17019",
+      "approved_occurrence_selected_explicitly": true,
+      "distinct_linked_answers_resolved": 107,
+      "conclusion_rows_rendered": 11,
+      "conclusion_columns": ["Item", "Avaliação"],
+      "measurement_columns": ["Medição", "Valor", "Unidade"],
+      "pdf_pages": 11,
+      "pdf_sha256": "b1161577d12f7b9ea6f5173b83d62ae4867439edfe384fa0f105b7f0baec95a9",
+      "render_mode": "Rascunho de revisão executado em memória com respostas do envio aprovado da OS. A coluna de avaliação lê as escolhas daquele envio.",
+      "published": false,
+      "issued": false,
+      "engineering_accepted": false
+    },
     "comparison_with_pdf_of_same_os": {
       "os": "2026-06-17019",
       "legacy_pdf_pages_compared": [6, 7],
