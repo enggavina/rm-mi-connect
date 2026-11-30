@@ -195,6 +195,69 @@ end
 $comments$;
 select 'PASS: two offices share confirmed operator comments with the scoped management dossier' result;
 
+savepoint photo_contract;
+do $photo_contract$
+declare office int; protocol uuid; selection uuid; reserved jsonb; stored jsonb; plan jsonb;
+ reference text; path text; payload jsonb; resolved jsonb; receipt jsonb; replay jsonb; args jsonb;
+ digest constant text:=repeat('a',64); operation constant text:='rm_record_cell_photo_v1';
+begin
+ for office in 1..2 loop
+  protocol:=gen_random_uuid();
+  selection:=case when office=1 then pg_temp.mc_id(801) end;
+  reference:='file:///browser-operation/'||protocol||'.png';
+  payload:=jsonb_build_object('p_foto_id',selection,'p_projeto_id',pg_temp.mc_id(300+office),
+   'p_celula_id',pg_temp.mc_id(100+office),'p_celula_projeto_id',pg_temp.mc_id(400+office),'p_foto_url',reference,
+   'p_legenda','Registro controlado','p_titulo',case when office=2 then 'Foto complementar' end,
+   'p_cadastro_foto_id',null,'p_categoria_foto',case when office=1 then 'obrigat_ria' else 'complementar' end,
+   'p_operador_id',pg_temp.mc_id(40+office));
+  perform set_config('request.jwt.claim.sub',pg_temp.mc_id(10+office)::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('session_id',pg_temp.mc_id(20+office),'aal','aal1')::text,true);
+  begin
+   perform public.rm_mobile_workshop_upload_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),pg_temp.mc_context(office),
+    pg_temp.mc_id(3-office),protocol,operation,payload,protocol,'photo',reference,'image/png',112,digest,false);
+   raise exception 'A autorização aceitou outra oficina de origem.';
+  exception when insufficient_privilege then null;
+  end;
+  reserved:=public.rm_mobile_workshop_upload_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),pg_temp.mc_context(office),
+   pg_temp.mc_id(office),protocol,operation,payload,protocol,'photo',reference,'image/png',112,digest,false);
+  path:=reserved->>'path';
+  perform pg_temp.mc_check(reserved->>'stored'='false' and path='mobile-oficina/'||pg_temp.mc_id(office)||'/'||protocol||'/'||protocol||'.png',
+   'reserva pertence à oficina e ao protocolo');
+  insert into storage.objects(bucket_id,name,metadata,user_metadata)
+   values('rm-documentos',path,'{"size":112,"mimetype":"image/png"}',jsonb_build_object('sha256',digest));
+  stored:=public.rm_mobile_workshop_upload_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),pg_temp.mc_context(office),
+   pg_temp.mc_id(office),protocol,operation,payload,protocol,'photo',reference,'image/png',112,digest,true);
+  perform pg_temp.mc_check(stored->>'stored'='true' and stored->>'path'=path,'armazenamento confirmou o arquivo');
+  resolved:=jsonb_set(payload,'{p_foto_url}',to_jsonb('https://ellpxfbsrbhblyizvbbk.supabase.co/storage/v1/object/authenticated/rm-documentos/'||path));
+  perform public.rm_authorize_mobile_workshop_mutation_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+    pg_temp.mc_context(office),protocol,operation,resolved);
+  set local role authenticated;
+  receipt:=public.rm_mobile_workshop_mutate_v1(protocol,operation,resolved,repeat(office::text,64));
+  reset role;
+  perform public.rm_authorize_mobile_workshop_mutation_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+    pg_temp.mc_context(office),protocol,operation,resolved);
+  set local role authenticated;
+  replay:=public.rm_mobile_workshop_mutate_v1(protocol,operation,resolved,repeat(office::text,64));
+  reset role;
+  perform pg_temp.mc_check(replay=receipt||'{"idempotent_replay":true}'::jsonb
+   and receipt->'confirmacao'->>'operador_id'=pg_temp.mc_id(40+office)::text
+   and (select count(*)=1 from public.rm_fotos f where f.foto_url=resolved->>'p_foto_url'
+     and f.projeto_id=pg_temp.mc_id(300+office) and f.celula_id=pg_temp.mc_id(100+office)
+     and f.modified_by_id=pg_temp.mc_id(40+office))
+   and (office=2 or receipt->>'foto_id'=selection::text),
+   'gravação única conserva autoria, categoria e item obrigatório original');
+  args:=jsonb_build_object('protocol',protocol,'forms',false,'photos',true,'approvals',false,'planning',false);
+  plan:=rm_private.workshop_android_protocol_v1(args,pg_temp.mc_id(office));
+  perform pg_temp.mc_check(plan->>'project_id'=pg_temp.mc_id(300+office)::text and plan->>'phase'='confirmed'
+   and plan->>'last_retry_at' is not null and rm_private.workshop_android_protocol_v1(args,pg_temp.mc_id(3-office)) is null,
+   'o painel de protocolos encontra o registro apenas na oficina de origem');
+ end loop;
+end
+$photo_contract$;
+select 'PASS: browser photo reservation and exact replay through the scoped native protocol' result;
+rollback to savepoint photo_contract;
+release savepoint photo_contract;
+
 insert into public.rm_equipamentos(id,projeto_id,descricao,numero_serie,potencia,grau_ip)
  values(pg_temp.mc_id(920),pg_temp.mc_id(301),'Descrição cadastrada no equipamento','Serial isolado','80 kW','IP55');
 update public.rm_projetos set equipamento_id=pg_temp.mc_id(920),nota_fiscal='NF-ISOLADA',

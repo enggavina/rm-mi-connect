@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { MAX_PROJECT_ATTACHMENT_BYTES } from '../web/project-dossier-policy';
+import { MAX_OPERATION_PHOTO_BYTES } from '../../shared/operation-photo';
 
 export const MAX_MEDIA_UPLOAD_METADATA = 2_110_000;
 export const MAX_MEDIA_UPLOAD_BODY = MAX_PROJECT_ATTACHMENT_BYTES + MAX_MEDIA_UPLOAD_METADATA + 16 * 1024;
 const uploadMime = z.enum(['image/jpeg', 'image/png', 'application/pdf']);
 const uploadKind = z.enum(['photo', 'signature', 'document']);
 const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' } as const;
-const limits = { photo: 15 * 1024 ** 2, signature: 5 * 1024 ** 2, document: MAX_PROJECT_ATTACHMENT_BYTES } as const;
+const limits = { photo: MAX_OPERATION_PHOTO_BYTES, signature: 5 * 1024 ** 2, document: MAX_PROJECT_ATTACHMENT_BYTES } as const;
 const kinds = { photo: ['image/jpeg', 'image/png'], signature: ['image/png'], document: Object.keys(extensions) };
 
 export const nativeMediaUpload = z.object({ workshopOrigin: z.uuid(), submission: z.uuid(), asset: z.uuid(),

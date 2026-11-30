@@ -5,7 +5,7 @@ import { WorkshopContextError } from '../web/workshop-context';
 import { OPERATION_COOKIE, OPERATION_DEVICE_COOKIE, OPERATION_LOGIN_PATH, operationCookieOptions,
   readOperationCredentials, readOperationText, readOperatorCredentials, type OperationSelection } from './policy';
 import { loadBrowserCellStatus, loadBrowserCellStatusRequirements, operationService, submitBrowserCellStatus,
-  submitBrowserProjectComment, type BrowserOperationResult } from './session';
+  submitBrowserProjectComment, submitBrowserProjectPhoto, type BrowserOperationResult } from './session';
 import { commentSubmission, projectActivityPath } from './project-activity';
 import { cellStatusSubmission, type CellStatusSubmission } from './cell-status';
 
@@ -189,4 +189,16 @@ export async function submitOperationCellStatus(request: Request, selection: { c
   const result = await submitBrowserCellStatus(path.data, input);
   const outcome = result.status === 'ok' ? result.data : { status: result.status };
   return NextResponse.json(outcome, { status: projectActionStatus[outcome.status], headers: SSO_HEADERS });
+}
+
+const photoStatus = { ...projectActionStatus, blocked: 409, tooLarge: 413, format: 415 };
+
+export async function submitOperationPhoto(request: Request, selection: { cellId: string; projectId: string }) {
+  const origin = publicOrigin();
+  if (!origin || !fixedOriginPost(request, origin)) return denied();
+  const path = projectActivityPath.safeParse(selection);
+  if (!path.success) return NextResponse.json({ status: 'missing' }, { status: 404, headers: SSO_HEADERS });
+  const result = await submitBrowserProjectPhoto(path.data, request);
+  const outcome = result.status === 'ok' ? result.data : { status: result.status };
+  return NextResponse.json(outcome, { status: photoStatus[outcome.status], headers: SSO_HEADERS });
 }

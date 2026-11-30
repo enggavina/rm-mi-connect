@@ -6,16 +6,18 @@ import { z } from 'zod';
 import { required } from '../config';
 import { createWorkshopContextReader, EM_IDENTITY_ISSUER, WorkshopContextError } from '../web/workshop-context';
 import { resolveWorkshopArchive, resolveWorkshopMedia, workshopMediaMatch } from '../web/workshop-media';
+import { storeImmutableDocument } from '../web/project-dossier-storage';
 import { confirmsMutationResult, confirmsReceivingResult, OPERATION_COOKIE, type OperationSelection } from './policy';
 import { createOperationService } from './service';
-import type { NativeMediaUpload } from './media-upload-policy';
+import { nativeMediaReceipt, type NativeMediaUpload } from './media-upload-policy';
 import { checkedProjectResult, type NativeProjectSelection, type OperationProjectPage } from './project-cache';
 import { operationCellCatalogPage, type OperationCell } from './browser-catalog';
 import { approvalsTimeline, commentTarget, commentTimeline, confirmedComment, issueCommentProof, matchesCommentProof,
   type CommentSubmission } from './project-activity';
 import { cellStatusRequirements, confirmsCellStatus, issueStatusProof, readStatusProof, type CellStatusSubmission } from './cell-status';
-import { operationProjectInformation, operationProjectSummary } from './project-information';
-import { projectDocuments, projectGallery, type GalleryType } from './project-library';
+import { operationProjectInformation, operationProjectSummary, projectText, readProjectContext } from './project-information';
+import { projectDocuments, projectGallery, requiredProjectPhotoSlots, type GalleryType } from './project-library';
+import { browserPhotoUpload, confirmedBrowserPhoto, issuePhotoProof, openPhotoProof, readBrowserPhotoRequest } from './browser-photo';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -89,9 +91,13 @@ export type BrowserOperationResult<T> =
   | { status: 'session' | 'forbidden' | 'unavailable' | 'missing' }
   | { status: 'ok'; data: T; workshop: { name: string; code: string }; operatorName: string };
 
+async function browserAuthority() {
+  return operationService.authorizeBrowserOperation((await cookies()).get(OPERATION_COOKIE)?.value);
+}
+
 async function readBrowserOperation<T>(read: (scope: OperationScope, deviceToken: string) => Promise<T | null>): Promise<BrowserOperationResult<T>> {
   try {
-    const { scope, operatorName, deviceToken } = await operationService.authorizeBrowserOperation((await cookies()).get(OPERATION_COOKIE)?.value);
+    const { scope, operatorName, deviceToken } = await browserAuthority();
     const { code, name } = scope.p_workshop_context.workshop;
     const data = await read(scope, deviceToken);
     return data === null ? { status: 'missing' } : { status: 'ok', data, workshop: { code, name }, operatorName };
@@ -104,7 +110,7 @@ async function readBrowserOperation<T>(read: (scope: OperationScope, deviceToken
   }
 }
 
-function checkCatalogError(error: { code?: string }) {
+function checkCatalogError(error: { code?: string }): never {
   if (error.code === '28000') throw new WorkshopContextError('WORKSHOP_UNAUTHORIZED');
   if (error.code === '42501' || error.code === 'PT403') throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
   throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
@@ -204,6 +210,59 @@ export function loadBrowserProjectGallery(path: ActivityPath, type: GalleryType,
     return { cell, title, cellId, projectId, total: selected.length, page: current, pages,
       photos: selected.slice((current - 1) * 12, current * 12).map(({ reference, ...photo }) => photo) };
   });
+}
+
+export function loadBrowserProjectPhotoEntry(path: ActivityPath) {
+  return readBrowserOperation(async scope => {
+    const detail = await readProjectSection(scope, path, 'gallery');
+    if (!detail) return null;
+    const { title, cell, cellId, projectId, allocation } = readProjectContext(detail);
+    const binding = { ...allocationScope(scope, cellId, projectId), allocation: allocation.id };
+    const blocked = allocation.bloqueada === 'sim'
+      ? projectText(allocation.motivo_bloqueio) || 'O registro de fotos está bloqueado pelo planejamento.' : null;
+    return { title, cell, cellId, projectId, blocked, proof: blocked ? null : issuePhotoProof({ ...binding, slot: null }),
+      slots: requiredProjectPhotoSlots(detail).sort((a, b) => Number(a.numero ?? 0) - Number(b.numero ?? 0)).map(slot => ({
+        id: slot.id, title: projectText(slot.titulo) || 'Foto obrigatória', description: projectText(slot.descricao),
+        caption: projectText(slot.legenda), hasPhoto: !!projectText(slot.foto_url),
+        proof: blocked ? null : issuePhotoProof({ ...binding, slot: slot.id }),
+      })) };
+  });
+}
+
+export function submitBrowserProjectPhoto(path: ActivityPath, request: Request) {
+  return readBrowserOperation(async (scope, deviceToken) => {
+    const parsed = await readBrowserPhotoRequest(request);
+    if (parsed.status !== 'ok') return { status: parsed.status };
+    const actor = allocationScope(scope, path.cellId.toLowerCase(), path.projectId.toLowerCase());
+    const target = openPhotoProof(parsed.input.proof, actor);
+    if (!target) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    const input = browserPhotoUpload(target, parsed);
+    if (!input) return { status: 'invalid' as const };
+    const entry = await readProjectSection(scope, path, 'gallery');
+    if (!entry || entry.tables.rm_celulas_projeto![0].id !== target.allocation
+      || (target.slot && !requiredProjectPhotoSlots(entry).some(slot => slot.id === target.slot))) return null;
+    if (entry.tables.rm_celulas_projeto![0].bloqueada === 'sim') return { status: 'blocked' as const };
+
+    const stored = await storeWorkshopMedia(scope, input, parsed.bytes, async () => (await browserAuthority()).scope);
+    if (stored.error) return browserPhotoFailure(stored.error);
+    const current = await readProjectSection(stored.data.scope, path, 'gallery');
+    if (!current || current.tables.rm_celulas_projeto![0].id !== target.allocation
+      || (target.slot && !requiredProjectPhotoSlots(current).some(slot => slot.id === target.slot))) return null;
+    if (current.tables.rm_celulas_projeto![0].bloqueada === 'sim') return { status: 'blocked' as const };
+    const result = await sendWorkshopMutation(stored.data.scope, deviceToken, input.submission, input.operation,
+      { ...input.payload, p_foto_url: stored.data.url });
+    if (result.error) return browserPhotoFailure(result.error);
+    const receipt = confirmedBrowserPhoto(result.data, target);
+    if (!receipt) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+    return { status: 'ok' as const, protocol: input.submission, ...receipt };
+  });
+}
+
+function browserPhotoFailure(error: { code?: string }) {
+  if (error.code === 'PT409' || error.code === '23505') return { status: 'conflict' as const };
+  if (error.code === 'P0002' || error.code === 'PT410') return null;
+  if (error.code === '22023' || error.code === '22P02') return { status: 'invalid' as const };
+  return checkCatalogError(error);
 }
 
 export function loadBrowserProjectDocuments(path: ActivityPath) {
@@ -447,12 +506,28 @@ async function readOperationMedia(scope: OperationScope, urls: string[], thumbna
   return { data: { workshop_id: checked.data.workshop_id, files: files.filter(file => file !== null) }, error: null };
 }
 
-export async function authorizeWorkshopMediaUpload(scope: Awaited<ReturnType<typeof operationService.authorizeNativeOperation>>,
+async function authorizeWorkshopMediaUpload(scope: OperationScope,
   input: NativeMediaUpload, stored: boolean) {
   if (scope.p_workshop_context.workshop.id !== input.workshopOrigin) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
   return await operationClient(true).rpc('rm_mobile_workshop_upload_v1', { ...scope, p_workshop_origin: input.workshopOrigin,
     p_submission: input.submission, p_operation: input.operation, p_payload: input.payload, p_asset: input.asset, p_kind: input.kind,
     p_reference: input.reference, p_mime: input.mime, p_size: input.size, p_sha256: input.sha256, p_mark_stored: stored });
+}
+
+export async function storeWorkshopMedia(scope: OperationScope, input: NativeMediaUpload, bytes: Uint8Array,
+  refreshScope: () => Promise<OperationScope>) {
+  const reserve = await authorizeWorkshopMediaUpload(scope, input, false);
+  if (reserve.error) return { data: null, error: reserve.error };
+  const authorized = nativeMediaReceipt(reserve.data, input);
+  if (!authorized) return { data: null, error: { code: 'PT503' } };
+  await storeImmutableDocument(authorized.path, bytes, input.mime, input.sha256);
+  const current = await refreshScope();
+  const saved = await authorizeWorkshopMediaUpload(current, input, true);
+  if (saved.error) return { data: null, error: saved.error };
+  const confirmed = nativeMediaReceipt(saved.data, input, true);
+  if (!confirmed) return { data: null, error: { code: 'PT503' } };
+  return { data: { scope: current, confirmed,
+    url: `${required('SUPABASE_URL')}/storage/v1/object/authenticated/rm-documentos/${confirmed.path}` }, error: null };
 }
 
 export async function sendNativeReceivingDraft(token: string, operatorToken: string, workshopOrigin: string, args: Record<string, unknown>) {
