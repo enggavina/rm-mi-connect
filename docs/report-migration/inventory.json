@@ -1599,6 +1599,24 @@
     "pilot_models_published": 0,
     "pilot_models_accepted_by_engineering": 0
   },
+  "bma_report_catalog_access_review": {
+    "date": "2026-11-30",
+    "browser_workshop_after_fresh_microsoft_sign_in": "BRJ",
+    "browser_workshop_label_verified": true,
+    "authorized_em_admin_accounts_checked": 2,
+    "authorized_em_admin_accounts_with_active_bma_binding": 1,
+    "central_binding_check_read_only": true,
+    "bma_catalog_check_read_only": true,
+    "bma_catalog_unrelated_drafts": 2,
+    "bma_catalog_published_versions": 0,
+    "bma_catalog_model_assignments": 0,
+    "bma_successful_report_jobs": 0,
+    "pilot_models_expected": 3,
+    "pilot_models_in_production": 0,
+    "pilot_models_published": 0,
+    "pilot_models_accepted_by_engineering": 0,
+    "status": "awaiting_authenticated_bma_admin_session"
+  },
   "report_photo_budget_and_workshop_release": {
     "date": "2026-11-30",
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
