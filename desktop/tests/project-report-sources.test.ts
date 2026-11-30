@@ -54,15 +54,20 @@ test('o comparativo usa pares distintos e recusa completar pares com fotos de ou
 
 test('a peritagem usa as respostas aprovadas da versão exata e omite pendência de bloco oculto', () => {
   const definition = starterReport('peritagem');
-  const answer = (index: number, question: number, value: string, type: string) => ({
+  const answer = (index: number, question: number, value: string, type: string, unit: string | null = null) => ({
     id: id(index), question_id: id(question), label: 'Pergunta', type, answer: value, items: [],
-    date: null, end_date: null, time: null, unit: question === 20 ? ' mΩ ' : null, updated_at: updated,
+    date: null, end_date: null, time: null, unit, updated_at: updated,
   });
   const versions = (form: number, index: number) => ({
     cell_id: id(3), form_id: id(form), cell_name: 'Ensaios', form_name: `Ensaio ${form}`, questions: [],
     latest: { id: id(index + 1), status: 'em_an_lise', updated_at: updated },
     approved: { id: id(index), status: 'aprovado', updated_at: updated }, answers: [
-      answer(index + 2, 20, form === 4 ? '0' : '99', 'numero'), answer(index + 3, 21, 'Aprovado', 'escolha__nica'),
+      answer(index + 2, 20, form === 4 ? '0' : '99', 'numero', 'mili_ohms'),
+      answer(index + 3, 21, 'Aprovado', 'escolha__nica'),
+      answer(index + 4, 24, '2,5', 'numero', 'mega_ohms'),
+      answer(index + 5, 25, '20', 'numero', 'ceusus'),
+      answer(index + 6, 26, '3', 'numero', ' mΩ '),
+      answer(index + 7, 27, '100', 'numero', ' rpm interno '),
     ],
   });
   const binding = (field: string, question: number) => ({
@@ -78,7 +83,10 @@ test('a peritagem usa as respostas aprovadas da versão exata e omite pendência
   assert.equal(report.checks[0].state, 'warning');
   assert.match(report.checks[0].href, /formularios\/14000000-0000-4000-8000-000000000030\?resposta=.*000032/);
   assert.equal(report.checks.some(check => check.field === 'parecer'), false);
-  assert.deepEqual(report.values.ensaios, [['Pergunta', '0', 'mΩ'], ['Pergunta', 'Aprovado', '']]);
+  assert.deepEqual(report.values.ensaios, [
+    ['Pergunta', '0', 'mΩ'], ['Pergunta', 'Aprovado', ''], ['Pergunta', '2.5', 'MΩ'],
+    ['Pergunta', '20', '°C'], ['Pergunta', '3', 'mΩ'], ['Pergunta', '100', 'rpm interno'],
+  ]);
   assert.deepEqual(definition.layout.schemas[0].find(block => block.name === 'ensaios')?.head, ['Medição', 'Valor', 'Unidade']);
 });
 
