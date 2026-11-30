@@ -195,6 +195,95 @@ end
 $comments$;
 select 'PASS: two offices share confirmed operator comments with the scoped management dossier' result;
 
+savepoint approval_contract;
+do $approval_contract$
+declare
+ office int; stage uuid; step int; protocol uuid; args jsonb; receipt jsonb; retry jsonb; snapshot jsonb;
+ project uuid; cell uuid; allocation uuid; actor uuid; observation text;
+ choice text; expected text; allowed jsonb;
+ operation constant text:='rm_transition_stage_approval_v1';
+begin
+ perform pg_temp.mc_check(not has_function_privilege('authenticated','public.rm_online_stage_approvals_v1(uuid,uuid,text,jsonb,uuid,uuid)','execute')
+  and not has_function_privilege('anon','public.rm_authorize_online_stage_approval_v1(uuid,uuid,text,jsonb,uuid,uuid,uuid,uuid,jsonb)','execute'),
+  'a consulta e a emissão da autorização são exclusivas do servidor');
+ for office in 1..2 loop
+  project:=pg_temp.mc_id(300+office); cell:=pg_temp.mc_id(100+office);
+  allocation:=pg_temp.mc_id(400+office); actor:=pg_temp.mc_id(40+office);
+  perform set_config('request.jwt.claim.sub',pg_temp.mc_id(10+office)::text,true);
+  perform set_config('request.jwt.claims',jsonb_build_object('session_id',pg_temp.mc_id(20+office),'aal','aal1')::text,true);
+  insert into public.rm_tablet_celula_users(celula_id,identidade_id) values(cell,pg_temp.mc_id(30+office)) on conflict do nothing;
+  if office=2 then
+   update public.rm_users set perfil_assinante=array['aprovador']::public.rm_perfil_assinante_enum[] where id=actor;
+  end if;
+  for step in 1..2 loop
+   stage:=pg_temp.mc_id(920+10*office+step);
+   choice:=case when step=1 then 'liberar' when office=1 then 'retornar' else 'aprovar' end;
+   expected:=case when choice='retornar' then 'reprovado' else 'aprovado' end;
+   observation:=case when choice='retornar' then 'Motivo do ensaio de retorno' end;
+   update public.rm_celulas_projeto set visibilidade=true,
+    status=case when choice='retornar' then 'retornado' else 'pendente' end::public.rm_status_cel_proj_enum where id=allocation;
+   insert into public.rm_aprovacoes_etapas(id,projeto_id,celula_origem_id,celula_projeto_id,status,status_cel_proj,aprovadores_ids,aprovadores_retorno_ids)
+   values(stage,project,cell,allocation,'nulo',case when step=1 then 'pendente' else 'retornado' end::public.rm_status_cel_proj_enum,
+    case when office=1 and step=1 then array[actor] else '{}'::uuid[] end,
+    case when choice='retornar' then array[actor] else '{}'::uuid[] end);
+
+   snapshot:=public.rm_online_stage_approvals_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+    pg_temp.mc_context(office),cell,project);
+   select s->'actions' into allowed from jsonb_array_elements(snapshot->'stages') s where s->>'id'=stage::text;
+   perform pg_temp.mc_check(allowed=jsonb_build_array(choice),'a escolha segue a etapa, o status atual e o papel do operador');
+   perform pg_temp.mc_check(public.rm_online_stage_approvals_v1(pg_temp.mc_id(13-office),pg_temp.mc_id(23-office),repeat((3-office)::text,64),
+    pg_temp.mc_context(3-office),cell,project) is null,'outra oficina não consulta a etapa ou o histórico');
+
+   protocol:=gen_random_uuid();
+   args:=jsonb_build_object('p_aprovacao_etapa_id',stage,'p_acao',choice,'p_observacao',observation);
+   begin
+    perform public.rm_authorize_online_stage_approval_v1(pg_temp.mc_id(13-office),pg_temp.mc_id(23-office),repeat((3-office)::text,64),
+     pg_temp.mc_context(3-office),cell,project,allocation,protocol,args);
+    raise exception 'A decisão atravessou a oficina.';
+   exception when insufficient_privilege or no_data_found then null;end;
+   if choice='retornar' then
+    begin
+     perform public.rm_authorize_online_stage_approval_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+      pg_temp.mc_context(office),cell,project,allocation,protocol,args||'{"p_observacao":" "}'::jsonb);
+     raise exception 'Retorno sem motivo aceito.';
+    exception when invalid_parameter_value then null;end;
+   end if;
+   perform public.rm_authorize_online_stage_approval_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+    pg_temp.mc_context(office),cell,project,allocation,protocol,args);
+   set local role authenticated;
+   receipt:=public.rm_mobile_workshop_mutate_v1(protocol,operation,args,repeat(office::text,64));
+   reset role;
+   perform pg_temp.mc_check(receipt->>'novo_status_etapa'=expected and receipt->>'acao'=choice
+    and receipt->>'aprovacao_etapa_id'=stage::text and receipt->'confirmacao'->>'operador_id'=actor::text
+    and receipt->'confirmacao'->>'oficina_id'=pg_temp.mc_id(office)::text,'recibo confirma ação, etapa, autoria e oficina');
+
+   perform public.rm_authorize_online_stage_approval_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+    pg_temp.mc_context(office),cell,project,allocation,protocol,args);
+   set local role authenticated;
+   retry:=public.rm_mobile_workshop_mutate_v1(protocol,operation,args,repeat(office::text,64));
+   reset role;
+   perform pg_temp.mc_check(retry=receipt||'{"idempotent_replay":true}'::jsonb,'decisão registrada aceita a mesma retentativa');
+   begin
+    perform public.rm_authorize_online_stage_approval_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+     pg_temp.mc_context(office),cell,project,allocation,gen_random_uuid(),args);
+    raise exception 'A decisão pôde ser registrada novamente com outro protocolo.';
+   exception when sqlstate 'PT412' then null;end;
+   snapshot:=public.rm_online_stage_approvals_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),repeat(office::text,64),
+    pg_temp.mc_context(office),cell,project);
+   perform pg_temp.mc_check((snapshot->>'available')::boolean=(office=1)
+    and jsonb_array_length(snapshot->'history')=step
+    and snapshot->'history'->0->>'author'='Operador local '||office,
+    'histórico e autoria permanecem disponíveis após a decisão, inclusive em alocação oculta');
+   perform pg_temp.mc_check((select count(*) from public.rm_logs_aprovacao l where l.projeto_id=project and l.celula_id=cell)=step,
+    'a escrita do Android deixa histórico único para o portal');
+  end loop;
+ end loop;
+end
+$approval_contract$;
+select 'PASS: browser stage approvals use the Android decisions, history and exact retries' result;
+rollback to savepoint approval_contract;
+release savepoint approval_contract;
+
 savepoint execution_contract;
 insert into auth.users(id) values(pg_temp.mc_id(18));
 insert into public.rm_users(id,auth_user_id,nome,perfil,status)

@@ -6,10 +6,12 @@ import { OPERATION_COOKIE, OPERATION_DEVICE_COOKIE, OPERATION_LOGIN_PATH, operat
   readOperationCredentials, readOperationText, readOperatorCredentials, type OperationSelection } from './policy';
 import { loadBrowserCellStatus, loadBrowserCellStatusRequirements, operationService, submitBrowserCellStatus,
   loadBrowserProjectExecution, submitBrowserProjectComment, submitBrowserProjectExecution, submitBrowserProjectPhoto,
+  loadBrowserStageApprovals, submitBrowserStageApproval,
   type BrowserOperationResult } from './session';
 import { commentSubmission, projectActivityPath } from './project-activity';
 import { cellStatusSubmission, type CellStatusSubmission } from './cell-status';
 import { executionPath, executionSubmission, type ExecutionPath, type ExecutionSubmission } from './project-execution';
+import { stageApprovalSubmission, type StageApprovalSubmission } from './stage-approvals';
 
 function publicOrigin() {
   try {
@@ -119,6 +121,30 @@ export async function switchOperationOperator(request: Request, envelope?: strin
 
 const submissionStatus = { ok: 200, session: 401, forbidden: 403, invalid: 422, changed: 412, conflict: 409, unavailable: 503 };
 const projectActionStatus = { ...submissionStatus, missing: 404 };
+
+export async function readOperationStageApprovals(selection: { cellId: string; projectId: string }) {
+  const path = projectActivityPath.safeParse(selection);
+  const result = path.success ? await loadBrowserStageApprovals(path.data) : { status: 'missing' as const };
+  const outcome = result.status === 'ok' ? { status: result.status, entry: result.data } : { status: result.status };
+  return NextResponse.json(outcome, { status: projectActionStatus[outcome.status], headers: SSO_HEADERS });
+}
+
+export async function submitOperationStageApproval(request: Request, selection: { cellId: string; projectId: string }) {
+  const origin = publicOrigin();
+  if (!origin || !fixedOriginPost(request, origin)) return denied();
+  const path = projectActivityPath.safeParse(selection);
+  if (!path.success) return NextResponse.json({ status: 'missing' }, { status: 404, headers: SSO_HEADERS });
+  const body = await readOperationText(request, /^application\/json(?:\s*;|$)/i, 131_072);
+  let input: StageApprovalSubmission;
+  try {
+    input = stageApprovalSubmission.parse(JSON.parse(body ?? 'null'));
+  } catch {
+    return NextResponse.json({ status: 'invalid' }, { status: 422, headers: SSO_HEADERS });
+  }
+  const result = await submitBrowserStageApproval(path.data, input);
+  const outcome = result.status === 'ok' ? result.data : { status: result.status };
+  return NextResponse.json(outcome, { status: projectActionStatus[outcome.status], headers: SSO_HEADERS });
+}
 
 export async function readOperationExecution(selection: ExecutionPath) {
   const path = executionPath.safeParse(selection);

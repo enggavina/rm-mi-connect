@@ -15,10 +15,11 @@ import { operationCellCatalogPage, type OperationCell } from './browser-catalog'
 import { approvalsTimeline, commentTarget, commentTimeline, confirmedComment, issueCommentProof, matchesCommentProof,
   type CommentSubmission } from './project-activity';
 import { cellStatusRequirements, confirmsCellStatus, issueStatusProof, readStatusProof, type CellStatusSubmission } from './cell-status';
-import { operationProjectInformation, operationProjectSummary, projectText, readProjectContext } from './project-information';
+import { operationFormCounts, operationProjectInformation, operationProjectSummary, projectText, readProjectContext } from './project-information';
 import { projectDocuments, projectGallery, requiredProjectPhotoSlots, type GalleryType } from './project-library';
 import { browserPhotoUpload, confirmedBrowserPhoto, issuePhotoProof, openPhotoProof, readBrowserPhotoRequest } from './browser-photo';
 import { confirmedExecution, executionEntry, matchesExecutionProof, type ExecutionPath, type ExecutionSubmission } from './project-execution';
+import { confirmedStageApproval, readStageApprovalProof, stageApprovalEntry, type StageApprovalSubmission } from './stage-approvals';
 
 function operationClient(privileged = false, token?: string) {
   const url = required('SUPABASE_URL');
@@ -178,17 +179,47 @@ export async function loadBrowserProjectApprovals(path: ActivityPath) {
   });
 }
 
+export function loadBrowserStageApprovals(path: ActivityPath) {
+  return readBrowserOperation(async scope => {
+    const target = allocationScope(scope, path.cellId.toLowerCase(), path.projectId.toLowerCase());
+    const { data, error } = await operationClient(true).rpc('rm_online_stage_approvals_v1', {
+      ...scope, p_cell_id: target.cell, p_project_id: target.project,
+    });
+    if (error) checkCatalogError(error);
+    return data === null ? null : stageApprovalEntry(data, target);
+  });
+}
+
+export function submitBrowserStageApproval(path: ActivityPath, input: StageApprovalSubmission) {
+  return readBrowserOperation(async (scope, token) => {
+    const target = allocationScope(scope, path.cellId.toLowerCase(), path.projectId.toLowerCase());
+    const proof = readStageApprovalProof(input, target);
+    if (!proof) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    const reply = await sendWorkshopMutation(scope, token, input.protocol, 'rm_transition_stage_approval_v1', {
+      p_aprovacao_etapa_id: proof.stage, p_acao: input.action, p_observacao: input.note,
+    }, { cell: target.cell, project: target.project, allocation: proof.allocation });
+    if (reply.error?.code === 'P0002' || reply.error?.code === 'PT410') return null;
+    if (reply.error?.code === 'PT412') return { status: 'changed' as const };
+    if (reply.error?.code === 'PT409' || reply.error?.code === '23505') return { status: 'conflict' as const };
+    if (reply.error?.code === '22023') return { status: 'invalid' as const };
+    if (reply.error) checkCatalogError(reply.error);
+    const receipt = confirmedStageApproval(reply.data, input, target.project);
+    if (!receipt) throw new WorkshopContextError('WORKSHOP_UNAVAILABLE');
+    return { status: 'ok' as const, receipt };
+  });
+}
+
 export function loadBrowserProjectSummary(path: ActivityPath) {
   return readBrowserOperation(async scope => {
-    const [detail, gallery] = await Promise.all([
-      readProjectSection(scope, path, 'project'), readProjectSection(scope, path, 'gallery').catch(error => {
-        if (error instanceof WorkshopContextError && error.status === 503) return null;
-        throw error;
-      }),
-    ]);
+    const optional = (error: unknown) => {
+      if (error instanceof WorkshopContextError && error.status === 503) return null;
+      throw error;
+    };
+    const [detail, gallery, forms] = await Promise.all([readProjectSection(scope, path, 'project'),
+      readProjectSection(scope, path, 'gallery').catch(optional), readProjectSection(scope, path, 'forms').catch(optional)]);
     if (!detail) return null;
     const photos = gallery ? projectGallery(gallery) : null;
-    return { ...operationProjectSummary(detail),
+    return { ...operationProjectSummary(detail), ...(forms ? operationFormCounts(forms) : { revisions: null }),
       photoProgress: photos && { required: photos.required, confirmed: photos.confirmed, total: photos.photos.length } };
   });
 }
@@ -409,9 +440,13 @@ export async function sendNativeWorkshopMutation(token: string, operatorToken: s
 }
 
 async function sendWorkshopMutation(scope: OperationScope, token: string, submission: string,
-  operation: string, payload: Record<string, unknown>) {
+  operation: string, payload: Record<string, unknown>, approval?: { cell: string; project: string; allocation: string }) {
   const input = { p_client_submission_id: submission, p_rpc_name: operation, p_params: payload, p_operator_token: scope.p_operator_token };
-  const permit = await operationClient(true).rpc('rm_authorize_mobile_workshop_mutation_v1', { ...scope, ...input });
+  const authority = operationClient(true);
+  const permit = approval ? await authority.rpc('rm_authorize_online_stage_approval_v1', {
+    ...scope, p_client_submission_id: submission, p_params: payload,
+    p_cell_id: approval.cell, p_project_id: approval.project, p_allocation_id: approval.allocation,
+  }) : await authority.rpc('rm_authorize_mobile_workshop_mutation_v1', { ...scope, ...input });
   if (permit.error) return permit;
   const receipt = await operationClient(false, token).rpc('rm_mobile_workshop_mutate_v1', input);
   const { workshop, principals } = scope.p_workshop_context;

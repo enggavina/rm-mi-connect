@@ -68,6 +68,7 @@ export function readProjectContext(detail: OperationProjectDetail) {
 
 export function operationProjectSummary(detail: OperationProjectDetail) {
   const { project, allocation, title, cell, cellId, projectId, client, description, typeName } = readProjectContext(detail);
+  const approvals = detail.tables.rm_aprovacoes_etapas ?? [];
   return { title, cell, cellId, projectId, allocationId: allocation.id, status: cellStatus(allocation.status),
     equipment: description || projectText(project.nome) || typeName || 'Equipamento',
     client: client || 'Cliente não informado',
@@ -76,7 +77,18 @@ export function operationProjectSummary(detail: OperationProjectDetail) {
       ? projectText(allocation.motivo_bloqueio) || 'Execução bloqueada pelo planejamento. A consulta continua disponível.'
       : undefined,
     formCount: new Set(Array.isArray(allocation.forms_ids) ? allocation.forms_ids : []).size,
+    approvedStages: approvals.filter(stage => stage.status === 'aprovado').length,
+    pendingStages: approvals.filter(stage => !stage.status || stage.status === 'nulo').length,
   };
+}
+
+export function operationFormCounts(detail: OperationProjectDetail) {
+  const allocation = detail.tables.rm_celulas_projeto?.[0];
+  const linked = new Set(Array.isArray(allocation?.forms_ids) ? allocation.forms_ids : []);
+  const visible = new Set(detail.tables.rm_forms?.filter(row => linked.has(row.id)).map(row => row.id));
+  const revisions = detail.tables.rm_registros_formulario?.filter(row => row.status === 'direcionado'
+    && typeof row.form_id === 'string' && visible.has(row.form_id) && row.projeto_id === detail.project_id && row.celula_id === detail.cell_id).length;
+  return { formCount: visible.size, revisions: revisions ?? 0 };
 }
 
 export function operationProjectInformation(detail: OperationProjectDetail) {

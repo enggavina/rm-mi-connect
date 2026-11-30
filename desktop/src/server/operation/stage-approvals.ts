@@ -1,0 +1,62 @@
+import { z } from 'zod';
+import { cellStatuses } from '../web/cell-statuses';
+import { openSso, sealSso } from '../web/sso-crypto';
+import { projectAllocationBinding } from './project-activity';
+
+const action = z.enum(['liberar', 'retornar', 'aprovar']);
+const stageStatus = z.enum(['nulo', 'aprovado', 'reprovado']);
+const status = z.enum(cellStatuses);
+const date = z.iso.datetime({ offset: true });
+const stage = z.object({
+  id: z.uuid(), trigger: status.nullable(), status: stageStatus.nullable(),
+  destination: z.string().nullable(), decidedBy: z.string().nullable(), decidedAt: date.nullable(), actions: z.array(action).max(2),
+});
+const snapshot = z.object({
+  workshopId: z.uuid(), operatorId: z.uuid(), projectId: z.uuid(), cellId: z.uuid(), allocationId: z.uuid(),
+  number: z.string().nullable(), cell: z.string(), cellStatus: status.nullable(), available: z.boolean(),
+  stages: z.array(stage), history: z.array(z.object({ id: z.uuid(), status: stageStatus, at: date, author: z.string().nullable() })),
+});
+
+export const stageApprovalSubmission = z.object({
+  stageId: z.uuid(), action, protocol: z.uuidv4(), proof: z.string().min(1).max(2048),
+  note: z.string().trim().min(1).max(10_000).refine(value => !value.includes('\u0000')).nullable(),
+}).strict().refine(value => value.action !== 'retornar' || value.note !== null);
+export type StageApprovalSubmission = z.infer<typeof stageApprovalSubmission>;
+
+const binding = projectAllocationBinding.extend({ stage: z.uuid(), actions: z.array(action).min(1).max(2) });
+type Target = Omit<z.infer<typeof projectAllocationBinding>, 'allocation'>;
+
+export function stageApprovalEntry(value: unknown, target: Target) {
+  const parsed = snapshot.parse(value);
+  if (parsed.workshopId !== target.workshop || parsed.operatorId !== target.operator
+    || parsed.projectId !== target.project || parsed.cellId !== target.cell) return null;
+  return {
+    cell: parsed.cell, cellStatus: parsed.cellStatus, available: parsed.available, operatorId: parsed.operatorId,
+    title: parsed.number ? `OS ${parsed.number}` : 'Projeto em recebimento',
+    stages: parsed.stages.map(item => ({ ...item, proof: item.actions.length && parsed.available
+      ? sealSso(binding.parse({ ...target, allocation: parsed.allocationId, stage: item.id, actions: item.actions }), 'operation-approval') : null,
+    })),
+    history: parsed.history,
+  };
+}
+export type StageApprovalEntry = NonNullable<ReturnType<typeof stageApprovalEntry>>;
+
+export function readStageApprovalProof(input: StageApprovalSubmission, target: Target) {
+  try {
+    const proof = binding.parse(openSso(input.proof, 'operation-approval'));
+    return (Object.keys(target) as (keyof Target)[]).every(key => target[key] === proof[key])
+      && proof.stage === input.stageId.toLowerCase() && proof.actions.includes(input.action) ? proof : null;
+  } catch {
+    return null;
+  }
+}
+
+const receipt = z.object({ aprovacao_etapa_id: z.uuid(), projeto_id: z.uuid(), acao: action, novo_status_etapa: z.enum(['aprovado', 'reprovado']) });
+
+export function confirmedStageApproval(value: unknown, expected: StageApprovalSubmission, project: string) {
+  const result = receipt.safeParse(value);
+  if (!result.success || result.data.projeto_id !== project || result.data.aprovacao_etapa_id !== expected.stageId.toLowerCase()
+    || result.data.acao !== expected.action || result.data.novo_status_etapa !== (expected.action === 'retornar' ? 'reprovado' : 'aprovado')) return null;
+  return { protocol: expected.protocol, stageId: result.data.aprovacao_etapa_id, status: result.data.novo_status_etapa, action: result.data.acao };
+}
+export type StageApprovalReceipt = NonNullable<ReturnType<typeof confirmedStageApproval>>;

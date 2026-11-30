@@ -236,6 +236,7 @@ a.card:hover { border-color: var(--red); }
 .activityRows { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .activityRows > li { border-top: 1px solid var(--line); padding-top: 8px; }
 .executionFeedback { scroll-margin-top: 88px; }
+.approvalForm { display: grid; gap: 12px; }
 .informationToggle { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; list-style: none; }
 .informationToggle::-webkit-details-marker { display: none; }
 .informationToggle > span { display: grid; gap: 4px; }
