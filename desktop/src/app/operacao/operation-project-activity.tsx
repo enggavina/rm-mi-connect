@@ -13,9 +13,14 @@ export function OperationPhotoPreview({ endpoint, label, actionLabel = `Ampliar 
   endpoint: string; label: string; actionLabel?: string; frontal?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const thumbnailImage = useRef<HTMLImageElement>(null);
   const [thumbnail, setThumbnail] = useState<'loading' | 'ready' | 'missing'>('loading');
   const [open, setOpen] = useState(false);
   const [original, setOriginal] = useState<'loading' | 'ready' | 'missing'>('loading');
+  useEffect(() => {
+    const image = thumbnailImage.current;
+    if (image?.complete) setThumbnail(image.naturalWidth ? 'ready' : 'missing');
+  }, [endpoint]);
   return <div className={s.photoBlock}>
     {thumbnail === 'missing' ? <>
       <p className={s.muted}>{frontal ? 'Foto frontal não disponível neste projeto.' : 'Miniatura indisponível.'}</p>
@@ -27,9 +32,10 @@ export function OperationPhotoPreview({ endpoint, label, actionLabel = `Ampliar 
           setOpen(true);
           dialog.current?.showModal();
         }}>
-        <img src={endpoint} alt={label} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+        <img ref={thumbnailImage} src={endpoint} alt={label} loading="lazy" decoding="async" referrerPolicy="no-referrer"
           onLoad={() => setThumbnail('ready')} onError={() => setThumbnail('missing')} />
       </button>
+      {!frontal && thumbnail === 'loading' && <p className={s.muted} role="status">Carregando miniatura…</p>}
       {frontal && thumbnail === 'ready' && <p className={s.muted}>Toque na foto frontal para ampliar.</p>}
     </>}
     <dialog ref={dialog} aria-label={label} className={s.photoDialog} onClose={() => setOpen(false)}>

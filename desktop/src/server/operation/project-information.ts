@@ -68,9 +68,7 @@ export function readProjectContext(detail: OperationProjectDetail) {
 
 export function operationProjectSummary(detail: OperationProjectDetail) {
   const { project, allocation, title, cell, cellId, projectId, client, description, typeName } = readProjectContext(detail);
-  const stages = detail.tables.rm_aprovacoes_etapas?.filter(stage => stage.ativo !== false && stage.projeto_id === projectId
-    && stage.celula_origem_id === cellId && (!stage.celula_projeto_id || stage.celula_projeto_id === allocation.id)) ?? [];
-  return { title, cell, cellId, projectId, allocationId: allocation.id, status: cellStatus(allocation.status),
+  return { title, cell, cellId, projectId, status: cellStatus(allocation.status),
     equipment: description || projectText(project.nome) || typeName || 'Equipamento',
     client: client || 'Cliente não informado',
     scope: projectText(project.escopo_abreviado) || projectText(allocation.escopo_abreviado),
@@ -78,8 +76,6 @@ export function operationProjectSummary(detail: OperationProjectDetail) {
       ? projectText(allocation.motivo_bloqueio) || 'Execução bloqueada pelo planejamento. A consulta continua disponível.'
       : undefined,
     formCount: new Set(Array.isArray(allocation.forms_ids) ? allocation.forms_ids : []).size,
-    approved: stages.filter(stage => stage.status === 'aprovado').length,
-    awaitingApproval: stages.filter(stage => !stage.status || stage.status === 'nulo').length,
   };
 }
 
