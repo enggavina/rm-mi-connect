@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { ReportFormTableCell, ReportQuestions } from '@/server/reports/authoring';
+import { reportFormCalculations, type ReportCalculatedTableCell, type ReportFormTableCell, type ReportQuestions } from '@/server/reports/authoring';
 import { maxReportTableColumns, maxReportTableRows } from '@/server/reports/definition';
 import s from './report-designer.module.css';
 
@@ -14,6 +14,7 @@ export function ReportFormTableEditor({ columns, rows, questions, onChange }: {
   const [columnIndex, setColumnIndex] = useState(0);
   const [rowIndex, setRowIndex] = useState(0);
   const cell = rows[rowIndex]?.[columnIndex];
+  const calculation = typeof cell === 'object' && 'calculation' in cell ? cell : undefined;
 
   function updateCell(value: ReportFormTableCell) {
     onChange(columns, rows.map((row, index) => index === rowIndex
@@ -26,6 +27,14 @@ export function ReportFormTableEditor({ columns, rows, questions, onChange }: {
     [next[rowIndex], next[target]] = [next[target], next[rowIndex]];
     onChange(columns, next);
     setRowIndex(target);
+  }
+
+  function changeOrigin(origin: string) {
+    if (origin === 'fixed') return updateCell('');
+    if (origin === 'question') return updateCell({ questionId: '' });
+    if (!Object.hasOwn(reportFormCalculations, origin)) return;
+    const kind = origin as ReportCalculatedTableCell['calculation'];
+    updateCell({ calculation: kind, questionIds: reportFormCalculations[kind].inputs.map(() => '') });
   }
 
   return <fieldset className={s.checklistRows}>
@@ -51,18 +60,27 @@ export function ReportFormTableEditor({ columns, rows, questions, onChange }: {
           {index + 1}{typeof row[0] === 'string' && row[0] ? `. ${row[0].slice(0, 80)}` : ''}
         </option>)}
       </select></label>
-      <label>Origem da célula<select value={typeof cell === 'string' ? 'fixed' : 'question'}
-        onChange={event => updateCell(event.target.value === 'fixed' ? '' : { questionId: '' })}>
+      <label>Origem da célula<select value={typeof cell === 'string' ? 'fixed' : calculation?.calculation ?? 'question'}
+        onChange={event => changeOrigin(event.target.value)}>
         <option value="fixed">Texto fixo</option><option value="question">Resposta do formulário</option>
+        {Object.entries(reportFormCalculations).map(([kind, spec]) => <option key={kind} value={kind}>{spec.label}</option>)}
       </select></label>
       {typeof cell === 'string' ? <label>Texto da célula<input value={cell} maxLength={8000}
         onChange={event => updateCell(event.target.value)} /></label> : <>
-        <label>Pergunta da célula<select value={cell.questionId} onChange={event => updateCell({ ...cell, questionId: event.target.value })}>
-          <option value="">Selecione</option>
-          {questions.map(question => <option key={question.id} value={question.id}>{question.name}</option>)}
-        </select></label>
+        {'calculation' in cell ? reportFormCalculations[cell.calculation].inputs.map((source, slot) =>
+          <label key={source.label}>{source.label}<select value={cell.questionIds[slot]} onChange={event =>
+            updateCell({ ...cell, questionIds: cell.questionIds.map((id, index) => index === slot ? event.target.value : id) })}>
+            <option value="">Selecione</option>
+            {questions.filter(question => question.unit === source.unit && ['numero', 'texto_curto'].includes(question.type))
+              .map(question => <option key={question.id} value={question.id}>{question.name}</option>)}
+          </select></label>) :
+          <label>Pergunta da célula<select value={cell.questionId} onChange={event => updateCell({ ...cell, questionId: event.target.value })}>
+            <option value="">Selecione</option>
+            {questions.map(question => <option key={question.id} value={question.id}>{question.name}</option>)}
+          </select></label>}
         <label className={s.checkbox}><input type="checkbox" checked={cell.required !== false}
-          onChange={event => updateCell({ ...cell, required: event.target.checked })} /> Resposta obrigatória nesta célula</label>
+          onChange={event => updateCell({ ...cell, required: event.target.checked })} />
+          {calculation ? 'Resultado obrigatório nesta célula' : 'Resposta obrigatória nesta célula'}</label>
       </>}
       <div className={s.checklistActions}>
         <button type="button" className="button small secondary" disabled={rowIndex === 0} onClick={() => moveRow(-1)}>Subir linha</button>

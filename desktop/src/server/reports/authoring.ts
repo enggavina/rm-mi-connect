@@ -22,10 +22,32 @@ const checklistRow = z.object({
 
 export type ReportChecklistRow = z.infer<typeof checklistRow>;
 
+const equipmentTemperature = { label: 'Temperatura do equipamento', unit: 'ceusus' } as const;
+export const reportFormCalculations = {
+  insulationAt40C: { label: 'Resistência de isolamento a 40 °C', inputs: [
+    equipmentTemperature, { label: 'Leitura de isolamento', unit: 'mega_ohms' },
+  ] },
+  copperAt25C: { label: 'Resistência ôhmica do cobre a 25 °C', inputs: [
+    equipmentTemperature, { label: 'Leitura de resistência', unit: 'mili_ohms' },
+  ] },
+  copperImbalanceAt25C: { label: 'Desequilíbrio ôhmico do cobre a 25 °C', inputs: [
+    equipmentTemperature, { label: 'Primeira leitura de resistência', unit: 'mili_ohms' },
+    { label: 'Segunda leitura de resistência', unit: 'mili_ohms' },
+    { label: 'Terceira leitura de resistência', unit: 'mili_ohms' },
+  ] },
+} as const;
+
+const calculatedCell = z.object({
+  calculation: z.enum(['insulationAt40C', 'copperAt25C', 'copperImbalanceAt25C']),
+  questionIds: measurementQuestions.max(4),
+  required: z.boolean().optional(),
+}).strict().refine(cell => cell.questionIds.length === reportFormCalculations[cell.calculation].inputs.length);
+export type ReportCalculatedTableCell = z.infer<typeof calculatedCell>;
+
 const formTableCell = z.union([z.string().max(8000), z.object({
   questionId: uuid.toLowerCase(),
   required: z.boolean().optional(),
-}).strict()]);
+}).strict(), calculatedCell]);
 const formTableRows = z.array(z.array(formTableCell).min(1).max(maxReportTableColumns)).min(1).max(maxReportTableRows)
   .refine(rows => rows.every(row => row.length === rows[0].length)
     && rows.some(row => row.some(cell => typeof cell !== 'string')));
@@ -115,7 +137,7 @@ export const reportSourcesSchema = z.object({
   types: z.array(item), cells: z.array(item),
   forms: z.array(z.object({ cell_id: uuid, cell_name: z.string(), form_id: uuid, form_title: z.string(), version, created_at: z.string() })),
 });
-export const reportQuestionsSchema = z.array(item.extend({ type: z.string() }));
+export const reportQuestionsSchema = z.array(item.extend({ type: z.string(), unit: z.string().nullable().optional() }));
 export const reportTemplateSummarySchema = z.object({ id: uuid, title, category: reportCategorySchema,
   updated_at: z.string(), revision, latest_version: version.nullable() });
 export const reportTemplateDetailSchema = reportTemplateSummarySchema.omit({ latest_version: true }).extend({

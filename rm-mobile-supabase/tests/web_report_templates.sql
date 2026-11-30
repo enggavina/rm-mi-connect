@@ -36,6 +36,13 @@ insert into public.rm_questoes(id,form_id,enunciado,tipo) values(pg_temp.report_
   (pg_temp.report_id(24),pg_temp.report_id(26),'Medição','numero'),
   (pg_temp.report_id(25),pg_temp.report_id(22),'Segunda medição','numero'),
   (pg_temp.report_id(27),pg_temp.report_id(22),'Foto de teste','foto');
+insert into public.rm_questoes(id,form_id,enunciado,tipo,dimensoes) values
+  (pg_temp.report_id(210),pg_temp.report_id(22),'Temperatura','texto_curto','ceusus'),
+  (pg_temp.report_id(211),pg_temp.report_id(22),'Isolamento','numero','mega_ohms'),
+  (pg_temp.report_id(212),pg_temp.report_id(22),'Leitura A','numero','mili_ohms'),
+  (pg_temp.report_id(213),pg_temp.report_id(22),'Leitura B','numero','mili_ohms'),
+  (pg_temp.report_id(214),pg_temp.report_id(22),'Leitura C','numero','mili_ohms'),
+  (pg_temp.report_id(215),pg_temp.report_id(26),'Isolamento de outra versão','numero','mega_ohms');
 insert into public.rm_projetos(id,numero,tipo_equipamento_id) values
   (pg_temp.report_id(30),'LOCAL-01',pg_temp.report_id(21)),(pg_temp.report_id(31),'LOCAL-02',pg_temp.report_id(21));
 insert into public.rm_registros_formulario(id,projeto_id,celula_id,form_id,status,preenchido,revisado,data_revisao,data_conclusao) values
@@ -62,6 +69,7 @@ declare
   first_id uuid:=pg_temp.report_id(40);second_id uuid:=pg_temp.report_id(41);
   type_id uuid:=pg_temp.report_id(21);draft jsonb;
   created jsonb;response jsonb;bad jsonb;assignment jsonb;photo_request jsonb;table_source jsonb;checklist_source jsonb;form_table_source jsonb;
+  calculated_rows jsonb;
 begin
   draft:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"medicao"}]]}}'::jsonb,
     'bindings',jsonb_build_array(jsonb_build_object('field','medicao','kind','answer','required',true,
@@ -127,6 +135,22 @@ begin
     jsonb_set(bad,'{bindings,0,formRows}','[["texto fixo"]]'::jsonb))),'22023');
   perform pg_temp.report_deny(format('select pg_temp.report_call(2,''create'',%L)',created||jsonb_build_object('id',pg_temp.report_id(48),
     'draft',bad)),'42501');
+  calculated_rows:=jsonb_build_array(jsonb_build_array('Isolamento',jsonb_build_object('calculation','insulationAt40C',
+    'questionIds',jsonb_build_array(pg_temp.report_id(210),pg_temp.report_id(211)))),
+    jsonb_build_array('Desequilíbrio',jsonb_build_object('calculation','copperImbalanceAt25C','required',false,
+    'questionIds',jsonb_build_array(pg_temp.report_id(210),pg_temp.report_id(212),pg_temp.report_id(213),pg_temp.report_id(214)))));
+  bad:=jsonb_set(draft,'{bindings,0}',(table_source-'questionIds')||jsonb_build_object('formRows',calculated_rows));
+  perform pg_temp.report_call(1,'create',created||jsonb_build_object('id',pg_temp.report_id(216),'draft',bad));
+  perform pg_temp.report_check(pg_temp.report_call(1,'detail',jsonb_build_object('id',pg_temp.report_id(216)))
+    ->'draft'->'bindings'->0->'formRows'=calculated_rows,'the authored calculation preserves its input order');
+  perform pg_temp.report_check(pg_temp.report_call(1,'questions',jsonb_build_object('cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22)))
+    @> jsonb_build_array(jsonb_build_object('id',pg_temp.report_id(210),'unit','ceusus')),'the question catalog includes units for calculation inputs');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('id',pg_temp.report_id(216),
+    'revision',1,'draft',jsonb_set(bad,'{bindings,0,formRows,0,1,questionIds,1}',to_jsonb(pg_temp.report_id(215))))),'42501');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('id',pg_temp.report_id(216),
+    'revision',1,'draft',jsonb_set(bad,'{bindings,0,formRows,0,1,questionIds,1}',to_jsonb(pg_temp.report_id(212))))),'42501');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('id',pg_temp.report_id(216),
+    'revision',1,'draft',jsonb_set(bad,'{bindings,0,formRows,1,1,questionIds,3}',to_jsonb(pg_temp.report_id(213))))),'22023');
   response:=pg_temp.report_call(1,'publish',jsonb_build_object('id',first_id,'revision',1));
   perform pg_temp.report_check(response->>'version'='1','first publication');
   perform pg_temp.report_check(response=pg_temp.report_call(1,'publish',jsonb_build_object('id',first_id,'revision',1)),'publication replay');

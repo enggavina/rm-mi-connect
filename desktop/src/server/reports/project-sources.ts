@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import type { questionDimensions } from '../web/form-template-policy';
-import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportProjectFields, type ReportBinding, type ReportFormTableCell } from './authoring';
+import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportFormCalculations, reportProjectFields,
+  type ReportBinding, type ReportCalculatedTableCell, type ReportFormTableCell } from './authoring';
 import { prepareReport } from './pdf';
 import type { ReportValue } from './definition';
 
@@ -154,13 +155,64 @@ function measurementUnit(answer: Answer) {
   return measurementSymbols.get(unit) ?? unit;
 }
 
+function decimalInUnit(answer: Answer | undefined, unit: string) {
+  if (!answer || answer.unit !== unit || !['numero', 'texto_curto'].includes(answer.type ?? '')) return null;
+  const value = answerValue(answer);
+  const parsed = /^([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/u.exec(String(value));
+  if (!parsed || (parsed[2] && parsed[2].normalize('NFC') !== measurementUnit(answer))) return null;
+  const number = Number(parsed[1].replace(',', '.'));
+  return Number.isFinite(number) ? number : null;
+}
+
+function formatCalculation(value: number, digits: number, unit: string) {
+  if (!Number.isFinite(value) || value >= 1e21) return null;
+  const scale = 10 ** digits;
+  const scaled = value * scale;
+  const lower = Math.floor(scaled);
+  // Python's fixed-point format rounds an exact binary tie to the even digit.
+  const roundDown = scaled - lower === 0.5 && lower % 2 === 0 && Number.isInteger(value * 2 ** (digits + 1));
+  return `${(roundDown ? lower / scale : value).toFixed(digits)} ${unit}`;
+}
+
+function calculateTableValue(cell: ReportCalculatedTableCell, inputs: (Answer | undefined)[]) {
+  const { inputs: expected } = reportFormCalculations[cell.calculation];
+  const values = expected.map(({ unit }, index) => decimalInUnit(inputs[index], unit));
+  if (values.some(value => value === null)) return null;
+  const [temperature, ...readings] = values as number[];
+  if (readings.some(reading => reading < 0)) return null;
+
+  if (cell.calculation === 'insulationAt40C') {
+    const value = readings[0] * 2 ** ((temperature - 40) / 10);
+    if (!Number.isFinite(value)) return null;
+    const digits = Math.max(0, 4 - String(Math.trunc(value)).length);
+    return formatCalculation(value, digits, 'MΩ');
+  }
+  if (temperature <= -234.5) return null;
+  const corrected = readings.map(reading => reading * (234.5 + 25) / (234.5 + temperature));
+  if (cell.calculation === 'copperAt25C') return formatCalculation(corrected[0], 1, 'mΩ');
+  const minimum = Math.min(...corrected);
+  return minimum > 0 ? formatCalculation(100 * (Math.max(...corrected) / minimum - 1), 2, '%') : null;
+}
+
 function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap<string, Answer>, includeUnit: boolean) {
   const answers: Answer[] = [];
+  const calculationInputs = new Set<string>();
   let missing = 0;
   let required = 0;
   const values = rows.map(row => row.map(cell => {
     if (typeof cell === 'string') return cell;
     if (cell.required !== false) required++;
+    if ('calculation' in cell) {
+      const inputs = cell.questionIds.map(id => byQuestion.get(id));
+      for (const answer of inputs) {
+        if (!answer || calculationInputs.has(answer.id)) continue;
+        calculationInputs.add(answer.id);
+        answers.push(answer);
+      }
+      const value = calculateTableValue(cell, inputs);
+      if (value === null && cell.required !== false) missing++;
+      return value ?? '';
+    }
     const item = byQuestion.get(cell.questionId);
     const value = item ? answerValue(item) : null;
     if (!item || value === null) {

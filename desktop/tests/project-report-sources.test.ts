@@ -287,3 +287,51 @@ test('a lista de materiais mantém cada resposta opcional ou obrigatória em sua
     blueprint: { definition, bindings: [{ ...binding, formRows: invalid }] },
   }).success, false);
 });
+
+test('a tabela calcula correções com as medições do envio aprovado e conserva todas as fontes', () => {
+  const definition = starterReport('peritagem');
+  const block = definition.layout.schemas[0].find(item => item.name === 'ensaios')!;
+  block.head = ['Isolamento', 'Resistência', 'Desequilíbrio'];
+  const entry = (index: number, text: string, unit: string) => ({
+    id: id(index + 300), question_id: id(index), label: 'Questão', type: 'texto_curto', answer: text, items: [],
+    date: null, end_date: null, time: null, unit, updated_at: updated,
+  });
+  const answers = [entry(51, '20 °C', 'ceusus'), entry(52, '200,0 MΩ', 'mega_ohms'),
+    entry(53, '100', 'mili_ohms'), entry(54, '110', 'mili_ohms'), entry(55, '105', 'mili_ohms')];
+  const approved = { id: id(31), status: 'aprovado', updated_at: updated };
+  const record = { cell_id: id(3), form_id: id(4), cell_name: 'Testes Finais', form_name: 'Motores AC-BT',
+    questions: [], latest: approved, approved, answers };
+  const formRows = [[{ calculation: 'insulationAt40C', questionIds: [id(51), id(52)] },
+    { calculation: 'copperAt25C', questionIds: [id(51), id(53)] },
+    { calculation: 'copperImbalanceAt25C', questionIds: [id(51), id(53), id(54), id(55)] }]];
+  const binding = { kind: 'measurements', field: 'ensaios', required: true, cellId: id(3), formId: id(4), formRows };
+  const payload = { project, model: { id: id(2), title: 'Ensaios', version: 1, category: 'ensaios' },
+    blueprint: { definition, bindings: [binding] }, records: [record], photos: [] };
+  const sources = projectReportSourcesSchema.parse(payload);
+  const result = resolveProjectReport(sources, new Map());
+  assert.deepEqual(result.values.ensaios, [['50.00 MΩ', '102.0 mΩ', '10.00 %']]);
+  assert.equal(result.checks[0].state, 'ready');
+  const [reference] = result.references.ensaios;
+  assert.ok(reference.kind === 'form');
+  assert.equal(reference.id, approved.id);
+  assert.deepEqual(new Set(reference.answers.map(answer => answer.questionId)), new Set([51, 52, 53, 54, 55].map(id)));
+
+  const invalidInputs = resolveProjectReport({ ...sources, records: [{ ...record, answers: [answers[0],
+    entry(52, '200 mΩ', 'mega_ohms'), entry(53, '0', 'mili_ohms'), answers[3], answers[4]] }] }, new Map());
+  assert.deepEqual(invalidInputs.values.ensaios, [['', '0.0 mΩ', '']]);
+  assert.equal(invalidInputs.checks[0].state, 'blocked');
+  assert.match(invalidInputs.checks[0].message, /2 de 3 campos/);
+
+  const equal = resolveProjectReport({ ...sources, records: [{ ...record, answers: [entry(51, '25', 'ceusus'), answers[1],
+    ...[53, 54, 55].map(index => entry(index, '2.25', 'mili_ohms'))] }] }, new Map());
+  assert.deepEqual(equal.values.ensaios, [['70.71 MΩ', '2.2 mΩ', '0.00 %']]);
+  assert.notEqual(equal.digest, result.digest);
+  const withoutApproval = resolveProjectReport({ ...sources, records: [{ ...record, approved: null }] }, new Map());
+  assert.deepEqual(withoutApproval.values.ensaios, []);
+  assert.equal(withoutApproval.checks[0].state, 'blocked');
+  for (const questionIds of [[id(51)], [id(51), id(51)]]) {
+    const malformed = [[{ calculation: 'insulationAt40C', questionIds }, ...formRows[0].slice(1)]];
+    assert.equal(projectReportSourcesSchema.safeParse({ ...payload,
+      blueprint: { definition, bindings: [{ ...binding, formRows: malformed }] } }).success, false);
+  }
+});
