@@ -7,6 +7,7 @@ export const projectTabs: { id: string; label: string; capability: CorporateCapa
   { id: 'formularios', label: 'Formulários', capability: 'em.forms.read' },
   { id: 'fotos', label: 'Galeria de fotos', capability: 'em.photos.read' },
   { id: 'documentos', label: 'Documentos', capability: 'em.documents.read' },
+  { id: 'relatorios', label: 'Relatórios', capability: 'em.documents.read' },
   { id: 'comentarios', label: 'Comentários', capability: 'em.history.read' },
   { id: 'historico', label: 'Histórico', capability: 'em.history.read' },
 ];

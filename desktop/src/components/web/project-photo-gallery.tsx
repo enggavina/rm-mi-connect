@@ -30,7 +30,7 @@ export function ProjectPhotoGallery({ projectId, photos, canSelect, destination 
     {state.stale && <div className="notice">A foto foi alterada desde que esta página foi aberta. <a className="text-link" href={destination}>Recarregar fotos</a> para consultar a seleção atual.</div>}
     {state.unauthorized && <div className="notice">Confirme seu acesso antes de continuar. <a className="text-link" href="/login">Voltar ao acesso</a></div>}
     {state.busy && <p className="notice" role="status">Salvando seleção da foto…</p>}
-    <div className="photo-grid" data-project-editing={state.busy || state.uncertain ? '' : undefined}>{photos.map(photo => <article className="photo-card" key={photo.id} data-project-photo={photo.id} aria-busy={state.busy && attemptPhoto.current === photo.id}>
+    <div className="photo-grid" data-project-editing={state.busy || state.uncertain ? '' : undefined}>{photos.map(photo => <article className="photo-card" key={photo.id} id={`foto-${photo.id}`} data-project-photo={photo.id} aria-busy={state.busy && attemptPhoto.current === photo.id}>
       <Photo url={photo.foto_url} title={photo.titulo || 'Foto do equipamento'} />
       <div className="photo-caption"><Status value={photo.categoria_foto || ''} /><h3>{photo.titulo || 'Foto do equipamento'}</h3>
         <p>{photo.cellName}</p>{photo.legenda && <p style={{ marginTop: 8 }}>{photo.legenda}</p>}

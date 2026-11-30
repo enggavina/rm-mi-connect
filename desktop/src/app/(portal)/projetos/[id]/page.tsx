@@ -34,6 +34,8 @@ import { getProjectEquipmentType } from '@/server/web/project-equipment-type-dat
 import { projectEquipmentTypeDisplay } from '@/components/web/project-equipment-type-display';
 import { ProjectLiveUpdates } from '@/components/web/project-live-updates';
 import { projectLiveTab } from '@/shared/project-live';
+import { ProjectReportsPanel } from '@/components/web/reports/project-reports-panel';
+import { projectReportsEnabled } from '@/server/reports/project-report-data';
 import s from './project-detail.module.css';
 
 export default async function Projeto({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -41,7 +43,8 @@ export default async function Projeto({ params, searchParams }: { params: Promis
   const selection = query.selection === 'selected' ? 'selected' : 'all';
   const photoOrder = query.photo_order === 'selected' ? 'selected' : 'sequence';
   const session = await requireWebUser('em.projects.read');
-  const tabs = projectTabs.filter(item => hasWebCapability(session, item.capability));
+  const reportsEnabled = !!session.sso && projectReportsEnabled();
+  const tabs = projectTabs.filter(item => hasWebCapability(session, item.capability) && (item.id !== 'relatorios' || reportsEnabled));
   const tab = selectedProjectTab(query, tabs.map(item => item.id));
   const liveTab = projectLiveTab(tab);
   const data = await getProject(id, { photoPage: typeof query.page === 'string' ? query.page : undefined, selection, photoOrder, includeDossier: false, includeEquipment: false, liveTab });
@@ -157,6 +160,7 @@ export default async function Projeto({ params, searchParams }: { params: Promis
       <Pagination page={data.photoPage} pageSize={data.photoPageSize} total={data.photoTotal} base={`/projetos/${id}`} filters={{ tab: 'fotos', selection, photo_order: photoOrder }} />
     </>}
     {tab === 'documentos' && <ProjectDocumentsPanel projectId={id} projectVersion={project.updated_at} data={documentPage} filters={documentQuery.filters} error={documentError || undefined} canAdd={canEdit} closed={closed} />}
+    {tab === 'relatorios' && <ProjectReportsPanel projectId={id} canManage={session.profile.perfil === 'administrador' && hasWebCapability(session, 'em.form_templates.manage')} />}
     {tab === 'historico' && <ProjectAuditPanel projectId={id} kind="operations" data={operationalAudit} names={{ cells: data.cells, users: data.users, forms: data.forms }} />}
     {tab === 'comentarios' && <ProjectCommentsPanel projectId={id} projectVersion={project.updated_at} data={commentPage} filters={commentQuery.filters} error={commentError || undefined} cells={data.cells} allocations={data.allocations} canAdd={canEdit && hasWebCapability(session, 'em.planning.read')} closed={closed} />}
   </>;

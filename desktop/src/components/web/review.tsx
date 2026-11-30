@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { reviewForm } from '@/server/web/actions';
 import { Icon } from './icons';
 import { Photo } from './photo';
@@ -27,15 +27,19 @@ function AnswerValue({ answer, mediaOrigin }: { answer: ReviewAnswer; mediaOrigi
   </div>;
 }
 
-function AnswerSection({ section, selected, selecting, disabled, onSelect, mediaOrigin }: {
+function AnswerSection({ section, selected, selecting, disabled, onSelect, mediaOrigin, focusAnswer }: {
   section: RecordSection; selected: Set<string>; selecting: boolean; disabled: boolean;
-  onSelect: (id: string, checked: boolean) => void; mediaOrigin: string;
+  onSelect: (id: string, checked: boolean) => void; mediaOrigin: string; focusAnswer?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const focused = section.answers.some(answer => answer.id === focusAnswer);
+  const [open, setOpen] = useState(focused);
+  useEffect(() => {
+    if (focused) document.getElementById(`resposta-${focusAnswer}`)?.scrollIntoView({ block: 'center' });
+  }, [focused, focusAnswer]);
   const selectedCount = section.answers.filter(answer => selected.has(answer.id)).length;
-  return <details className="record-section" onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details className="record-section" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary><span>{section.title}</span><span className="panel-caption">{section.answers.length} respostas{selectedCount ? ` · ${selectedCount} para correção` : ''}<Icon name="chevron" size={15} /></span></summary>
-    {open && <>{section.description && <p className="form-note" style={{ padding: '0 22px' }}>{section.description}</p>}{section.answers.map(answer => <div className="answer-row" key={answer.id}>
+    {open && <>{section.description && <p className="form-note" style={{ padding: '0 22px' }}>{section.description}</p>}{section.answers.map(answer => <div className="answer-row" key={answer.id} id={`resposta-${answer.id}`}>
       <div className="answer-question"><h3>{answer.indice != null ? `${answer.indice}. ` : ''}{answer.label}</h3>
         {(answer.tag || answer.dimensoes) && <p className="form-note">{[answer.tag, answer.dimensoes].filter(Boolean).join(' · ')}</p>}
         {answer.historical && <p className="form-note">Histórico · somente consulta</p>}
@@ -47,8 +51,8 @@ function AnswerSection({ section, selected, selecting, disabled, onSelect, media
   </details>;
 }
 
-export function RecordReview({ recordId, version, sections, canReview, mediaOrigin }: {
-  recordId: string; version: string; sections: RecordSection[]; canReview: boolean; mediaOrigin: string;
+export function RecordReview({ recordId, version, sections, canReview, mediaOrigin, focusAnswer }: {
+  recordId: string; version: string; sections: RecordSection[]; canReview: boolean; mediaOrigin: string; focusAnswer?: string;
 }) {
   const [decision, setDecision] = useState<'' | 'approve' | 'return'>('');
   const [opinion, setOpinion] = useState(''); const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -95,7 +99,7 @@ export function RecordReview({ recordId, version, sections, canReview, mediaOrig
       </select></div></fieldset>
       {correctionsPending && <p className="form-note">Há respostas com correção pendente. A aprovação exige a conclusão dessas correções.</p>}
     </div>}
-    {sections.map(section => <AnswerSection key={section.id} section={section} selected={selected} selecting={enabled && decision === 'return'} disabled={locked} onSelect={selectAnswer} mediaOrigin={mediaOrigin} />)}
+    {sections.map(section => <AnswerSection key={section.id} section={section} selected={selected} selecting={enabled && decision === 'return'} disabled={locked} onSelect={selectAnswer} mediaOrigin={mediaOrigin} focusAnswer={focusAnswer} />)}
     {enabled && <form className="review-box" onSubmit={event => { event.preventDefault(); void submit(); }}>
       <h2>Confirmar revisão</h2>
       {error && <div role="alert" className="notice error">{error}</div>}

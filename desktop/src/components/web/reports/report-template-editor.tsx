@@ -11,7 +11,7 @@ import { sendReportCommand } from './report-catalog-client';
 import s from './report-designer.module.css';
 
 const tableFormats = {
-  measurements: { head: ['Medição', 'Valor', 'Avaliação'], widths: [50, 25, 25], photos: [] },
+  measurements: { head: ['Medição', 'Valor', 'Unidade'], widths: [50, 30, 20], photos: [] },
   gallery: { head: ['Registro e legenda', 'Imagem'], widths: [51, 49], photos: [1] },
   comparison: { head: ['Ponto e legendas', 'Antes', 'Depois'], widths: [42, 29, 29], photos: [1, 2] },
 };

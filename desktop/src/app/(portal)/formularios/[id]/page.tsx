@@ -9,7 +9,7 @@ import { Icon } from '@/components/web/icons';
 import { RecordReview } from '@/components/web/review';
 import { mayReview, recordSections } from '@/components/web/review-model';
 
-export default async function RegistroFormulario({ params }: { params: Promise<{ id: string }> }) {
+export default async function RegistroFormulario({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ resposta?: string | string[] }> }) {
   const { id } = await params;
   const session = await requireWebUser('em.forms.read');
   const data = await createWebData(session.client, session.sso?.capabilities, undefined, await readWorkshopOperations(session)).getRecord(id);
@@ -18,6 +18,8 @@ export default async function RegistroFormulario({ params }: { params: Promise<{
   const names = new Map(users.map(user => [user.id, user.nome]));
   const eligible = hasWebCapability(session, 'em.forms.review') && mayReview(record, session.profile);
   const sections = recordSections(answers, questions, items);
+  const { resposta } = await searchParams;
+  const focusAnswer = typeof resposta === 'string' && answers.some(answer => answer.id === resposta) ? resposta : undefined;
   const historicalCount = sections.flatMap(section => section.answers).filter(answer => answer.historical).length;
   const title = form?.titulo || form?.title || record.descricao || 'Registro de formulário';
   const projectLabel = project?.numero || record.numero_projeto_rm;
@@ -32,7 +34,7 @@ export default async function RegistroFormulario({ params }: { params: Promise<{
     {!!historicalCount && <div className="notice">{historicalCount} respostas históricas não têm uma questão atual vinculada. O conteúdo original permanece disponível para consulta.</div>}
     {!eligible && record.status === 'em_an_lise' && <div className="notice">A revisão está disponível ao avaliador designado ou a um administrador quando o formulário está preenchido.</div>}
     {record.status === 'direcionado' && <div className="notice">Este formulário está com a equipe para correção. Uma nova decisão ficará disponível quando as respostas forem reenviadas para análise.</div>}
-    {answers.length ? <RecordReview key={`${record.id}:${record.updated_at}`} recordId={record.id} version={record.updated_at} sections={sections} canReview={eligible} mediaOrigin={process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''} />
+    {answers.length ? <RecordReview key={`${record.id}:${record.updated_at}:${focusAnswer ?? ''}`} recordId={record.id} version={record.updated_at} sections={sections} canReview={eligible} focusAnswer={focusAnswer} mediaOrigin={process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''} />
       : <section className="panel"><Empty title="Nenhuma resposta disponível" detail="Este registro permanece disponível para consulta. A revisão exige respostas enviadas pela equipe." icon="clipboard" /></section>}
   </>;
 }

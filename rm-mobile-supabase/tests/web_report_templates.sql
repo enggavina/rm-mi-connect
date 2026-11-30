@@ -34,9 +34,21 @@ insert into public.rm_forms(id,titulo,celulas_ids) values(pg_temp.report_id(22),
   (pg_temp.report_id(26),'Outra versão local',array[pg_temp.report_id(20)]);
 insert into public.rm_questoes(id,form_id,enunciado,tipo) values(pg_temp.report_id(23),pg_temp.report_id(22),'Medição','numero'),
   (pg_temp.report_id(24),pg_temp.report_id(26),'Medição','numero');
+insert into public.rm_projetos(id,numero,tipo_equipamento_id) values
+  (pg_temp.report_id(30),'LOCAL-01',pg_temp.report_id(21)),(pg_temp.report_id(31),'LOCAL-02',pg_temp.report_id(21));
+insert into public.rm_registros_formulario(id,projeto_id,celula_id,form_id,status,preenchido,revisado,data_revisao,data_conclusao) values
+  (pg_temp.report_id(32),pg_temp.report_id(30),pg_temp.report_id(20),pg_temp.report_id(22),'aprovado',true,true,clock_timestamp(),clock_timestamp()),
+  (pg_temp.report_id(33),pg_temp.report_id(31),pg_temp.report_id(20),pg_temp.report_id(22),'aprovado',true,true,clock_timestamp(),clock_timestamp()),
+  (pg_temp.report_id(34),pg_temp.report_id(30),pg_temp.report_id(20),pg_temp.report_id(26),'aprovado',true,true,clock_timestamp(),clock_timestamp()),
+  (pg_temp.report_id(35),pg_temp.report_id(30),pg_temp.report_id(20),pg_temp.report_id(22),'em_an_lise',true,false,null,clock_timestamp()+interval '1 minute');
+insert into public.rm_respostas(id,registro_formulario_id,questao_id,resposta) values
+  (pg_temp.report_id(60),pg_temp.report_id(32),pg_temp.report_id(23),'0');
+insert into public.rm_fotos(id,projeto_id,celula_id,titulo,foto_url,numero) values
+  (pg_temp.report_id(36),pg_temp.report_id(30),pg_temp.report_id(20),'Foto da OS','https://fixture.test/local-a.jpg',1),
+  (pg_temp.report_id(37),pg_temp.report_id(31),pg_temp.report_id(20),'Foto de outra OS','https://fixture.test/local-b.jpg',1);
 select rm_private.workshop_adopt_bma_roots_v1(
   '[{"id":"13900000-0000-4000-8000-000000000001","code":"BMA"},{"id":"13900000-0000-4000-8000-000000000002","code":"BRJ"},{"id":"13900000-0000-4000-8000-000000000003","code":"BBH"}]',
-  'c45f1ff7d60b695cfa708041e959489b7e05a02ace4bcdce1ff16c8b80d14db2',0,1);
+  'c45f1ff7d60b695cfa708041e959489b7e05a02ace4bcdce1ff16c8b80d14db2',2,1);
 select rm_private.workshop_catalog_adopt_bma_v1('f08dcd11906184bede3406fbd2acbc193f455334362d1915b8d25c86b61621ff',0,1,2);
 
 set local role authenticated;
@@ -47,11 +59,12 @@ do $$
 declare
   first_id uuid:=pg_temp.report_id(40);second_id uuid:=pg_temp.report_id(41);
   type_id uuid:=pg_temp.report_id(21);draft jsonb;
-  created jsonb;response jsonb;bad jsonb;assignment jsonb;
+  created jsonb;response jsonb;bad jsonb;assignment jsonb;photo_request jsonb;
 begin
   draft:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"medicao"}]]}}'::jsonb,
     'bindings',jsonb_build_array(jsonb_build_object('field','medicao','kind','answer','required',true,
-      'cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22),'questionId',pg_temp.report_id(23))));
+      'cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22),'questionId',pg_temp.report_id(23)),
+      jsonb_build_object('field','fotos','kind','gallery','required',true)));
   created:=jsonb_build_object('id',first_id,'title','Peritagem local','category','peritagem','draft',draft);
   perform pg_temp.report_check(pg_temp.report_call(1,'create',created)->>'id'=first_id::text,'create');
   perform pg_temp.report_check(pg_temp.report_call(1,'create',created)->>'id'=first_id::text,'idempotent create');
@@ -77,9 +90,49 @@ begin
   perform pg_temp.report_check(pg_temp.report_call(1,'detail',jsonb_build_object('id',first_id))->'assignments'->0->>'version'='1','previous revision remains assigned');
   perform pg_temp.report_check(pg_temp.report_call(1,'detail',jsonb_build_object('id',second_id))->'assignments'->0->>'type_id'=type_id::text,'multiple templates for one type');
   perform pg_temp.report_deny(format('select pg_temp.report_call(2,''duplicate'',%L)',jsonb_build_object('id',pg_temp.report_id(42),'sourceId',first_id,'title','Outro')),'PT404');
+  response:=public.rm_sso_project_report_sources_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30));
+  perform pg_temp.report_check(jsonb_array_length(response->'models')=2,'assigned models on actual project type');
+  response:=public.rm_sso_project_report_sources_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),first_id,true,true);
+  perform pg_temp.report_check(response->'model'->>'version'='1','uses the assigned immutable version');
+  perform pg_temp.report_check(response->'records'->0->'approved'->>'id'=pg_temp.report_id(32)::text,'exact form version, OS and approved response');
+  perform pg_temp.report_check(response->'records'->0->'latest'->>'id'=pg_temp.report_id(35)::text,'newer pending occurrence is visible for review');
+  perform pg_temp.report_check(response->'records'->0->'answers'->0->>'answer'='0','zero is preserved');
+  perform pg_temp.report_check(jsonb_array_length(response->'photos')=1 and response->'photos'->0->>'id'=pg_temp.report_id(36)::text,'photo from another OS is excluded');
+  photo_request:=jsonb_build_array(jsonb_build_object('id',pg_temp.report_id(36),'updated_at',response->'photos'->0->>'updated_at'));
+  perform pg_temp.report_check(public.rm_sso_project_report_photo_refs_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),photo_request)->0->>'id'=pg_temp.report_id(36)::text,'exact photo reference');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_photo_refs_v1(%L,pg_temp.report_context(1),%L,%L)',repeat('9',64),pg_temp.report_id(31),photo_request),'PT409');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_photo_refs_v1(%L,pg_temp.report_context(2),%L,%L)',repeat('9',64),pg_temp.report_id(30),photo_request),'PT404');
+  photo_request:=jsonb_set(photo_request,'{0,updated_at}',to_jsonb('2000-01-01T00:00:00Z'::text));
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_photo_refs_v1(%L,pg_temp.report_context(1),%L,%L)',repeat('9',64),pg_temp.report_id(30),photo_request),'PT409');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_sources_v1(%L,pg_temp.report_context(2),%L)',repeat('9',64),pg_temp.report_id(30)),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_sources_v1(%L,pg_temp.report_context(1),%L,%L,false,true)',repeat('9',64),pg_temp.report_id(30),first_id),'42501');
 end;
 $$;
 reset role;
+do $references$
+declare
+  request jsonb;
+  path text:='mobile-oficina/'||pg_temp.report_id(1)::text||'/'||pg_temp.report_id(38)::text||'/'||pg_temp.report_id(39)::text||'.jpg';
+begin
+  insert into rm_private.mobile_workshop_uploads(id,submission_id,workshop_id,project_id,operation,auth_user_id,operator_id,
+    intent_sha256,kind,mime_type,byte_size,content_sha256,object_path,stored_at)
+  values(pg_temp.report_id(39),pg_temp.report_id(38),pg_temp.report_id(1),pg_temp.report_id(31),'rm_record_cell_photo_v1',
+    pg_temp.report_id(11),pg_temp.report_id(12),repeat('1',64),'photo','image/jpeg',321,repeat('2',64),path,clock_timestamp());
+  update public.rm_fotos set foto_url='https://ellpxfbsrbhblyizvbbk.supabase.co/storage/v1/object/authenticated/rm-documentos/'||path
+    where id=pg_temp.report_id(36);
+  select jsonb_build_array(jsonb_build_object('id',id,'updated_at',updated_at)) into request
+    from public.rm_fotos where id=pg_temp.report_id(36);
+  perform pg_temp.report_check(
+    public.rm_sso_project_report_photo_refs_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),request)->0->'file'='null'::jsonb,
+    'native photo from another OS cannot be read through a copied URL');
+  update public.rm_fotos set foto_url='https://fixture.test/local-b.jpg' where id=pg_temp.report_id(36);
+  select jsonb_build_array(jsonb_build_object('id',id,'updated_at',updated_at)) into request
+    from public.rm_fotos where id=pg_temp.report_id(36);
+  perform pg_temp.report_check(
+    public.rm_sso_project_report_photo_refs_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),request)->0->'file'='null'::jsonb,
+    'legacy photo from another OS cannot be read through a copied URL');
+end;
+$references$;
 select pg_temp.report_deny('update rm_private.report_template_versions set title=''Reescrito''','42501');
 select 'catalog report SQL passed' as proof;
 rollback;

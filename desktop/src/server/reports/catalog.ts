@@ -6,7 +6,7 @@ import { WorkshopContextError } from '@/server/web/workshop-context';
 import type { SsoContext } from '@/server/web/auth-policy';
 import { reportDefinitionSchema } from './definition';
 import { starterReport } from './starter-templates';
-import type { ReportAuthoring, ReportCatalogCommand } from './authoring';
+import type { ReportAuthoring, ReportBinding, ReportCatalogCommand } from './authoring';
 
 export function reportCatalogEnabled() {
   return process.env.EM_REPORTS_ENABLED === 'true';
@@ -46,9 +46,19 @@ function initialDraft({ title, category, useStarter }: Extract<ReportCatalogComm
     const definition = starterReport(category);
     const titleBlock = definition.layout.schemas[0].find(block => block.name === 'titulo');
     if (titleBlock) titleBlock.content = title;
-    return { definition, bindings: (['ordem_servico', 'cliente', 'equipamento'] as const).map(key => ({
+    const bindings: ReportBinding[] = (['ordem_servico', 'cliente', 'equipamento'] as const).map(key => ({
       field: key, key, kind: 'project', required: true,
-    })) };
+    }));
+    if (category === 'peritagem') {
+      for (const key of ['fabricante_modelo', 'numero_serie', 'tensao_v', 'potencia_kw', 'escopo'] as const) {
+        bindings.push({ field: key, key, kind: 'project', required: false });
+      }
+    } else if (category === 'fotos') {
+      bindings.push({ field: 'fotos', kind: 'gallery', required: true });
+    } else {
+      bindings.push({ field: 'comparativo', kind: 'comparison', beforeStage: 'Recebimento', afterStage: 'Expedição', required: true });
+    }
+    return { definition, bindings };
   }
   return { bindings: [], definition: reportDefinitionSchema.parse({ version: 1, conditions: [], layout: {
     basePdf: { width: 210, height: 297, padding: [15, 15, 15, 15] }, schemas: [[]],

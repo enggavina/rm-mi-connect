@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { PDFDocument } from '@pdfme/pdf-lib';
+import { createHash } from 'node:crypto';
+import sharp from 'sharp';
+import { renderReportPdf } from '../src/server/reports/pdf';
+import { collectReportPhotos, projectReportSourcesSchema, resolveProjectReport } from '../src/server/reports/project-sources';
+import { starterReport } from '../src/server/reports/starter-templates';
+
+const id = (value: number) => `14000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
+const updated = '2026-01-01T12:00:00Z';
+const project = { id: id(1), numero: 'LOCAL-01', updated_at: updated, equipmentUpdatedAt: null, clientUpdatedAt: null,
+  fields: { ordem_servico: 'LOCAL-01', equipamento: 'Motor', cliente: 'Oficina de teste' } };
+
+function photo(index: number, title: string, stage: string, owner = project.id) {
+  return { id: id(index), projeto_id: owner, celula_id: id(3), titulo: title, legenda: `Registro ${index}`,
+    descricao: null, etapa: null, tipo_recebimento: null, identificador_foto_key: null,
+    numero: index, selecao_relatorio: false, updated_at: updated, cell_name: stage };
+}
+
+async function photoAssets(photos: readonly { id: string }[]) {
+  const pairs = await Promise.all(photos.map(async ({ id }, index) => {
+    const width = index % 2 ? 24 : 12;
+    const image = await sharp({ create: { width, height: 36 - width, channels: 3,
+      background: { r: index * 9, g: 50, b: 220 - index * 8 } } }).png().toBuffer();
+    return [id, { image: `data:image/png;base64,${image.toString('base64')}`,
+      sha256: createHash('sha256').update(image).digest('hex') }] as const;
+  }));
+  return new Map(pairs);
+}
+
+test('o comparativo usa pares distintos e recusa completar pares com fotos de outra OS', async () => {
+  const definition = starterReport('comparativo');
+  const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Antes e depois', version: 2, category: 'comparativo' },
+    blueprint: { definition, bindings: [{ kind: 'comparison', field: 'comparativo', required: true, beforeStage: 'Recebimento', afterStage: 'Expedição' }] },
+    records: [], photos: [
+      photo(10, 'Vista Frontal', 'Recebimento'), photo(11, 'vista frontal', 'Expedicao'),
+      photo(12, 'Placa', 'Recebimento'), photo(13, 'Placa', 'Expedição', id(999)),
+    ] });
+  const assets = await photoAssets(sources.photos);
+  assert.deepEqual(collectReportPhotos(sources).map(item => item.id), [id(10), id(11), id(12)]);
+  const report = resolveProjectReport(sources, assets);
+  assert.equal(report.checks[0].state, 'blocked');
+  assert.match(report.checks[0].message, /uma imagem ausente/);
+  const rows = report.values.comparativo;
+  assert.ok(Array.isArray(rows));
+  assert.notEqual(rows[0][1], rows[0][2]);
+  assert.equal(rows[1][2], '');
+  assert.deepEqual(report.references.comparativo.map(ref => 'id' in ref && ref.id), [id(10), id(11), id(12)]);
+  assert.notEqual(resolveProjectReport(sources, new Map()).digest, report.digest);
+  const pdf = await PDFDocument.load(await renderReportPdf(definition, report.values));
+  assert.ok(pdf.getPageCount() >= 1);
+});
+
+test('a peritagem usa as respostas aprovadas da versão exata e omite pendência de bloco oculto', () => {
+  const definition = starterReport('peritagem');
+  const answer = (index: number, question: number, value: string, type: string) => ({
+    id: id(index), question_id: id(question), label: 'Pergunta', type, answer: value, items: [],
+    date: null, end_date: null, time: null, unit: null, updated_at: updated,
+  });
+  const versions = (form: number, index: number) => ({
+    cell_id: id(3), form_id: id(form), cell_name: 'Ensaios', form_name: `Ensaio ${form}`, questions: [],
+    latest: { id: id(index + 1), status: 'em_an_lise', updated_at: updated },
+    approved: { id: id(index), status: 'aprovado', updated_at: updated }, answers: [
+      answer(index + 2, 20, form === 4 ? '0' : '99', 'numero'), answer(index + 3, 21, 'Aprovado', 'escolha__nica'),
+    ],
+  });
+  const binding = (field: string, question: number) => ({
+    kind: 'answer', field, required: true, cellId: id(3), formId: id(4), questionId: id(question),
+  });
+  const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Peritagem', version: 1, category: 'peritagem' },
+    blueprint: { definition, bindings: [binding('instrumento', 20), binding('resultado', 21), binding('parecer', 22)] },
+    records: [versions(5, 40), versions(4, 30)], photos: [] });
+  const report = resolveProjectReport(sources, new Map());
+  assert.equal(report.values.instrumento, 0);
+  assert.equal(report.checks.length, 2);
+  assert.equal(report.checks[0].state, 'warning');
+  assert.match(report.checks[0].href, /formularios\/14000000-0000-4000-8000-000000000030\?resposta=.*000032/);
+  assert.equal(report.checks.some(check => check.field === 'parecer'), false);
+});
+
+test('o anexo fotográfico pagina vinte fotos com retrato e paisagem sem repetição', async () => {
+  const definition = starterReport('fotos');
+  const photos = Array.from({ length: 20 }, (_, index) => photo(100 + index, `Vista ${index + 1}`, 'Ensaios'));
+  const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Anexo fotográfico', version: 1, category: 'fotos' },
+    blueprint: { definition, bindings: [{ kind: 'gallery', field: 'fotos', required: true, stage: 'Ensaios' }] }, records: [], photos });
+  const assets = await photoAssets(photos);
+  const report = resolveProjectReport(sources, assets);
+  const rows = report.values.fotos;
+  assert.ok(Array.isArray(rows));
+  assert.equal(rows.length, 20);
+  assert.equal(new Set(rows.map(row => row[1])).size, 20);
+  assert.deepEqual(report.checks.map(check => check.state), ['ready']);
+  const pdf = await PDFDocument.load(await renderReportPdf(definition, report.values));
+  assert.ok(pdf.getPageCount() > 1);
+});

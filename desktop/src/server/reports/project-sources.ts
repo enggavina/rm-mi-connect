@@ -1,0 +1,228 @@
+import { z } from 'zod';
+import { createHash } from 'node:crypto';
+import { reportAuthoringSchema, reportCategorySchema, reportProjectFields, type ReportBinding } from './authoring';
+import { prepareReport } from './pdf';
+import type { ReportValue } from './definition';
+
+const uuid = z.string().uuid();
+const nullableText = z.string().nullable();
+const reading = z.union([z.string(), z.number(), z.boolean()]).nullable();
+const project = z.object({
+  id: uuid, updated_at: z.string(), numero: reading, equipmentUpdatedAt: nullableText, clientUpdatedAt: nullableText,
+  fields: z.record(z.string(), reading),
+});
+export const projectReportModel = z.object({ id: uuid, title: z.string(), category: reportCategorySchema, version: z.number().int().positive() });
+const submission = z.object({ id: uuid, status: nullableText, updated_at: z.string(), reviewed_at: nullableText.optional() });
+const record = z.object({
+  cell_id: uuid, form_id: uuid, cell_name: nullableText, form_name: nullableText,
+  latest: submission.nullable(), approved: submission.nullable(),
+  questions: z.array(z.object({ id: uuid, label: nullableText })),
+  answers: z.array(z.object({
+    id: uuid, question_id: uuid, label: nullableText, type: nullableText, answer: nullableText, items: z.array(z.string()),
+    date: nullableText, end_date: nullableText, time: nullableText, unit: nullableText, updated_at: z.string(),
+  })),
+});
+const photo = z.object({
+  id: uuid, projeto_id: uuid, celula_id: uuid.nullable(), titulo: nullableText, legenda: nullableText,
+  descricao: nullableText, etapa: nullableText, tipo_recebimento: nullableText, identificador_foto_key: nullableText,
+  numero: z.number().nullable(), selecao_relatorio: z.boolean().nullable(), updated_at: z.string(), cell_name: nullableText,
+  gallery_page: z.number().int().positive().nullish(),
+});
+export const projectReportListSchema = z.object({ project, models: z.array(projectReportModel) });
+export const projectReportSourcesSchema = z.object({
+  project, model: projectReportModel, blueprint: reportAuthoringSchema, records: z.array(record), photos: z.array(photo),
+});
+
+type Sources = z.infer<typeof projectReportSourcesSchema>;
+type FormRecord = z.infer<typeof record>;
+type Answer = FormRecord['answers'][number];
+type Photo = z.infer<typeof photo>;
+type PhotoBinding = Extract<ReportBinding, { kind: 'photo' | 'gallery' | 'comparison' }>;
+export type ReportPhotoRequest = { id: string; updated_at: string };
+export type ReportPhotoContent = { image: string; sha256: string };
+export const maxReportPhotos = 100;
+export const maxReportSourceBytes = 16 * 1024 * 1024;
+const valueLength = 8000;
+export class ReportSourceLimitError extends Error {}
+
+function humanize(label: string) {
+  return label.replace(/_/g, ' ').replace(/^./u, character => character.toLocaleUpperCase('pt-BR'));
+}
+
+function key(value: string | null | undefined) {
+  return (value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR')
+    .replace(/[^a-z\d]+/gu, ' ').trim();
+}
+
+function photoTitle(item: Photo) {
+  return item.titulo?.trim() || item.identificador_foto_key?.trim() || '';
+}
+
+function photoCaption(item: Photo) {
+  return [photoTitle(item) || 'Foto do projeto', item.cell_name, item.legenda, item.descricao]
+    .filter(Boolean).join('\n').slice(0, valueLength);
+}
+
+function matchesStage(item: Photo, stage: string) {
+  return [item.etapa, item.tipo_recebimento, item.cell_name].some(value => key(value) === key(stage));
+}
+
+function galleryPhotos(sources: Sources, binding: PhotoBinding) {
+  const photos = sources.photos.filter(item => item.projeto_id === sources.project.id
+    && (!binding.cellId || item.celula_id === binding.cellId)
+    && (!binding.title || key(photoTitle(item)) === key(binding.title))
+    && (binding.kind === 'comparison'
+      ? matchesStage(item, binding.beforeStage) !== matchesStage(item, binding.afterStage)
+      : !binding.stage || matchesStage(item, binding.stage)));
+  if (binding.kind !== 'photo') return photos;
+  const primary = photos.find(item => item.selecao_relatorio) ?? photos[0];
+  return primary ? [primary] : [];
+}
+
+export function collectReportPhotos(sources: Sources): ReportPhotoRequest[] {
+  const unique = new Map<string, ReportPhotoRequest>();
+  for (const binding of sources.blueprint.bindings) {
+    if (binding.kind !== 'photo' && binding.kind !== 'gallery' && binding.kind !== 'comparison') continue;
+    for (const { id, updated_at } of galleryPhotos(sources, binding)) unique.set(id, { id, updated_at });
+  }
+  return [...unique.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+const dateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' });
+const timeFormatter = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+
+function formattedDate(value: string, formatter: Intl.DateTimeFormat) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? formatter.format(date) : value;
+}
+
+function answerValue(answer: Answer): string | number | null {
+  if (answer.type === 'subt_tulo' || answer.type === 'assinatura' || answer.type === 'foto' || answer.type === 'foto_antes_depois') return null;
+  if (answer.type === 'data' && answer.date) {
+    const dates = [answer.date, ...(answer.end_date ? [answer.end_date] : [])];
+    return dates.map(value => formattedDate(value, dateFormatter)).join(' a ');
+  }
+  if (answer.type === 'hora' && answer.time) return formattedDate(answer.time, timeFormatter);
+  const submitted = answer.items.map(item => item.trim()).filter(Boolean);
+  const value = (submitted.length ? submitted.join(', ') : answer.answer?.trim()) || '';
+  if (answer.type === 'numero' && /^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(value)) {
+    const numeric = Number(value.replace(',', '.'));
+    if (Number.isFinite(numeric)) return numeric;
+  }
+  return value.slice(0, valueLength) || null;
+}
+
+type SourceRef =
+  | { kind: 'project'; key: string; updatedAt: string; equipmentUpdatedAt: string | null; clientUpdatedAt: string | null }
+  | { kind: 'form'; id: string; formId: string; cellId: string; updatedAt: string; reviewedAt: string | null; answers: { id: string; questionId: string; updatedAt: string }[] }
+  | { kind: 'photo'; id: string; updatedAt: string; sha256: string };
+
+export type ReportCheck = {
+  field: string; label: string; state: 'ready' | 'warning' | 'blocked'; message: string; href: string;
+};
+type ResolvedBinding = {
+  field: string; label: string; value: ReportValue; notice?: string; warning?: string; href: string; required: boolean; references: SourceRef[];
+};
+
+function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kind: 'answer' | 'measurements' }>): ResolvedBinding {
+  const form = sources.records.find(item => item.cell_id === binding.cellId && item.form_id === binding.formId);
+  const answer = binding.kind === 'answer' ? form?.answers.find(item => item.question_id === binding.questionId) : undefined;
+  const question = binding.kind === 'answer' ? form?.questions.find(item => item.id === binding.questionId) : undefined;
+  const label = [form?.cell_name, form?.form_name, question?.label || answer?.label].filter(Boolean).join(' · ') || humanize(binding.field);
+  const approvedId = form?.approved?.id;
+  const openRecord = approvedId || form?.latest?.id;
+  const destination = openRecord ? `/formularios/${openRecord}${answer ? `?resposta=${answer.id}#resposta-${answer.id}` : ''}`
+    : `/projetos/${sources.project.id}?tab=formularios`;
+  const base = { field: binding.field, label, href: destination, required: binding.required, references: [] };
+  if (!form?.approved) {
+    return { ...base, value: binding.kind === 'answer' ? null : [],
+      notice: form?.latest ? 'Formulário enviado e sem registro aprovado nesta versão.' : 'Nenhum registro enviado nesta versão do formulário.' };
+  }
+  const resolved = (binding.kind === 'answer' ? answer ? [answer] : [] : form.answers).flatMap(item => {
+    const value = answerValue(item);
+    return value === null ? [] : [{ item, value }];
+  });
+  const value = binding.kind === 'answer' ? resolved[0]?.value ?? null : resolved.map(({ item, value: reading }) => [
+    (item.label || 'Resposta do formulário').slice(0, valueLength),
+    String(reading), humanize(item.unit ?? ''),
+  ]);
+  const reference: SourceRef = { kind: 'form', id: form.approved.id, formId: form.form_id, cellId: form.cell_id, updatedAt: form.approved.updated_at,
+    reviewedAt: form.approved.reviewed_at ?? null,
+    answers: resolved.map(({ item }) => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at })) };
+  return { ...base, value, references: [reference],
+    notice: resolved.length ? undefined : 'Resposta ausente no registro aprovado.',
+    warning: form.latest && form.latest.id !== form.approved.id ? 'Existe um envio mais recente. A prévia usa o último registro aprovado.' : undefined };
+}
+
+function readPhotoBinding(sources: Sources, binding: PhotoBinding, assets: ReadonlyMap<string, ReportPhotoContent>): ResolvedBinding {
+  const candidates = galleryPhotos(sources, binding);
+  const photos = candidates.filter(item => assets.has(item.id));
+  const linked = candidates.find(item => item.gallery_page);
+  const base = { field: binding.field, required: binding.required,
+    label: [humanize(binding.field), binding.title, binding.kind === 'comparison' ? `${binding.beforeStage} e ${binding.afterStage}` : binding.stage]
+      .filter(Boolean).join(' · '),
+    href: `/projetos/${sources.project.id}?tab=fotos${linked ? `&page=${linked.gallery_page}#foto-${linked.id}` : ''}`,
+  };
+  const reference = (item: Photo): SourceRef => ({ kind: 'photo', id: item.id, updatedAt: item.updated_at, sha256: assets.get(item.id)!.sha256 });
+  const image = (item?: Photo) => item ? assets.get(item.id)?.image ?? '' : '';
+  const caption = (item: Photo | undefined) => item ? photoCaption(item) : 'Foto pendente';
+  if (binding.kind === 'photo') {
+    const item = photos.find(candidate => candidate.selecao_relatorio) ?? photos[0];
+    return { ...base, value: image(item), references: item ? [reference(item)] : [],
+      notice: item ? undefined : candidates.length ? 'A foto vinculada está indisponível ou excede os limites de formato ou tamanho.' : 'Nenhuma foto encontrada para este vínculo.' };
+  }
+  if (binding.kind === 'gallery') {
+    return { ...base, value: photos.map(item => [photoCaption(item), image(item)]), references: photos.map(reference),
+      notice: !candidates.length ? 'Nenhuma foto encontrada para este vínculo.'
+        : photos.length !== candidates.length ? 'Há fotos indisponíveis ou em formato ilegível nesta seleção.' : undefined };
+  }
+  const titles = new Map<string, { before: Photo[]; after: Photo[] }>();
+  for (const item of candidates) {
+    const title = key(photoTitle(item)) || item.id;
+    const pair = titles.get(title) ?? { before: [], after: [] };
+    (matchesStage(item, binding.beforeStage) ? pair.before : pair.after).push(item);
+    titles.set(title, pair);
+  }
+  const rows: string[][] = [];
+  let incomplete = !titles.size;
+  for (const { before, after } of titles.values()) {
+    for (let index = 0; index < Math.max(before.length, after.length); index++) {
+      const early = before[index];
+      const late = after[index];
+      incomplete ||= !image(early) || !image(late);
+      rows.push([`Antes: ${caption(early)}\nDepois: ${caption(late)}`.slice(0, valueLength), image(early), image(late)]);
+    }
+  }
+  return { ...base, value: rows, references: photos.map(reference),
+    notice: incomplete ? 'Há pares antes e depois com uma imagem ausente ou indisponível. Confira o título e as etapas.' : undefined };
+}
+
+export function resolveProjectReport(sources: Sources, assets: ReadonlyMap<string, ReportPhotoContent>) {
+  const { definition, bindings } = sources.blueprint;
+  const resolved = bindings.map((binding): ResolvedBinding => {
+    if (binding.kind === 'answer' || binding.kind === 'measurements') return readFormBinding(sources, binding);
+    if (binding.kind !== 'project') return readPhotoBinding(sources, binding, assets);
+    const raw = sources.project.fields[binding.key];
+    const value = typeof raw === 'string' ? raw.trim().slice(0, valueLength) || null : raw ?? null;
+    return { field: binding.field, label: reportProjectFields[binding.key], value, required: binding.required,
+      href: `/projetos/${sources.project.id}?tab=informacoes`, notice: value === null ? 'Campo da OS não informado.' : undefined,
+      references: [{ kind: 'project', key: binding.key, updatedAt: sources.project.updated_at,
+        equipmentUpdatedAt: sources.project.equipmentUpdatedAt, clientUpdatedAt: sources.project.clientUpdatedAt }] };
+  });
+  const values: Record<string, ReportValue> = Object.fromEntries(resolved.map(item => [item.field, item.value]));
+  let size = 0;
+  for (const value of Object.values(values)) {
+    if (typeof value === 'string') size += Buffer.byteLength(value);
+    if (Array.isArray(value)) for (const row of value) for (const cell of row) size += Buffer.byteLength(cell);
+    if (size > maxReportSourceBytes) throw new ReportSourceLimitError();
+  }
+  const visible = new Set(prepareReport(definition, values).template.schemas.flat().map(block => block.name));
+  const checks: ReportCheck[] = resolved.filter(item => visible.has(item.field)).map(item => ({
+    field: item.field, label: item.label, href: item.href,
+    state: item.notice ? item.required ? 'blocked' : 'warning' : item.warning ? 'warning' : 'ready',
+    message: item.notice ?? item.warning ?? 'Origem conferida.',
+  }));
+  const references = Object.fromEntries(resolved.map(item => [item.field, item.references]));
+  const digest = createHash('sha256').update(JSON.stringify({ project: sources.project.id, model: sources.model, values, references, checks })).digest('hex');
+  return { values, checks, references, digest };
+}
