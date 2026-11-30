@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import type { OperationFormCatalog as Catalog } from '@/server/operation/form-records';
 import { projectLabel } from '@/server/operation/project-information';
+import { operationFormHref } from './operation-form-links';
 import s from './operation.module.css';
 
-export function OperationFormCatalog({ data, href }: { data: Catalog; href: string }) {
+export function OperationFormCatalog({ data, href, peritagem }: { data: Catalog; href: string; peritagem: boolean }) {
   const [search, setSearch] = useState('');
   const query = search.trim().toLocaleLowerCase('pt-BR');
   const matches = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' ').toLocaleLowerCase('pt-BR').includes(query);
@@ -14,6 +15,10 @@ export function OperationFormCatalog({ data, href }: { data: Catalog; href: stri
   const records = data.records.filter(item => matches(item.title, item.code, item.number, titles.get(item.formId ?? '')));
   return <>
     {data.blocked && <div className={s.errorNotice} role="alert">Execução bloqueada pelo planejamento. Os registros continuam disponíveis para consulta.</div>}
+    <nav aria-label="Tipo de formulário" className={s.row}>
+      <a className={peritagem ? s.secondaryButton : s.primaryButton} href={href} aria-current={peritagem ? undefined : 'page'}>Todos os formulários</a>
+      <a className={peritagem ? s.primaryButton : s.secondaryButton} href={`${href}?tipo=peritagem`} aria-current={peritagem ? 'page' : undefined}>Peritagem</a>
+    </nav>
     <label className={s.field}>Buscar formulário ou registro
       <input type="search" value={search} onChange={event => setSearch(event.target.value)} maxLength={120} />
     </label>
@@ -23,12 +28,13 @@ export function OperationFormCatalog({ data, href }: { data: Catalog; href: stri
         <h3>{model.title}</h3>
         {model.description && <p className={s.muted}>{model.description}</p>}
         <div className={s.row}>
-          {model.type && <span className={s.badge}>{model.type === 'peritagem' ? 'Peritagem' : 'Inspeção'}</span>}
+          {(model.peritagem || model.type) && <span className={s.badge}>{model.peritagem ? 'Peritagem' : 'Inspeção'}</span>}
           {!model.active && <span className={s.alertBadge}>Modelo inativo</span>}
         </div>
-        {model.active && !data.blocked ? <a className={s.primaryButton} href={`${href}/${model.id}`}>Abrir preenchimento</a>
+        {model.active && !data.blocked ? <a className={s.primaryButton} href={operationFormHref(`${href}/${model.id}`, peritagem)}>Abrir preenchimento</a>
           : <button className={s.primaryButton} disabled>Abrir preenchimento</button>}
-      </li>)}</ul> : <p className={s.notice}>{data.models.length ? 'Nenhum formulário corresponde à busca.' : 'Nenhum formulário vinculado a esta célula no projeto.'}</p>}
+      </li>)}</ul> : <p className={s.notice}>{data.models.length ? 'Nenhum formulário corresponde à busca.'
+        : peritagem ? 'Nenhuma peritagem vinculada a esta célula no projeto.' : 'Nenhum formulário vinculado a esta célula no projeto.'}</p>}
     </section>
     <section aria-labelledby="registros-formulario">
       <h2 className={s.heading} id="registros-formulario">Registros enviados</h2>
@@ -40,8 +46,8 @@ export function OperationFormCatalog({ data, href }: { data: Catalog; href: stri
           <h3>{record.title || titles.get(record.formId ?? '') || 'Formulário'}{record.code ? ` · ${record.code}` : ''}</h3>
           {revision && record.reviewNote && <p className={s.muted}>{record.reviewNote}</p>}
           {revision && (data.blocked ? <button type="button" className={s.primaryButton} disabled>Corrigir revisão</button>
-            : <a href={`${url}?modo=corrigir`} className={s.primaryButton}>Corrigir revisão</a>)}
-          <a href={url} className={s.secondaryButton}>Visualizar respostas</a>
+            : <a href={operationFormHref(url, peritagem, { modo: 'corrigir' })} className={s.primaryButton}>Corrigir revisão</a>)}
+          <a href={operationFormHref(url, peritagem)} className={s.secondaryButton}>Visualizar respostas</a>
         </li>;
       })}</ul> : <p className={s.notice}>{data.records.length ? 'Nenhum registro corresponde à busca.' : 'Nenhum registro enviado para estes formulários.'}</p>}
     </section>

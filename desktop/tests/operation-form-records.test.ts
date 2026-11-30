@@ -55,6 +55,29 @@ test('form list keeps inactive allocations, omits foreign records, and preserves
   assert.equal(formRecord(detail, id(9)), null);
 });
 
+test('peritagem keeps only assigned models and their records in the selected project and cell', () => {
+  const detail = fixture();
+  const context = { projeto_id: id(3), celula_id: id(4) };
+  detail.tables.rm_forms!.find(model => model.id === id(99))!.tipo = 'peritagem';
+  detail.tables.rm_registros_formulario!.push(
+    row(50, { ...context, form_id: id(7), status: 'direcionado', codigo_text: 'PER-01' }),
+    row(51, { ...context, celula_id: id(90), form_id: id(7), codigo_text: 'PER-02' }),
+    row(52, { ...context, projeto_id: id(91), form_id: id(7), codigo_text: 'PER-03' }),
+  );
+  const catalog = operationFormCatalog(detail, true);
+  assert.deepEqual(catalog.models.map(model => [model.id, model.active]), [[id(7), false]]);
+  assert.deepEqual(catalog.records.map(record => [record.code, record.status]), [['PER-01', 'direcionado']]);
+  assert.equal(formRecord(detail, id(50))?.model.tipo, 'peritagem');
+  assert.deepEqual(operationFormCatalog(detail).records.map(record => record.code), ['PER-01', 'REG-01']);
+  detail.cell_name = 'PERITAGEM DE TRAFOS';
+  detail.tables.rm_celulas![0].nome = detail.cell_name;
+  detail.tables.rm_forms![0].tipo = 'teste_eletrico_inicial';
+  detail.tables.rm_forms![1].tipo = null;
+  const stage = operationFormCatalog(detail, true);
+  assert.deepEqual(stage.models.map(model => model.id), [id(7), id(6)]);
+  assert.deepEqual(stage.records.map(record => record.code), ['PER-01', 'REG-01']);
+});
+
 test('saved answers preserve original labels, nullable photo slots and orphan rows without exposing raw media references', () => {
   const key = process.env.EM_SSO_ENCRYPTION_KEY;
   process.env.EM_SSO_ENCRYPTION_KEY = Buffer.alloc(32, 6).toString('base64url');
