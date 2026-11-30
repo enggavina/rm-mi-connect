@@ -192,4 +192,8 @@ BMA e BRJ concluíram início, pausa, retomada e encerramento no navegador. A co
 
 O portal administrativo exibiu os quatro eventos e o autor para cada gestão. Ao abrir diretamente a sessão de outra oficina, o portal renderizou a página de contexto indisponível sem retornar os eventos.
 
-O cenário **27** segue em homologação. Restam concluir apontamentos no Android, peritagem, aprovações e a comparação dos controles de seleção no roteiro integrado.
+### Catálogo de peritagem
+
+Em BMA e BRJ, o navegador abriu a aba **Peritagem**, acessou o editor do modelo vinculado e o registro revisado e retornou à aba selecionada. A consulta direta ao catálogo da outra oficina retornou HTTP 404 nas duas direções. No Android de referência, os formulários das células de peritagem foram exercitados pelo cartão **Formulários** do projeto.
+
+O cenário **27** segue em homologação. Restam concluir apontamentos no Android, aprovações e a comparação dos controles de seleção no roteiro integrado.
