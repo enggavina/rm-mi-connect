@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Pencil } from 'lucide-react';
+import { Pencil, X } from 'lucide-react';
 import { cellStatusLabels, cellStatuses, type CellStatus } from '@/server/web/cell-statuses';
 import type { CellStatusSubmission, cellStatusRequirements } from '@/server/operation/cell-status';
 import s from './operation.module.css';
@@ -32,11 +32,15 @@ function operationCellStatusLabel(status: string) {
 export function OperationCellStatus({ endpoint, title, status }: { endpoint: string; title: string; status: string }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  const pickerTrigger = useRef<HTMLButtonElement>(null);
+  const cancelPickerButton = useRef<HTMLButtonElement>(null);
   const attempt = useRef<CellStatusSubmission | null>(null);
   const sending = useRef(false);
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState<Current | null>(null);
   const [selected, setSelected] = useState<CellStatus | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [search, setSearch] = useState('');
   const [readError, setReadError] = useState<keyof typeof readErrors | null>(null);
   const [readRetry, setReadRetry] = useState(0);
   const [requirements, setRequirements] = useState<Requirements | null>(null);
@@ -85,6 +89,8 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
 
   function close() {
     setOpen(false);
+    setChoosing(false);
+    setSearch('');
     if (receipt) router.refresh();
     if (!attempt.current) {
       setCurrent(null);
@@ -93,6 +99,17 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
       setWriteError(null);
       resetRequirements();
     }
+  }
+
+  function closePicker(next?: CellStatus) {
+    setChoosing(false);
+    setSearch('');
+    if (next && next !== selected) {
+      setSelected(next);
+      setWriteError(null);
+      resetRequirements();
+    }
+    requestAnimationFrame(() => pickerTrigger.current?.focus());
   }
 
   const canFinalize = requirements?.missingForms === 0 && requirements.missingPhotos === 0;
@@ -128,6 +145,7 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
   }
 
   const label = operationCellStatusLabel(receipt?.value ?? current?.current ?? status);
+  const options = choosing ? cellStatuses.filter(option => cellStatusLabels[option].toLocaleLowerCase().includes(search.toLocaleLowerCase())) : [];
   return <>
     <button className={s.statusTrigger} type="button" aria-label={`Alterar status ${label} · ${title}`} onClick={() => {
       setOpen(true);
@@ -136,9 +154,29 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
       <span className={s.badge}>{label}</span><Pencil aria-hidden="true" size={15} />
       {attempt.current && !receipt && <span className={s.alertBadge}>Envio pendente</span>}
     </button>
-    <dialog ref={dialog} className={s.statusDialog} aria-label={`Status da célula · ${title}`} onClose={close}
-      onCancel={event => { if (sending.current) event.preventDefault(); }}>
-      <div className={s.statusDialogBody}>
+    <dialog ref={dialog} className={s.statusDialog} aria-label={choosing ? 'Novo status' : `Status da célula · ${title}`}
+      onClose={close} onCancel={event => {
+        if (choosing) closePicker();
+        if (choosing || sending.current) event.preventDefault();
+      }}>
+      {choosing ? <div className={s.statusPicker}>
+        <div className={s.cardHeader}>
+          <h3>Novo status</h3>
+          <button ref={cancelPickerButton} type="button" className={s.statusCancel} onClick={() => closePicker()}>
+            <X size={20} aria-hidden="true" />Cancelar
+          </button>
+        </div>
+        <label className={s.field}>Buscar
+          <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
+        </label>
+        <div className={s.statusOptions}>
+          {options.map(option => <button key={option} className={option === selected ? s.primaryButton : s.secondaryButton}
+              aria-pressed={option === selected} type="button" onClick={() => closePicker(option)}>
+              {option === selected && <span aria-hidden="true">✓</span>}{cellStatusLabels[option]}
+            </button>)}
+          {!options.length && <p className={s.notice} role="status">Nenhum resultado para esta busca.</p>}
+        </div>
+      </div> : <div className={s.statusDialogBody}>
         <h3>Status da célula · {title}</h3>
         <p>Status atual: {label}</p>
         {receipt ? <>
@@ -152,15 +190,15 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
           }}>Tentar carregar status</button>
         </> : <p className={s.notice} role="status">Consultando o status da célula…</p> :
           <form className={s.statusDialogBody} onSubmit={save} aria-busy={pending}>
-            <label className={s.field}>Novo status
-              <select value={selected ?? ''} onChange={event => {
-                setSelected(event.target.value as CellStatus);
-                setWriteError(null);
-                resetRequirements();
-              }} disabled={!!attempt.current}>
-                {cellStatuses.map(option => <option key={option} value={option}>{cellStatusLabels[option]}</option>)}
-              </select>
-            </label>
+            <div className={s.field}><span>Novo status</span>
+              <button ref={pickerTrigger} type="button" className={s.secondaryButton} disabled={!!attempt.current}
+                aria-label={`Novo status · ${selected ? cellStatusLabels[selected] : 'Selecionar'}`} aria-haspopup="dialog" onClick={() => {
+                  setChoosing(true);
+                  requestAnimationFrame(() => cancelPickerButton.current?.focus());
+                }}>
+                {selected ? cellStatusLabels[selected] : 'Selecionar…'}
+              </button>
+            </div>
             {needsRequirements && (requirementsError ? <>
               <p className={s.errorNotice} role="alert">Não foi possível conferir os formulários e as fotos obrigatórias.</p>
               <button type="button" className={s.secondaryButton} onClick={() => {
@@ -183,7 +221,7 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
             </button>
           </form>}
         <button className={s.secondaryButton} type="button" onClick={() => dialog.current?.close()} disabled={pending}>Fechar</button>
-      </div>
+      </div>}
     </dialog>
   </>;
 }
