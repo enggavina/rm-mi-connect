@@ -1010,7 +1010,27 @@
             "has_approved_records_on_classified_equipment": false
           }
         ],
-        "status": "needs_technical_confirmation"
+        "pilot_mapped_readings": {
+          "os": "2026-06-17019",
+          "legacy_pdf_page": 12,
+          "cell": "Peritagem Mecânica",
+          "record_status": "em_an_lise",
+          "values_and_metadata_matching_legacy": 33,
+          "measurement_values_with_mm": 9,
+          "explicit_na_values": 21,
+          "project_tag_and_conclusion": 3,
+          "bma_approved_occurrences": 4,
+          "bma_approved_occurrences_with_equipment_type_in_em": 0,
+          "bma_approved_occurrences_with_equipment_type_linked_on_bubble_equipment": 2,
+          "bubble_linked_equipment_type": "MOTOR - AC-BT - STANDARD",
+          "responded_fields_for_two_records_with_legacy_equipment_type": [12, 13],
+          "fixture_pdf_pages": 1,
+          "direct_question_links": 33,
+          "legacy_static_assets": 3,
+          "import_validated": true,
+          "published": false
+        },
+        "status": "draft_validated_needs_approved_occurrence"
       }
     },
     {
@@ -1529,7 +1549,16 @@
       "conclusion_fields_compared": 10,
       "conclusion_fields_agreed": 10,
       "scope": "Condições do ensaio, isolamento U1 a 60 s, resistências ôhmicas U1/V1/W1, surto U1/V1/W1 e conclusões registradas.",
-      "pending": "A Engenharia precisa confirmar a regra para Hipot legado marcado como N/A, autoria, data de execução, desequilíbrio calculado e a equivalência do parecer e das evidências."
+      "pending": "A Engenharia precisa confirmar a regra para Hipot legado marcado como N/A, autoria, data de execução, desequilíbrio calculado e a equivalência do parecer e das evidências.",
+      "ohmic_imbalance_check": {
+        "word_field": "ohmica_desiquilibrio",
+        "legacy_value_percent": 0.14,
+        "range_over_min_percent_from_printed_resistances": 0.1487726,
+        "range_over_mean_percent_from_printed_resistances": 0.1486559,
+        "rounding_to_two_decimal_places_percent": 0.15,
+        "truncating_to_two_decimal_places_percent": 0.14,
+        "review": "O percentual fica em uma célula própria. A avaliação Aprovado tem outra origem. O mesmo exemplo admite mais de uma fórmula se houver truncamento. Fórmula e precisão de origem aguardam confirmação técnica."
+      }
     },
     "status": "needs_technical_confirmation"
   },
@@ -1572,6 +1601,12 @@
     "sources_reused_by_other_os": 0,
     "legacy_annex_pages": [13, 14, 15, 16, 17],
     "legacy_annex_images": 19,
+    "legacy_annex_visual_matches_confirmed": 19,
+    "legacy_annex_distinct_one_to_one_matches": 19,
+    "bubble_photo_bytes_matching_private_archive_sha256": 19,
+    "untitled_legacy_annex_image_matched": true,
+    "old_em_report_order_positions_matching_legacy": 1,
+    "bubble_created_date_positions_matching_legacy": 19,
     "selected_photos_with_title_found_in_legacy_annex": 18,
     "selected_photos_without_title": 1,
     "run_out_candidate_pairs": 1,
@@ -1582,6 +1617,7 @@
       "attachment_mime_type": "image/jpeg",
       "attachment_http_status": 200,
       "matching_private_archive_attachment_count": 0,
+      "matching_photo_among_all_19_legacy_annex_images": false,
       "visual_match_to_legacy_page_17_confirmed": false
     },
     "run_out_after": {
@@ -1628,6 +1664,26 @@
     "anonymous_editor_http": 307,
     "anonymous_project_report_api_http": 401,
     "remaining_for_annex": "Emitir pela aba de relatórios da OS piloto em sessão autenticada na BMA, conferir PDF, comprovante de fontes e inclusão no dossiê e registrar o aceite da Engenharia."
+  },
+  "bma_photo_annex_legacy_order_release": {
+    "date": "2026-11-30",
+    "status": "applied",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio/4804ee68-8d61-5f2e-8fd9-9c6c926fafd7",
+    "pilot_os": "2026-06-17019",
+    "template_version": 1,
+    "manifest_entries": 19,
+    "verified_legacy_order_positions": 19,
+    "different_os_and_other_versions_keep_default_ordering": true,
+    "isolated_order_and_render_checks_passed": true,
+    "supabase_migration": 152,
+    "supabase_migration_sha256": "d47de9b330f78a88465499eb1ec768ef35d263c92b1a75197d1ef61b878d0a1a",
+    "manifest_sha256": "27310b87e5d2e4eb54e6017c5875907271eac26003a23e8b7d3702eb033204e8",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46495377336",
+    "pilot_models_expected": 3,
+    "pilot_models_in_production": 1,
+    "pilot_models_published": 1,
+    "pilot_models_issued_with_real_os": 0,
+    "pilot_models_accepted_by_engineering": 0
   },
   "measurement_question_selection_release": {
     "date": "2026-11-30",
