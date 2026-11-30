@@ -18,11 +18,11 @@ Cada linha é um cenário de aceite. Conte como concluído somente depois dos te
 | 10 | Resumo e navegação (`projeto.tsx`) | Resumo básico e formulários na mesma página | `operation-project-overview.tsx` · dados da célula, progresso de fotos, revisões solicitadas e oito cartões na ordem do Android |
 | 11 | Informações (`informacoes-projeto.tsx`) | Cliente e descrição | Subrota `informacoes`, `operation-project-overview.tsx` e `project-information.ts` · abrir os seis grupos com identificação, datas, dados elétricos, construção e execução por célula |
 | 12 | Apontamentos (`execucao.tsx`) | Ausentes | Subrota `execucao/[allocationId]`, `operation-execution.tsx` e `project-execution.ts` · iniciar, pausar, retomar e encerrar, com histórico, recibo e regras de concorrência |
-| 13 | Lista de formulários (`formularios.tsx`) | Modelos vinculados consultáveis no resumo | Subrota `formularios` · separar preenchimento e registros, incluir status, revisão solicitada e modelo ativo |
+| 13 | Lista de formulários (`formularios.tsx`) | Modelos vinculados consultáveis no resumo | Subrota `formularios` e `operation-form-catalog.tsx` · pesquisar modelos e registros, mostrar status, revisão solicitada e modelo ativo |
 | 14 | Texto e seleções (`registro-form.tsx`) | Parte dos controles e visual diferentes | Editor · texto curto/longo, número, datas, opções simples/múltiplas, seções recolhidas e recolhimento durante a rolagem |
 | 15 | Evidências e N/A (`registro-form.tsx`) | Alguns tipos disponíveis somente no Android | Editor · foto, antes/depois, assinatura e N/A conforme regra da pergunta, com envio protegido |
 | 16 | Enviar e confirmar (`registro-form.tsx`, `confirmacao.tsx`) | Envio com subconjunto de tipos | Editor e confirmação · todos os tipos, obrigatoriedade, código, protocolo reutilizável e registro no portal |
-| 17 | Consultar e corrigir resposta (`revisao-form.tsx`) | Ausente | Registro do formulário · ver respostas e mídias anteriores e reenviar correções permitidas com autoria |
+| 17 | Consultar e corrigir resposta (`revisao-form.tsx`) | Ausente | Subrota `formularios/registros/[recordId]` · ver respostas e mídias anteriores e reenviar correções com autoria. Falta substituir fotos e assinaturas. |
 | 18 | Peritagem (`peritagem.tsx`) | Ausente | Lista e editor · exibir os formulários de peritagem da alocação e exercitar o ciclo aplicável |
 | 19 | Galeria (`galeria.tsx`) | Ausente | Subrota `galeria`, `operation-project-library.tsx` e `project-library.ts` · paginar, filtrar e ampliar fotos registradas da OS autorizada com as legendas e os metadados |
 | 20 | Foto obrigatória (`registro-fotos.tsx`, `photo-editor.tsx`) | Ausente | Subrota `registro-fotos`, aba Obrigatórias · escolher o item com título cadastrado, capturar ou selecionar a imagem, enviar e atualizar o progresso confirmado |
@@ -112,4 +112,14 @@ A página de aprovação apresenta a célula de origem, o destino, as ações v�
 
 Passaram **760 testes web**, o CI web e Android, **56 verificações no Chromium** em 390 e 800 pixels e **33 verificações públicas em produção**. O PostgreSQL isolado confirmou as três decisões, a autoria e a recusa de consultas e gravações cruzadas. O ensaio verificou que uma decisão já gravada pode ser recuperada pelo mesmo protocolo e que um protocolo novo recebe recusa. A homologação autenticada com o APK e o portal continua no roteiro integral.
 
-O progresso publicado é de **18 de 27 cenários (66,7%)**. A próxima prioridade é a lista de formulários com registros enviados e revisões. O ensaio isolado do contrato Android confirmou a consulta de respostas marcadas para revisão, a correção com retorno para análise, a retentativa e a recusa cruzada nas duas oficinas.
+Ao fim da entrega de aprovações e resumo, **18 de 27 cenários (66,7%)** estavam publicados.
+
+## Formulários e registros enviados
+
+O cenário **13** foi publicado em 30/11/2026 no commit `5c65e3a82f5c8b59d621ce348b4acf01f9cef751`, implantação Railway `7acd9437-dfbc-4f87-9a7f-c964a4b74066` com estado `SUCCESS`. A lista separa os modelos vinculados dos registros enviados. A busca encontra o modelo, o código ou a descrição do registro. O preenchimento respeita a disponibilidade do modelo e o bloqueio da alocação. [EM Operacional Web](https://em-web-production.up.railway.app/operacao) · [CI da entrega](https://github.com/enggavina/rm-mi-connect/actions/runs/46477556278)
+
+A consulta preserva os enunciados e as respostas históricas. Fotos de antes e depois e assinaturas são abertas por um endereço do registro, com autorização na oficina e na célula. A correção online de texto, números, seleções, datas, horários e cadastros reaproveita a gravação e o protocolo do Android. Quando ainda há respostas sinalizadas, o registro mantém o estado **Revisar**. A edição de fotos e assinaturas segue pendente no cenário **17**.
+
+Passaram **764 testes web**, o CI web e Android, **64 verificações no Chromium** em celular e tablet e **39 verificações públicas em produção**. O PostgreSQL isolado confirmou a autoria, o retorno para análise, a preservação dos arquivos originais e as recusas cruzadas de consulta e correção. A homologação autenticada com o APK e o portal continua no roteiro integral.
+
+O progresso publicado é de **19 de 27 cenários (70,4%)**. A próxima prioridade é incluir a captura de evidências e assinaturas no editor e nas correções. O ensaio isolado confirmou que o contrato do Android reserva, valida e confirma fotos de antes e depois e assinatura com o mesmo protocolo.

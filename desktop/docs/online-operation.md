@@ -20,9 +20,17 @@ Esse acesso cobre a consulta de células, projetos ativos e modelos de formulár
 
 ## Consulta de formulários
 
-Dentro do projeto, selecione **Abrir formulário** para ver as seções, as perguntas obrigatórias e as opções cadastradas. Os subtítulos começam recolhidos. O botão **Voltar ao projeto** leva à mesma alocação.
+No detalhe do projeto, abra **Formulários**. A busca encontra modelos vinculados e registros enviados pela descrição, pelo modelo ou pelo código do registro. **Abrir preenchimento** fica disponível em modelos ativos, quando a alocação permite edição. Os subtítulos do formulário começam recolhidos.
 
 A migração `063` acrescenta a consulta do modelo pelo caminho completo de célula, projeto e formulário nos dois acessos. O servidor consulta a oficina e o banco exige que o modelo esteja ativo e vinculado à alocação acessível. A confirmação de uso único da validação Microsoft inclui o identificador do formulário. A validação Microsoft é somente leitura.
+
+## Registros enviados e revisões
+
+Selecione **Visualizar respostas** para abrir as respostas enviadas, com os enunciados arquivados, fotos e assinaturas. A abertura de cada imagem confirma o acesso ao projeto, à célula e ao registro. Os registros importados sem vínculo com uma pergunta atual continuam disponíveis para consulta.
+
+Use **Corrigir revisão** ou **Corrigir esta questão** nas respostas sinalizadas pela engenharia. No navegador, corrija texto, números, opções, datas, horários, clientes e colaboradores. As correções de fotos e assinaturas continuam pelo Android. Após **Enviar correções**, a tela mostra o protocolo validado pelo servidor. Se ainda houver respostas sinalizadas, o registro permanece em revisão. Quando todas forem corrigidas, ele volta para análise.
+
+Se o recibo atrasar, mantenha a tela aberta e toque em **Tentar o mesmo envio**. O servidor confirma o mesmo protocolo com a autoria do operador e o registro da oficina de origem.
 
 ## Envio de inspeção por oficina
 
