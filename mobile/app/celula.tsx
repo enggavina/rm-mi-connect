@@ -6,6 +6,7 @@ import { startPerformanceTrace } from '../src/core/performance-trace';
 import { allowedCells, cellAllocationCounts, cellSelectionPending } from '../src/domain/journey';
 import { useApp, useRows } from '../src/ui/state';
 import { Badge, Button, Card, Notice, Screen, s } from '../src/ui/components';
+import { AndroidUpdateNotice } from '../src/ui/android-update-notice';
 
 export default function Celula() {
   const { width } = useWindowDimensions();
@@ -45,6 +46,7 @@ export default function Celula() {
     finally { setSwitching(false); }
   };
   return <Screen title="Escolha sua célula" eyebrow="Operação" subtitle="Selecione onde você vai trabalhar para consultar os projetos alocados.">
+    <AndroidUpdateNotice />
     <View style={s.row}>{(available.length > 0 || (!pendingCells && !cells.error)) && <Badge text={`${available.length} ${available.length === 1 ? 'célula disponível' : 'células disponíveis'}`} />}<Text style={s.muted}>{app.operator?.nome}</Text></View>
     <Button secondary title="Trocar operador" busy={switching} onPress={() => { void switchOperator(); }} />
     {!!switchError && <Notice error>{switchError}</Notice>}

@@ -1,4 +1,5 @@
-import { androidPilotKey, androidPilotRelease as release } from '@/shared/android-pilot-release';
+import { androidPilotRelease as release } from '@/shared/android-pilot-release';
+import { approvedAndroidApkDownload } from './android-apk';
 import type { SsoContext, WebAccess } from './auth-policy';
 import { CorporateAuthError } from './sso-policy';
 import { WorkshopContextError, type WorkshopContext } from './workshop-context';
@@ -31,16 +32,6 @@ const messages = {
 };
 const errorResponse = (status: keyof typeof messages) => Response.json({ error: messages[status] }, { status, headers });
 
-function approvedDownload(location: string | null) {
-  if (!location) return null;
-  const url = new URL(location);
-  if (url.origin !== release.platformOrigin || url.username || url.password || url.hash
-    || url.pathname !== `/storage/v1/object/sign/${release.bucket}/${androidPilotKey}`
-    || url.searchParams.size !== 2 || !url.searchParams.get('token')
-    || url.searchParams.get('download') !== release.file) return null;
-  return url.href;
-}
-
 export function createAndroidPilotService(deps: Dependencies) {
   async function authorize(): Promise<200 | 401 | 403 | 503> {
     try {
@@ -65,7 +56,7 @@ export function createAndroidPilotService(deps: Dependencies) {
       if (status !== 200) return errorResponse(status);
       if (new URL(request.url).search) return errorResponse(400);
       try {
-        const location = approvedDownload(await deps.sign());
+        const location = approvedAndroidApkDownload(await deps.sign(), release);
         return location ? new Response(null, { status: 303, headers: { ...headers, Location: location } }) : errorResponse(503);
       } catch {
         return errorResponse(503);

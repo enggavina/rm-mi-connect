@@ -12,6 +12,8 @@ export class OutboxSender {
 
   constructor(private readonly send: (force: boolean) => Promise<void>) {}
 
+  get running() { return this.active !== undefined; }
+
   async waitUntilIdle(): Promise<void> {
     while (this.active) await this.active.catch(() => undefined);
   }

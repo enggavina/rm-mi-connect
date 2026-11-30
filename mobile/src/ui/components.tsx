@@ -8,6 +8,7 @@ import { service } from '../core';
 import { canOpenSyncQueue, syncQueueSummary } from '../core/sync-recovery';
 import { useQueue } from './queue';
 import { useApp } from './state';
+import { AndroidUpdater } from '../../modules/android-updater';
 
 export const C = {
   bg: '#F5F5F6', ink: '#0E1724', navy: '#0E1724', muted: '#616875', line: '#DFE2E7',
@@ -130,6 +131,7 @@ export function Screen({ title, subtitle, children, auth = false, backHref, back
           </Card>
           <Card><Text style={s.h2}>Outras atividades</Text>
             <Button secondary title="Recebimento de equipamento" onPress={() => open('/recebimento')} />
+            {AndroidUpdater && service.installedAndroidUpdateBuild && <Button secondary title="Atualizações" onPress={() => open('/atualizacoes')} />}
           </Card>
           <Text style={s.muted}>A troca de operador mantém os rascunhos e os envios pendentes de cada pessoa.</Text>
         </ScrollView>

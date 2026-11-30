@@ -12,7 +12,8 @@ import { createCatalogWorkshopAuthorizer, isScopedEngineeringWrite, isScopedPlan
 import { workshopReadResult, workshopRosterRequired, type WorkshopRead } from './workshop-read-policy';
 import { WorkshopContextError } from './workshop-context';
 import { AllocationExportError } from './allocation-export-data';
-import { androidPilotKey, androidPilotRelease } from '@/shared/android-pilot-release';
+import { androidPilotRelease } from '@/shared/android-pilot-release';
+import { androidApkObject, type AndroidApkRelease } from './android-apk';
 
 export const SSO_SESSION_COOKIE = 'em-sso-session';
 export const SSO_FLOW_COOKIE = 'em-sso-flow';
@@ -58,11 +59,15 @@ export function readSsoWorkshopContext(context: SsoContext) {
   return catalogWorkshops.readContext(context);
 }
 
-export async function signAndroidPilotApk() {
-  if (required('SUPABASE_URL') !== androidPilotRelease.platformOrigin) throw new CorporateAuthError('CORP_UNCONFIGURED');
-  const { data, error } = await bridge().storage.from(androidPilotRelease.bucket)
-    .createSignedUrl(androidPilotKey, 60, { download: androidPilotRelease.file });
+export async function signAndroidApk(release: AndroidApkRelease) {
+  const { bucket, platformOrigin, file, key } = androidApkObject(release);
+  if (required('SUPABASE_URL') !== platformOrigin) throw new CorporateAuthError('CORP_UNCONFIGURED');
+  const { data, error } = await bridge().storage.from(bucket).createSignedUrl(key, 60, { download: file });
   return error ? null : data.signedUrl;
+}
+
+export function signAndroidPilotApk() {
+  return signAndroidApk(androidPilotRelease);
 }
 
 export async function cellOperatorAccess(context: SsoContext, cell: string, change?: { operator: string; enabled: boolean; revision: number }) {

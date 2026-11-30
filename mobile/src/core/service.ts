@@ -11,6 +11,7 @@ import { LocalDatabase } from './database';
 import { cacheIdentity, forgetCachedIdentity, offlineIdentity, prepareIdentityVerifier, refreshCachedIdentity, secureStorage } from './secure';
 import { applyOperatorContext } from './operator-policy';
 import { operatorWorkshopDenied, readWorkshopOperatorCells } from './operator-workshop';
+import { androidUpdateBuild, requestAndroidUpdate, type AndroidUpdate } from './android-update';
 import { needsWorkshopCatalogReconciliation, operatorCatalogKey, operatorScopedCatalogTable, pullWorkshopCatalogTables, readWorkshopCatalogPage, visibleOperatorCatalogRows, type CatalogCursor, type CatalogSession } from './catalog-workshop';
 import { sendWorkshopMutation } from './mutation-workshop';
 import { assertReceivingDraftUnchanged, ReceivingDraftCoordinator, receivingDraftMeta, type ReceivingDraftEntry, type ReceivingDraftMeta, type ReceivingDraftRemote, type ReceivingDraftTransport } from './receiving-drafts';
@@ -54,6 +55,8 @@ const scopedDraftMedia = scopedDrafts && scopedUploads && scopedReceiving;
 const scopedExecution = scopedMutations && process.env.EXPO_PUBLIC_EM_SCOPED_EXECUTION === 'true';
 const androidBuild = Platform.OS === 'android' && scopedDraftMedia && scopedExecution && Constants.expoConfig?.version
   && Constants.expoConfig.android?.versionCode ? `${Constants.expoConfig.version}/${Constants.expoConfig.android.versionCode}` : undefined;
+const installedAndroidUpdateBuild = Platform.OS === 'android'
+  ? androidUpdateBuild(Constants.expoConfig?.version, Constants.expoConfig?.android?.versionCode) : null;
 const mediaDirectory = `${FileSystem.documentDirectory}rm-media/`;
 const timestamp = () => new Date().toISOString();
 const errorText = (error: unknown) => error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String(error.message) : String(error);
@@ -462,6 +465,26 @@ class MobileService {
     const session = await this.syncSession(scope.owner);
     scope.assertCurrent();
     return { deviceToken: session.access_token, operatorId: scope.actor, operatorToken: scope.token, workshopId: scope.workshop };
+  }
+
+  get installedAndroidUpdateBuild() { return installedAndroidUpdateBuild; }
+
+  async androidUpdate(signal: AbortSignal, expected?: AndroidUpdate) {
+    if (!installedAndroidUpdateBuild || !this.snapshot.online) throw new Error('Conecte-se à internet para consultar atualizações.');
+    const scope = await this.operatorWorkshop();
+    const session = await this.projectNetworkScope(scope);
+    const result = await requestAndroidUpdate(session, installedAndroidUpdateBuild, url, signal, expected);
+    scope.assertCurrent();
+    return result;
+  }
+
+  async prepareForAndroidInstall() {
+    const scope = await this.operatorWorkshop();
+    await this.database.idle();
+    scope.assertCurrent();
+    if (this.snapshot.syncing || this.outbox.running || this.draftUploads.running || this.mediaTransfers.size) {
+      throw new Error('O EM está enviando registros. Aguarde o envio atual e tente novamente.');
+    }
   }
 
   private projectPreparationKey(scope: OperatorWorkshop, cellId: string, projectId: string) {
