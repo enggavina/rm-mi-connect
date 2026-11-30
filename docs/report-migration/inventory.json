@@ -1563,7 +1563,10 @@
           "completed_approval_decisions_in_em": 0,
           "review_actor_present": false,
           "execution_date_present": false,
-          "legacy_pdf_or_word_attachment_registered_for_same_os": false
+          "legacy_pdf_or_word_attachment_registered_for_same_os": false,
+          "approved_occurrences_with_effective_equipment_type_and_route": 3,
+          "occurrences_with_recorded_operator": 3,
+          "occurrences_with_execution_date_or_review_actor_or_approval_decision_author": 0
         },
         "editor_review": {
           "model_id": "760f6d57-1169-5858-84f5-f2313f40a481",
@@ -2023,7 +2026,8 @@
     "status": "needs_technical_confirmation"
   },
   "bma_acbt_final_v6_review": {
-    "source": "[IA-IP] Teste Eletrico Final AC-BT V6",
+    "source": "templates_docx/3 - FM/1 - Teste Eletrico Final AC-BT V6.docx",
+    "word_sha256": "3010f8e37744a794245ddd4923eff637ab72c785210e1627e6d82ce5f1085eec",
     "form": "Testes Elétricos Finais Para Motores AC-BT",
     "legacy_fields": 133,
     "direct_question_links": 115,
@@ -2040,15 +2044,45 @@
       "imbalance_outputs": ["imbalance_02_ohm_1", "imbalance_02_ohm_2"],
       "imbalance": "Calculado por grupo de terminais sobre as resistências corrigidas antes de arredondar. O legado usa 100 × (máximo / mínimo − 1).",
       "expected_outputs_verified_with_synthetic_fixture": 6,
-      "pending": "Confirmar se os registros do EM guardam leituras brutas ou já corrigidas, a regra de aprovação, o tratamento para grupos incompletos e a distinção entre zero válido e N/A. O legado omite a tag esperada em desequilíbrio zero e falha com um mínimo igual a zero nos dois grupos."
+      "real_values_calculation_trial": {
+        "verified_outputs": 16,
+        "insulation_outputs": 8,
+        "ohmic_outputs": 6,
+        "complete_imbalance_groups": 2,
+        "recorded_temperature_unit": "°C",
+        "same_order_legacy_pdf_available": false,
+        "interpretation": "A comparação reproduz o algoritmo arquivado com os valores registrados daquela ocorrência. A aplicação na emissão depende da confirmação de que as leituras gravadas são brutas."
+      },
+      "pending": "Confirmar se os registros do EM guardam leituras brutas ou já corrigidas, o tratamento para grupos incompletos e a distinção entre zero válido e N/A. O legado omite a tag esperada em desequilíbrio zero e falha com um mínimo igual a zero nos dois grupos."
     },
-    "approved_form_occurrences_on_classified_equipment": 23,
+    "approved_form_occurrences_on_classified_equipment_in_initial_audit": 23,
+    "approved_form_occurrences_on_current_equipment_route": 31,
     "sectioned_review_draft": {
       "sections": 8,
-      "fixture_pdf_pages": 11,
-      "published": false
+      "fixture_pdf_pages": 12,
+      "model_id": "321a36a5-7518-5dc3-8e38-20becb1b578f",
+      "workshop": "BMA",
+      "revision": 1,
+      "verified_recorded_values": 130,
+      "source_fields_for_temperature_corrections": 15,
+      "sample_equipment_type": "MOTOR - AC-BT - STANDARD",
+      "real_preview_uses_exact_approved_occurrence": true,
+      "real_preview_pages": 12,
+      "import_sha256": "92e1adbbc9935b421c385c703811e2ed15e58db104794fbe81b9cdc573ccbfcf",
+      "audited_technical_import": true,
+      "published": false,
+      "assigned": false,
+      "issued": false,
+      "engineering_accepted": false
     },
-    "status": "needs_technical_confirmation"
+    "status": "editor_draft_pending_corrected_outputs_and_equipment_situation"
+  },
+  "bma_comparison_recheck_with_effective_equipment": {
+    "approved_acbt_projects_examined": 4,
+    "projects_with_selected_private_photos": 1,
+    "verified_private_pairs_between_mechanical_inspection_and_balancing": 0,
+    "pilot_form_photo_answers_in_related_fields": 0,
+    "resolved_using_production_equipment_type_rule": true
   },
   "bma_photo_pilot_review": {
     "os": "2026-06-17019",
