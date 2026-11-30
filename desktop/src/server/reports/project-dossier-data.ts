@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { adminClient } from '@/server/config';
 import { hasWebCapability } from '@/server/web/auth-policy';
 import { attachmentSignatureMatches } from '@/server/web/project-dossier-policy';
 import { signNativeWorkshopDocument, signProjectReport, signWorkshopArchive, signWorkshopDossierDocument } from '@/server/web/project-dossier-storage';
 import { readSsoWorkshopContext } from '@/server/web/sso-bridge';
 import { isNativeWorkshopMediaPath, resolveWorkshopMedia } from '@/server/web/workshop-media';
 import { ReportCatalogError } from './catalog';
+import { reportDatabase } from './database';
 import { type DossierPdfItem } from './project-dossier-pdf';
 import { readReportPhoto, type ReportAccess } from './project-report-data';
 
@@ -43,7 +43,7 @@ export const frozenDossierSchema = z.object({
 async function query(access: ReportAccess, projectId: string, selection?: DossierSelection, expectedWorkshop?: string) {
   const context = await readSsoWorkshopContext(access.sso);
   if (expectedWorkshop && context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado.');
-  const result = await adminClient().rpc('rm_sso_project_dossier_sources_v1', {
+  const result = await reportDatabase().rpc('rm_sso_project_dossier_sources_v1', {
     p_session_hash: access.sso.sessionHash, p_context: context, p_project: projectId,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'), p_selection: selection ?? null,
   }).abortSignal(AbortSignal.timeout(20_000));

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { adminClient } from '@/server/config';
 import { hasWebCapability } from '@/server/web/auth-policy';
 import { readSsoWebAccessByHash, readSsoWorkshopContext } from '@/server/web/sso-bridge';
 import { CorporateAuthError } from '@/server/web/sso-policy';
@@ -7,6 +6,7 @@ import { WorkshopContextError } from '@/server/web/workshop-context';
 import { findStoredProjectReport, storeProjectReport } from '@/server/web/project-dossier-storage';
 import { ReportCatalogError } from './catalog';
 import { reportCategorySchema } from './authoring';
+import { reportDatabase } from './database';
 import { reportDefinitionSchema } from './definition';
 import { renderReportPdf } from './pdf';
 import { projectReportsEnabled, type ReportAccess } from './project-report-data';
@@ -47,7 +47,7 @@ export async function projectReportJobOperation(access: ReportAccess, project: s
   expectedWorkshop?: string) {
   const context = await readSsoWorkshopContext(access.sso);
   if (expectedWorkshop && context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado.');
-  const result = await adminClient().rpc('rm_sso_project_report_jobs_v1', {
+  const result = await reportDatabase().rpc('rm_sso_project_report_jobs_v1', {
     p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_operation: operation, p_data: data,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'), p_manage: canIssueProjectReports(access),
   }).abortSignal(AbortSignal.timeout(20_000));
@@ -67,7 +67,7 @@ export async function projectDossierJobOperation(access: ReportAccess, project: 
   operation: 'find' | 'enqueue', data: Record<string, unknown>, expectedWorkshop?: string) {
   const context = await readSsoWorkshopContext(access.sso);
   if (expectedWorkshop && context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado.');
-  const result = await adminClient().rpc('rm_sso_project_dossier_jobs_v1', {
+  const result = await reportDatabase().rpc('rm_sso_project_dossier_jobs_v1', {
     p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_operation: operation, p_data: data,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'), p_manage: canIssueProjectReports(access),
   }).abortSignal(AbortSignal.timeout(20_000));
@@ -114,7 +114,7 @@ async function renderClaimedReport(job: z.infer<typeof claimedJob>) {
 }
 
 export async function processProjectReportJob() {
-  const db = adminClient();
+  const db = reportDatabase();
   const claim = await db.rpc('rm_report_job_claim_v1').abortSignal(AbortSignal.timeout(15_000));
   if (claim.error) throw new Error('Report queue claim unavailable');
   if (!claim.data) return false;

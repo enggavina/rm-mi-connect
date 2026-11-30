@@ -1,4 +1,3 @@
-import { adminClient } from '@/server/config';
 import { getWebUser } from '@/server/web/auth';
 import { readSsoWorkshopContext } from '@/server/web/sso-bridge';
 import { CorporateAuthError } from '@/server/web/sso-policy';
@@ -6,6 +5,7 @@ import { WorkshopContextError } from '@/server/web/workshop-context';
 import type { SsoContext } from '@/server/web/auth-policy';
 import { reportDefinitionSchema } from './definition';
 import { starterReport } from './starter-templates';
+import { reportDatabase } from './database';
 import type { ReportAuthoring, ReportBinding, ReportCatalogCommand } from './authoring';
 
 export function reportCatalogEnabled() {
@@ -26,7 +26,7 @@ export async function reportCatalogAccess() {
 
 export async function reportCatalogOperation(session: SsoContext, operation: ReportCatalogCommand['operation'] | 'list' | 'detail' | 'version' | 'sources' | 'questions', data: Record<string, unknown> = {}) {
   const context = await readSsoWorkshopContext(session);
-  const result = await adminClient().rpc('rm_sso_report_templates_v1', {
+  const result = await reportDatabase().rpc('rm_sso_report_templates_v1', {
     p_session_hash: session.sessionHash, p_context: context, p_operation: operation, p_data: data,
   });
   if (result.error) {

@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { PDFDocument } from '@pdfme/pdf-lib';
 import { z } from 'zod';
-import { adminClient } from '@/server/config';
 import { getWebUser } from '@/server/web/auth';
 import { hasWebCapability, type SsoContext } from '@/server/web/auth-policy';
 import { signNativeWorkshopDocument, signPrivateLegacyWorkshopImage, signWorkshopArchive } from '@/server/web/project-dossier-storage';
@@ -10,6 +9,7 @@ import { CorporateAuthError } from '@/server/web/sso-policy';
 import { WorkshopContextError } from '@/server/web/workshop-context';
 import { isNativeWorkshopMediaPath, relayLegacyWorkshopImage, resolveWorkshopMedia, workshopMediaTarget } from '@/server/web/workshop-media';
 import { ReportCatalogError, reportCatalogEnabled } from './catalog';
+import { reportDatabase } from './database';
 import { collectReportPhotos, maxReportPhotos, maxReportSourceBytes, projectReportListSchema, projectReportSourcesSchema, resolveProjectReport,
   ReportSourceLimitError, type ReportPhotoContent } from './project-sources';
 
@@ -46,7 +46,7 @@ function assertReportQuery(error: { code: string } | null) {
 }
 
 async function querySources(access: ReportAccess, context: ReportContext, project: string, template?: string) {
-  const result = await adminClient().rpc('rm_sso_project_report_sources_v1', {
+  const result = await reportDatabase().rpc('rm_sso_project_report_sources_v1', {
     p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_template: template ?? null,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'),
   });
@@ -134,7 +134,7 @@ async function loadProjectReportPhotos(access: ReportAccess, context: ReportCont
   const output = new Map<string, ReportPhotoContent>();
   if (!photos.length) return output;
   if (photos.length > maxReportPhotos) assertReportQuery({ code: 'PT413' });
-  const result = await adminClient().rpc('rm_sso_project_report_photo_refs_v1', {
+  const result = await reportDatabase().rpc('rm_sso_project_report_photo_refs_v1', {
     p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_photos: photos,
   });
   assertReportQuery(result.error);
