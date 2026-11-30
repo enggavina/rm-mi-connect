@@ -24,7 +24,10 @@ export function OperationProjectGallery({ result, type }: { result: Awaited<Retu
     <OperationHeading eyebrow={`${data.cell} · ${data.title}`} title="Galeria do projeto" description="Fotos já registradas no projeto." />
     <OperationGalleryFilter href={href} type={type} />
     <p className={s.badge}>{data.total} {data.total === 1 ? 'foto registrada' : 'fotos registradas'}</p>
-    {!data.photos.length && <OperationNotice>Nenhuma foto registrada para esta seleção.</OperationNotice>}
+    {!data.photos.length && <OperationNotice>
+      <p>Nenhuma foto registrada para esta seleção.</p>
+      <a className={s.back} href={`${project}/registro-fotos`}>Registrar fotos</a>
+    </OperationNotice>}
     {pager}
     {!!data.photos.length && <ul className={s.cards} aria-label="Fotos registradas">{data.photos.map(photo => <li key={photo.id} className={s.card}>
       <span className={s.badge}>{photo.type}</span>

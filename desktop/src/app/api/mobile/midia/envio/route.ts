@@ -1,12 +1,10 @@
 import { createHash } from 'node:crypto';
 import { AttachmentBodyTooLarge, boundedAttachmentForm } from '@/server/web/project-dossier-upload';
 import { attachmentSignatureMatches } from '@/server/web/project-dossier-policy';
-import { storeImmutableDocument } from '@/server/web/project-dossier-storage';
 import { WorkshopContextError } from '@/server/web/workshop-context';
-import { required } from '@/server/config';
 import { operatorToken } from '@/server/operation/policy';
-import { authorizeWorkshopMediaUpload, operationService } from '@/server/operation/session';
-import { MAX_MEDIA_UPLOAD_BODY, MAX_MEDIA_UPLOAD_METADATA, nativeMediaReceipt, nativeMediaUpload } from '@/server/operation/media-upload-policy';
+import { operationService, storeWorkshopMedia } from '@/server/operation/session';
+import { MAX_MEDIA_UPLOAD_BODY, MAX_MEDIA_UPLOAD_METADATA, nativeMediaUpload } from '@/server/operation/media-upload-policy';
 
 export const runtime = 'nodejs';
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
@@ -36,17 +34,10 @@ export async function POST(request: Request) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!attachmentSignatureMatches(bytes, input.mime) || createHash('sha256').update(bytes).digest('hex') !== input.sha256) return failure(422);
     const scope = await operationService.authorizeNativeOperation(bearer, actor.data, input.workshopOrigin);
-    const reserve = await authorizeWorkshopMediaUpload(scope, input, false);
-    if (reserve.error) return failure(rpcCodes[reserve.error.code] ?? 503);
-    const authorized = nativeMediaReceipt(reserve.data, input);
-    if (!authorized) return failure(503);
-    await storeImmutableDocument(authorized.path, bytes, input.mime, input.sha256);
-    const current = await operationService.authorizeNativeOperation(bearer, actor.data, input.workshopOrigin);
-    const saved = await authorizeWorkshopMediaUpload(current, input, true);
-    if (saved.error) return failure(rpcCodes[saved.error.code] ?? 503);
-    const confirmed = nativeMediaReceipt(saved.data, input, true);
-    if (!confirmed) return failure(503);
-    return Response.json({ ...confirmed, url: `${required('SUPABASE_URL')}/storage/v1/object/authenticated/rm-documentos/${confirmed.path}` }, { headers });
+    const stored = await storeWorkshopMedia(scope, input, bytes,
+      () => operationService.authorizeNativeOperation(bearer, actor.data, input.workshopOrigin));
+    if (stored.error) return failure(rpcCodes[stored.error.code] ?? 503);
+    return Response.json({ ...stored.data.confirmed, url: stored.data.url }, { headers });
   } catch (error) {
     return failure(error instanceof WorkshopContextError ? error.status : 503);
   }

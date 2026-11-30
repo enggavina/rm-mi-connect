@@ -1,4 +1,4 @@
-import { Clipboard, Folder, Image as ImageIcon, Info, MessageCircle } from 'lucide-react';
+import { Camera, Clipboard, Folder, Image as ImageIcon, Info, MessageCircle } from 'lucide-react';
 import { Icon } from '@/components/web/icons';
 import type { loadBrowserProjectInformation, loadBrowserProjectSummary } from '@/server/operation/session';
 import { OperationBack, OperationHeading, OperationNotice, OperationScreen, operationIssue } from './operation-screen';
@@ -17,6 +17,7 @@ export function OperationProjectOverview({ result }: { result: Awaited<ReturnTyp
     { title: 'Informações do projeto', icon: Info, route: 'informacoes', detail: 'Cliente, equipamento, prazos e planejamento' },
     { title: 'Formulários', icon: Clipboard, route: 'formularios', detail: `${data.formCount} ${data.formCount === 1 ? 'vinculado' : 'vinculados'}` },
     { title: 'Galeria', icon: ImageIcon, route: 'galeria', detail: gallery ? `${gallery.total} ${gallery.total === 1 ? 'foto registrada' : 'fotos registradas'} no projeto` : 'Fotos registradas no projeto' },
+    { title: 'Registrar fotos', icon: Camera, route: 'registro-fotos', detail: 'Fotos obrigatórias ou complementares' },
     { title: 'Documentos', icon: Folder, route: 'documentos', detail: 'Anexos, nota fiscal e relatórios do projeto' },
     { title: 'Comentários', icon: MessageCircle, route: 'comentarios', detail: 'Histórico e observações da célula' },
   ];

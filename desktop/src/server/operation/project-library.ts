@@ -13,12 +13,18 @@ export type GalleryType = typeof galleryTypes[number];
 export const documentKey = z.union([z.literal('nota-fiscal'), z.literal('proposta'),
   z.templateLiteral([z.enum(['anexo-', 'relatorio-']), z.uuid()])]);
 
+export function requiredProjectPhotoSlots(detail: OperationProjectDetail) {
+  const allocation = detail.tables.rm_celulas_projeto![0];
+  return detail.tables.rm_fotos?.filter(photo => photo.projeto_id === detail.project_id && photo.celula_id === detail.cell_id
+    && photo.lixeira === false && photo.categoria_foto === 'obrigat_ria'
+    && (!photo.celula_projeto_id || photo.celula_projeto_id === allocation.id)) ?? [];
+}
+
 export function projectGallery(detail: OperationProjectDetail) {
-  const { title, cell, cellId, projectId, allocation } = readProjectContext(detail);
+  const { title, cell, cellId, projectId } = readProjectContext(detail);
   const users = new Map(detail.tables.rm_users?.map(row => [row.id, projectText(row.nome)]));
   const rows = detail.tables.rm_fotos?.filter(photo => photo.projeto_id === projectId && photo.lixeira === false) ?? [];
-  const required = rows.filter(photo => photo.celula_id === cellId && photo.categoria_foto === 'obrigat_ria'
-    && (!photo.celula_projeto_id || photo.celula_projeto_id === allocation.id));
+  const required = requiredProjectPhotoSlots(detail);
   const photos = rows.flatMap(photo => {
     const reference = projectText(photo.foto_url);
     if (!reference) return [];

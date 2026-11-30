@@ -221,6 +221,14 @@ a.card:hover { border-color: var(--red); }
 .photoButton { padding: 0; width: 100%; height: 190px; border-radius: 12px; background: var(--soft); overflow: hidden; }
 .photoButton img { width: 100%; height: 100%; object-fit: contain; }
 .galleryPhotoButton { composes: photoButton; height: 260px; }
+.photoRegistration, .photoInput { display: grid; gap: 14px; }
+.photoRegistration[hidden] { display: none; }
+.photoRegistration > p { margin: 0; }
+.photoTabs, .photoInputButtons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.photoInputButtons button { padding-inline: 8px; }
+.photoTabs button { min-height: 56px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-size: 16px; font-weight: 700; }
+.photoTabs button[aria-selected="true"] { background: var(--red); color: #fff; }
+.capturePreview { width: 100%; height: 230px; object-fit: contain; background: var(--soft); border-radius: 12px; }
 .photoDialog { border: 0; border-radius: 16px; padding: 16px; width: min(900px, calc(100% - 24px)); color: var(--ink); }
 .photoDialog::backdrop { background: #0e1724c9; }
 .photoDialogBody { display: grid; gap: 12px; }
