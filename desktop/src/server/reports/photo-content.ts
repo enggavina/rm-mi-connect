@@ -26,7 +26,8 @@ export async function prepareReportPhoto(bytes: Buffer, mime: 'image/png' | 'ima
     await pdf.embedPng(Uint8Array.from(bytes));
   } else {
     if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8 || (jpegHasTrailer && !bytes.includes(jpegEnd, 2))) return null;
-    const image = await pdf.embedJpg(bytes);
+    // The JPEG decoder also assumes the underlying ArrayBuffer starts at the image.
+    const image = await pdf.embedJpg(Uint8Array.from(bytes));
     if (image.width * image.height > maxPixels) return null;
   }
   signal?.throwIfAborted();
