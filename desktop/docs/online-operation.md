@@ -22,6 +22,8 @@ Esse acesso cobre a consulta de células, projetos ativos e modelos de formulár
 
 No detalhe do projeto, abra **Formulários**. A busca encontra modelos vinculados e registros enviados pela descrição, pelo modelo ou pelo código do registro. **Abrir preenchimento** fica disponível em modelos ativos, quando a alocação permite edição. Os subtítulos do formulário começam recolhidos.
 
+Selecione **Peritagem** para ver os modelos e registros ligados ao projeto na célula de peritagem selecionada. O preenchimento, a consulta e as correções retornam ao catálogo de peritagem. Use **Todos os formulários** para voltar à lista geral da célula.
+
 A migração `063` acrescenta a consulta do modelo pelo caminho completo de célula, projeto e formulário nos dois acessos. O servidor consulta a oficina e o banco exige que o modelo esteja ativo e vinculado à alocação acessível. A confirmação de uso único da validação Microsoft inclui o identificador do formulário. A validação Microsoft é somente leitura.
 
 ## Registros enviados e revisões
