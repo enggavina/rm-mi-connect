@@ -12,6 +12,7 @@ import s from './report-designer.module.css';
 
 const tableFormats = {
   measurements: { head: ['Medição', 'Valor', 'Unidade'], widths: [50, 30, 20], photos: [] },
+  checklist: { head: ['Item', 'Resposta', 'Observação'], widths: [40, 22, 38], photos: [] },
   gallery: { head: ['Registro e legenda', 'Imagem'], widths: [51, 49], photos: [1] },
   comparison: { head: ['Ponto e legendas', 'Antes', 'Depois'], widths: [42, 29, 29], photos: [1, 2] },
 };
@@ -21,7 +22,7 @@ function configureBlock(block: ReportLayoutBlock, binding: ReportBinding | null)
   if (binding.kind !== 'measurements' && binding.kind !== 'gallery' && binding.kind !== 'comparison') {
     return { ...block, readOnly: false };
   }
-  const { head, widths, photos } = tableFormats[binding.kind];
+  const { head, widths, photos } = tableFormats[binding.kind === 'measurements' && binding.checklistRows ? 'checklist' : binding.kind];
   return { ...block, readOnly: false, content: '[]', head, headWidthPercentages: widths,
     columnStyles: { cellType: Object.fromEntries(photos.map(i => [i, 'image'])), imageHeight: Object.fromEntries(photos.map(i => [i, 43])) } };
 }

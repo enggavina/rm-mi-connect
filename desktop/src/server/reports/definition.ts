@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Schema, Template } from '@pdfme/common';
 
 export const maxReportDefinitionBytes = 3 * 1024 * 1024;
+export const maxReportTableRows = 250;
 export const reportFont = 'Roboto';
 const name = z.string().min(1).max(100).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 const blockSchema = z.object({
@@ -21,7 +22,7 @@ export function reportTableValue(block: Schema, value: unknown): string[][] {
   if (columns < 1 || columns > 12) throw new Error('Tabela inválida.');
   const types = (block.columnStyles as { cellType?: Record<string, unknown> } | undefined)?.cellType;
   const rows = typeof value === 'string' ? JSON.parse(value || '[]') : value;
-  if (!Array.isArray(rows) || rows.length > 250) throw new Error('Tabela excede o limite.');
+  if (!Array.isArray(rows) || rows.length > maxReportTableRows) throw new Error('Tabela excede o limite.');
   return rows.map(row => {
     if (!Array.isArray(row) || row.length !== columns) throw new Error('Linha da tabela inválida.');
     return row.map((cell, index) => (types?.[index] === 'image' ? reportImageContent : textContent).parse(cell));

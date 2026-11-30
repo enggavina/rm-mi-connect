@@ -136,3 +136,47 @@ test('o anexo fotográfico pagina vinte fotos com retrato e paisagem sem repeti�
   assert.ok(Array.isArray(previousReport.values.fotos));
   assert.equal(previousReport.values.fotos.length, 21);
 });
+
+test('o checklist mantém a observação na linha do item e usa respostas de uma única ocorrência aprovada', async () => {
+  const definition = starterReport('peritagem');
+  const table = definition.layout.schemas[0].find(block => block.name === 'ensaios')!;
+  table.head = ['Item', 'Resposta', 'Observação'];
+  const entry = (index: number, question: number, text: string, type = 'texto_longo') => ({
+    id: id(index), question_id: id(question), label: 'Pergunta', type, answer: text, items: [],
+    date: null, end_date: null, time: null, unit: null, updated_at: updated,
+  });
+  const record = {
+    cell_id: id(3), form_id: id(4), cell_name: 'Desmontagem', form_name: 'Ordem de Serviço', questions: [],
+    latest: { id: id(30), status: 'aprovado', updated_at: updated },
+    approved: { id: id(30), status: 'aprovado', updated_at: updated }, answers: [
+      entry(42, 22, 'Revisar fixação'), entry(45, 98, 'Fora do checklist'),
+      entry(44, 24, '  '), entry(41, 21, '0', 'numero'), entry(43, 23, 'N/A'),
+    ],
+  };
+  const binding = { field: 'ensaios', kind: 'measurements', required: true, cellId: id(3), formId: id(4), checklistRows: [
+    { label: 'Tampa', answerQuestionId: id(23), noteQuestionId: id(24) },
+    { label: 'Anel de fixação', answerQuestionId: id(21), noteQuestionId: id(22) },
+  ] };
+  const original = { project, model: { id: id(2), title: 'Ordem de Serviço', version: 1, category: 'outro' },
+    blueprint: { definition, bindings: [binding] },
+    records: [{ ...record, form_id: id(5), answers: [entry(49, 22, 'Outra versão')] }, record], photos: [] };
+  const sources = projectReportSourcesSchema.parse(original);
+  const report = resolveProjectReport(sources, new Map());
+  assert.deepEqual(report.values.ensaios, [['Tampa', 'N/A', ''], ['Anel de fixação', '0', 'Revisar fixação']]);
+  assert.equal(report.checks[0].state, 'ready');
+  const [reference] = report.references.ensaios;
+  assert.ok(reference.kind === 'form');
+  assert.equal(reference.id, id(30));
+  assert.deepEqual(reference.answers.map(item => item.id), [id(43), id(41), id(42)]);
+  assert.ok((await PDFDocument.load(await renderReportPdf(definition, report.values))).getPageCount() > 0);
+
+  const incomplete = resolveProjectReport({ ...sources, records: [{ ...record, answers: [entry(42, 22, 'Revisar fixação')] }] }, new Map());
+  assert.equal(incomplete.checks[0].state, 'blocked');
+  assert.match(incomplete.checks[0].message, /2 de 2 itens/);
+  assert.deepEqual(incomplete.values.ensaios, [['Tampa', '', ''], ['Anel de fixação', '', 'Revisar fixação']]);
+  for (const invalid of [
+    { ...binding, questionIds: [id(21)] },
+    { ...binding, checklistRows: [{ label: 'Tampa', answerQuestionId: id(21), noteQuestionId: id(21) }] },
+    { ...binding, checklistRows: [] },
+  ]) assert.equal(projectReportSourcesSchema.safeParse({ ...original, blueprint: { definition, bindings: [invalid] } }).success, false);
+});

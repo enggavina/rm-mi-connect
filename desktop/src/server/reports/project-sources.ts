@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import type { questionDimensions } from '../web/form-template-policy';
-import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportProjectFields, type ReportBinding } from './authoring';
+import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportProjectFields, type ReportBinding, type ReportChecklistRow } from './authoring';
 import { prepareReport } from './pdf';
 import type { ReportValue } from './definition';
 
@@ -149,49 +149,77 @@ type ResolvedBinding = {
   field: string; label: string; value: ReportValue; notice?: string; warning?: string; href: string; required: boolean; references: SourceRef[];
 };
 
+function measurementUnit(answer: Answer) {
+  const unit = (answer.unit ?? '').trim().slice(0, valueLength);
+  return measurementSymbols.get(unit) ?? unit;
+}
+
+function resolveChecklist(rows: ReportChecklistRow[], byQuestion: ReadonlyMap<string, Answer>) {
+  const answers: Answer[] = [];
+  let missing = 0;
+  function read(questionId: string) {
+    const item = byQuestion.get(questionId);
+    if (!item) return '';
+    const value = answerValue(item);
+    if (value === null) return '';
+    answers.push(item);
+    return [String(value), measurementUnit(item)].filter(Boolean).join(' ').slice(0, valueLength);
+  }
+  const values = rows.map(({ label, answerQuestionId, noteQuestionId }) => {
+    const answer = read(answerQuestionId);
+    if (!answer) missing++;
+    return [label, answer, read(noteQuestionId)];
+  });
+  return { values, answers, missing };
+}
+
 function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kind: 'answer' | 'measurements' }>): ResolvedBinding {
   const form = sources.records.find(item => item.cell_id === binding.cellId && item.form_id === binding.formId);
   const questionIds = binding.kind === 'measurements' ? binding.questionIds : undefined;
+  const checklistRows = binding.kind === 'measurements' ? binding.checklistRows : undefined;
   const answer = binding.kind === 'answer' ? form?.answers.find(item => item.question_id === binding.questionId) : undefined;
   const question = binding.kind === 'answer' ? form?.questions.find(item => item.id === binding.questionId) : undefined;
-  const label = [form?.cell_name, form?.form_name, questionIds ? humanize(binding.field) : question?.label || answer?.label]
+  const label = [form?.cell_name, form?.form_name, questionIds || checklistRows ? humanize(binding.field) : question?.label || answer?.label]
     .filter(Boolean).join(' · ') || humanize(binding.field);
-  const approvedId = form?.approved?.id;
-  const openRecord = approvedId || form?.latest?.id;
+  const approved = form?.approved;
+  const openRecord = approved?.id || form?.latest?.id;
   const destination = openRecord ? `/formularios/${openRecord}${answer ? `?resposta=${answer.id}#resposta-${answer.id}` : ''}`
     : `/projetos/${sources.project.id}?tab=formularios`;
   const base = { field: binding.field, label, href: destination, required: binding.required, references: [] };
-  if (!form?.approved) {
+  if (!form || !approved) {
     return { ...base, value: binding.kind === 'answer' ? null : [],
       notice: form?.latest ? 'Formulário enviado e sem registro aprovado nesta versão.' : 'Nenhum registro enviado nesta versão do formulário.' };
   }
-  let entries = answer ? [answer] : binding.kind === 'measurements' ? form.answers : [];
-  if (questionIds) {
-    const byQuestion = new Map<string, Answer>();
+  const warning = form.latest && form.latest.id !== approved.id ? 'Existe um envio mais recente. A prévia usa o último registro aprovado.' : undefined;
+  const reference = (answers: Answer[]): SourceRef => ({
+    kind: 'form', id: approved.id, formId: form.form_id, cellId: form.cell_id, updatedAt: approved.updated_at,
+    reviewedAt: approved.reviewed_at ?? null,
+    answers: answers.map(item => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at })),
+  });
+  const byQuestion = new Map<string, Answer>();
+  if (questionIds || checklistRows) {
     for (const item of form.answers) {
       if (!byQuestion.has(item.question_id)) byQuestion.set(item.question_id, item);
     }
-    entries = questionIds.flatMap(id => {
-      const item = byQuestion.get(id);
-      return item ? [item] : [];
-    });
   }
+  if (checklistRows) {
+    const checklist = resolveChecklist(checklistRows, byQuestion);
+    return { ...base, warning, value: checklist.values, references: [reference(checklist.answers)],
+      notice: checklist.missing ? `${checklist.missing} de ${checklistRows.length} itens do checklist sem resposta no registro aprovado.` : undefined };
+  }
+  const entries = questionIds
+    ? questionIds.flatMap(id => { const item = byQuestion.get(id); return item ? [item] : []; })
+    : answer ? [answer] : binding.kind === 'measurements' ? form.answers : [];
   const resolved = entries.flatMap(item => {
     const value = answerValue(item);
     return value === null ? [] : [{ item, value }];
   });
-  const value = binding.kind === 'answer' ? resolved[0]?.value ?? null : resolved.map(({ item, value: reading }) => {
-    const unit = (item.unit ?? '').trim().slice(0, valueLength);
-    return [(item.label || 'Resposta do formulário').slice(0, valueLength), String(reading), measurementSymbols.get(unit) ?? unit];
-  });
-  const reference: SourceRef = { kind: 'form', id: form.approved.id, formId: form.form_id, cellId: form.cell_id, updatedAt: form.approved.updated_at,
-    reviewedAt: form.approved.reviewed_at ?? null,
-    answers: resolved.map(({ item }) => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at })) };
+  const value = binding.kind === 'answer' ? resolved[0]?.value ?? null : resolved.map(({ item, value: reading }) =>
+    [(item.label || 'Resposta do formulário').slice(0, valueLength), String(reading), measurementUnit(item)]);
   const missing = questionIds ? questionIds.length - resolved.length : 0;
-  return { ...base, value, references: [reference],
+  return { ...base, value, warning, references: [reference(resolved.map(({ item }) => item))],
     notice: missing ? `Faltam respostas para ${missing} de ${questionIds?.length} perguntas selecionadas no registro aprovado.`
-      : resolved.length ? undefined : 'Resposta ausente no registro aprovado.',
-    warning: form.latest && form.latest.id !== form.approved.id ? 'Existe um envio mais recente. A prévia usa o último registro aprovado.' : undefined };
+      : resolved.length ? undefined : 'Resposta ausente no registro aprovado.' };
 }
 
 function readPhotoBinding(sources: Sources, binding: PhotoBinding, assets: ReadonlyMap<string, ReportPhotoContent>): ResolvedBinding {

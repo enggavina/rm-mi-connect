@@ -61,7 +61,7 @@ do $$
 declare
   first_id uuid:=pg_temp.report_id(40);second_id uuid:=pg_temp.report_id(41);
   type_id uuid:=pg_temp.report_id(21);draft jsonb;
-  created jsonb;response jsonb;bad jsonb;assignment jsonb;photo_request jsonb;table_source jsonb;
+  created jsonb;response jsonb;bad jsonb;assignment jsonb;photo_request jsonb;table_source jsonb;checklist_source jsonb;
 begin
   draft:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"medicao"}]]}}'::jsonb,
     'bindings',jsonb_build_array(jsonb_build_object('field','medicao','kind','answer','required',true,
@@ -94,6 +94,23 @@ begin
   perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',bad)),'22023');
   perform pg_temp.report_deny(format('select pg_temp.report_call(2,''create'',%L)',created||jsonb_build_object('id',pg_temp.report_id(44),
     'draft',jsonb_set(draft,'{bindings,0}',table_source))),'42501');
+  checklist_source:=(table_source-'questionIds')||jsonb_build_object('checklistRows',jsonb_build_array(
+    jsonb_build_object('label','Tampa','answerQuestionId',pg_temp.report_id(25),'noteQuestionId',pg_temp.report_id(23)),
+    jsonb_build_object('label','Anel de fixação','answerQuestionId',pg_temp.report_id(23),'noteQuestionId',pg_temp.report_id(25))));
+  bad:=jsonb_set(draft,'{bindings,0}',checklist_source);
+  perform pg_temp.report_call(1,'create',created||jsonb_build_object('id',pg_temp.report_id(45),'draft',bad));
+  perform pg_temp.report_check(pg_temp.report_call(1,'detail',jsonb_build_object('id',pg_temp.report_id(45)))
+    ->'draft'->'bindings'->0->'checklistRows'=checklist_source->'checklistRows','checklist preserves labeled response and note pairs in order');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',
+    jsonb_set(bad,'{bindings,0,checklistRows,0,noteQuestionId}',to_jsonb(pg_temp.report_id(24))))),'42501');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',
+    jsonb_set(bad,'{bindings,0,checklistRows,0,answerQuestionId}',to_jsonb(pg_temp.report_id(27))))),'42501');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',
+    jsonb_set(bad,'{bindings,0,checklistRows,0,noteQuestionId}',to_jsonb(pg_temp.report_id(25))))),'22023');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',created||jsonb_build_object('revision',1,'draft',
+    jsonb_set(draft,'{bindings,0}',checklist_source||jsonb_build_object('questionIds',table_source->'questionIds')))),'22023');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(2,''create'',%L)',created||jsonb_build_object('id',pg_temp.report_id(46),
+    'draft',bad)),'42501');
   response:=pg_temp.report_call(1,'publish',jsonb_build_object('id',first_id,'revision',1));
   perform pg_temp.report_check(response->>'version'='1','first publication');
   perform pg_temp.report_check(response=pg_temp.report_call(1,'publish',jsonb_build_object('id',first_id,'revision',1)),'publication replay');

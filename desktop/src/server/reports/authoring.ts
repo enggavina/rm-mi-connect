@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { reportDefinitionSchema } from './definition';
+import type { Schema } from '@pdfme/common';
+import { maxReportTableRows, reportDefinitionSchema, reportTableValue } from './definition';
 
 export const reportProjectFields = {
   ordem_servico: 'Número da OS', cliente: 'Cliente', equipamento: 'Equipamento',
@@ -13,6 +14,13 @@ const optionalLabel = z.string().trim().min(1).max(140).optional();
 const answerSource = { cellId: uuid, formId: uuid };
 const base = { field, required: z.boolean() };
 const measurementQuestions = z.array(uuid.toLowerCase()).min(1).refine(ids => new Set(ids).size === ids.length);
+const checklistRow = z.object({
+  label: z.string().trim().min(1).max(8000),
+  answerQuestionId: uuid.toLowerCase(),
+  noteQuestionId: uuid.toLowerCase(),
+}).strict().refine(row => row.answerQuestionId !== row.noteQuestionId);
+
+export type ReportChecklistRow = z.infer<typeof checklistRow>;
 
 export function isReportAnswerType(type: string | null) {
   return type !== 'subt_tulo' && type !== 'assinatura' && type !== 'foto' && type !== 'foto_antes_depois';
@@ -21,7 +29,9 @@ export function isReportAnswerType(type: string | null) {
 export const reportBindingSchema = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('project'), key: z.enum(Object.keys(reportProjectFields) as [keyof typeof reportProjectFields, ...(keyof typeof reportProjectFields)[]]) }).strict(),
   z.object({ ...base, kind: z.literal('answer'), ...answerSource, questionId: uuid }).strict(),
-  z.object({ ...base, kind: z.literal('measurements'), ...answerSource, questionIds: measurementQuestions.optional() }).strict(),
+  z.object({ ...base, kind: z.literal('measurements'), ...answerSource, questionIds: measurementQuestions.optional(),
+    checklistRows: z.array(checklistRow).min(1).max(maxReportTableRows).optional(),
+  }).strict().refine(binding => !binding.questionIds || !binding.checklistRows),
   z.object({ ...base, kind: z.literal('photo'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel }).strict(),
   z.object({ ...base, kind: z.literal('gallery'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel,
     selectedOnly: z.boolean().optional() }).strict(),
@@ -41,6 +51,11 @@ export const reportAuthoringSchema = z.object({
       : binding.kind === 'project' || binding.kind === 'answer' ? 'text' : 'table';
     if (!block || block.readOnly || block.type !== expectedType || seen.has(binding.field)) {
       context.addIssue({ code: 'custom', path: ['bindings'], message: 'Confira o bloco e a origem de cada campo vinculado.' });
+    } else if (binding.kind === 'measurements' && binding.checklistRows) {
+      try { reportTableValue(block as Schema, [['Item', 'Resposta', 'Observação']]); }
+      catch {
+        context.addIssue({ code: 'custom', path: ['bindings'], message: 'Use três colunas de texto para o checklist.' });
+      }
     }
     if (binding.kind === 'comparison' && binding.beforeStage === binding.afterStage) {
       context.addIssue({ code: 'custom', path: ['bindings'], message: 'Escolha etapas diferentes para a comparação.' });

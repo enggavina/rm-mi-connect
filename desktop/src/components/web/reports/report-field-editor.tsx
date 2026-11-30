@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { isReportAnswerType, reportBindingSchema, reportProjectFields, type ReportBinding, type ReportQuestions, type ReportSources } from '@/server/reports/authoring';
+import { isReportAnswerType, reportBindingSchema, reportProjectFields, type ReportBinding, type ReportChecklistRow, type ReportQuestions, type ReportSources } from '@/server/reports/authoring';
 import { reportConditionSchema, type ReportDefinition } from '@/server/reports/definition';
 import type { ReportLayoutBlock } from './report-layout-editor';
+import { ReportChecklistEditor } from './report-checklist-editor';
 import { date } from '../ui';
 import s from './report-designer.module.css';
 
 type Rule = ReportDefinition['conditions'][number];
 const sourceLabels = { fixed: 'Conteúdo do modelo', project: 'Campo do projeto', answer: 'Resposta de formulário',
-  measurements: 'Tabela de respostas do formulário', photo: 'Foto por etapa', gallery: 'Galeria por etapa', comparison: 'Fotos antes e depois' };
-const sourceTypes = { text: ['fixed','project','answer'], image: ['fixed','photo'], table: ['fixed','measurements','gallery','comparison'] } as const;
+  measurements: 'Tabela de respostas do formulário', checklist: 'Checklist com resposta e observação',
+  photo: 'Foto por etapa', gallery: 'Galeria por etapa', comparison: 'Fotos antes e depois' };
+const sourceTypes = { text: ['fixed','project','answer'], image: ['fixed','photo'], table: ['fixed','measurements','checklist','gallery','comparison'] } as const;
 const blank = (value: FormDataEntryValue | null) => typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
 export function ReportFieldEditor({ block, binding, condition, names, sources, onBind, onRule }: {
@@ -23,21 +25,23 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
   onBind: (value: ReportBinding | null) => void;
   onRule: (value: Rule | null) => void;
 }) {
-  const [kind, setKind] = useState<ReportBinding['kind'] | 'fixed'>(binding?.kind ?? 'fixed');
+  const initialChecklist = binding?.kind === 'measurements' ? binding.checklistRows : undefined;
+  const [kind, setKind] = useState<keyof typeof sourceLabels>(initialChecklist ? 'checklist' : binding?.kind ?? 'fixed');
   const [cell, setCell] = useState(binding && 'cellId' in binding ? binding.cellId ?? '' : '');
   const [form, setForm] = useState(binding && 'formId' in binding ? binding.formId : '');
   const [question, setQuestion] = useState(binding?.kind === 'answer' ? binding.questionId : '');
   const [selectMeasurements, setSelectMeasurements] = useState(binding?.kind === 'measurements' && Boolean(binding.questionIds));
   const [measurementQuestions, setMeasurementQuestions] = useState<string[]>(binding?.kind === 'measurements' ? binding.questionIds ?? [] : []);
+  const [checklistRows, setChecklistRows] = useState<ReportChecklistRow[]>(initialChecklist ?? []);
   const [questions, setQuestions] = useState<ReportQuestions>([]);
   const [questionError, setQuestionError] = useState('');
   const [sourceError, setSourceError] = useState('');
   const [ruleError, setRuleError] = useState('');
   const [operator, setOperator] = useState<Rule['operator']>(condition?.operator ?? 'equals');
   const [operand, setOperand] = useState(typeof condition?.value === 'number' ? 'number' : typeof condition?.value === 'boolean' ? 'boolean' : 'text');
-  const isForm = kind === 'answer' || kind === 'measurements';
+  const isForm = kind === 'answer' || kind === 'measurements' || kind === 'checklist';
   const isPhoto = kind === 'photo' || kind === 'gallery' || kind === 'comparison';
-  const needsQuestions = kind === 'answer' || (kind === 'measurements' && selectMeasurements);
+  const needsQuestions = kind === 'answer' || kind === 'checklist' || (kind === 'measurements' && selectMeasurements);
 
   useEffect(() => {
     setQuestions([]);
@@ -57,6 +61,7 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
     setForm(value);
     setQuestion('');
     setMeasurementQuestions([]);
+    setChecklistRows([]);
   }
 
   function bind(event: FormEvent<HTMLFormElement>) {
@@ -69,14 +74,16 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
     const photo = { ...basic, ...scoped, title: blank(data.get('title')) };
     const input = kind === 'project' ? { ...basic, key: data.get('key') }
       : kind === 'answer' ? { ...basic, cellId: cell, formId: form, questionId: data.get('question') }
+      : kind === 'checklist' ? { ...basic, kind: 'measurements', cellId: cell, formId: form, checklistRows }
       : kind === 'measurements' ? { ...basic, cellId: cell, formId: form, questionIds: selectMeasurements ? measurementQuestions : undefined }
       : kind === 'comparison' ? { ...photo, beforeStage: blank(data.get('before')), afterStage: blank(data.get('after')) }
       : kind === 'gallery' ? { ...photo, stage: blank(data.get('stage')), selectedOnly: data.get('selectedOnly') === 'on' }
       : { ...photo, stage: blank(data.get('stage')) };
     const parsed = reportBindingSchema.safeParse(input);
     if (!parsed.success) {
-      setSourceError(kind === 'measurements' && selectMeasurements && !measurementQuestions.length
-        ? 'Escolha pelo menos uma pergunta para a tabela.' : 'Preencha a origem do bloco.');
+      setSourceError(kind === 'checklist' ? 'Inclua pelo menos um item e escolha duas perguntas diferentes por linha.'
+        : kind === 'measurements' && selectMeasurements && !measurementQuestions.length
+          ? 'Escolha pelo menos uma pergunta para a tabela.' : 'Preencha a origem do bloco.');
       return;
     }
     onBind(parsed.data);
@@ -134,6 +141,8 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
           })}
         </fieldset>}
       </>}
+      {kind === 'checklist' && form && <ReportChecklistEditor key={form} rows={checklistRows}
+        questions={questions.filter(item => isReportAnswerType(item.type))} onChange={setChecklistRows} />}
       {questionError && <p role="alert" className={s.status}>{questionError}</p>}
       {isPhoto && <label>Título da foto<input name="title" maxLength={140} defaultValue={binding && 'title' in binding ? binding.title : ''} /></label>}
       {(kind === 'photo' || kind === 'gallery') && <label>Etapa<input name="stage" maxLength={140} defaultValue={binding && 'stage' in binding ? binding.stage : ''} /></label>}

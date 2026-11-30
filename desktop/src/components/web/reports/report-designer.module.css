@@ -238,6 +238,19 @@
   padding: 8px;
 }
 
+.checklistRows {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+}
+
+.checklistActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 @media (max-width: 920px) {
   .workbench {
     grid-template-columns: minmax(0, 1fr);
