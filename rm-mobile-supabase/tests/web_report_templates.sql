@@ -109,6 +109,51 @@ begin
 end;
 $$;
 reset role;
+insert into public.rm_registros_formulario(id,projeto_id,celula_id,form_id,status,preenchido,revisado,data_revisao,data_conclusao)
+values(pg_temp.report_id(38),pg_temp.report_id(30),pg_temp.report_id(20),pg_temp.report_id(22),'aprovado',true,true,
+  clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day');
+insert into public.rm_respostas(id,registro_formulario_id,questao_id,resposta)
+values(pg_temp.report_id(61),pg_temp.report_id(38),pg_temp.report_id(23),'23');
+
+create function pg_temp.report_occurrence(office integer,project integer,occurrence integer,template integer default null,forms boolean default true)
+returns jsonb language sql as $$
+  select public.rm_sso_project_report_occurrence_v1(repeat('9',64),pg_temp.report_context(office),pg_temp.report_id(project),
+    pg_temp.report_id(occurrence),pg_temp.report_id(template),forms,true);
+$$;
+
+set local role authenticated;
+select pg_temp.report_deny('select pg_temp.report_occurrence(1,30,38)','42501');
+reset role;
+set local role service_role;
+do $occurrence$
+declare
+  response jsonb;
+begin
+  perform pg_temp.report_call(1,'create',jsonb_build_object('id',pg_temp.report_id(42),'title','Fotos da OS','category','fotos',
+    'draft','{"definition":{"version":1,"layout":{"schemas":[[{"name":"fotos"}]]}},"bindings":[{"field":"fotos","kind":"gallery","required":true}]}'::jsonb));
+  perform pg_temp.report_call(1,'publish',jsonb_build_object('id',pg_temp.report_id(42),'revision',1));
+  perform pg_temp.report_call(1,'assign',jsonb_build_object('id',pg_temp.report_id(42),'typeId',pg_temp.report_id(21),'version',1));
+
+  response:=pg_temp.report_occurrence(1,30,38);
+  perform pg_temp.report_check(jsonb_array_length(response->'models')=2,'catalog restricts models to the exact form and cell');
+  perform pg_temp.report_check(jsonb_array_length(pg_temp.report_occurrence(1,30,34)->'models')=0,'different form version never substitutes');
+  response:=pg_temp.report_occurrence(1,30,38,40);
+  perform pg_temp.report_check(response->'records'->0->'approved'->>'id'=pg_temp.report_id(38)::text
+    and response->'records'->0->'latest'->>'id'=pg_temp.report_id(38)::text
+    and response->'records'->0->'answers'->0->>'answer'='23','selected occurrence is used even when a newer approved record exists');
+  perform pg_temp.report_check(jsonb_array_length(response->'photos')=1,'other model sources remain available');
+  perform pg_temp.report_check(public.rm_sso_project_report_sources_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),
+    pg_temp.report_id(40),true,true)->'records'->0->'approved'->>'id'=pg_temp.report_id(32)::text,
+    'normal selection still uses the latest approved record');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(1,30,38,42)','PT404');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(1,30,34,40)','PT404');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(1,30,35,40)','PT404');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(1,30,33,40)','PT404');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(2,30,38,40)','PT404');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(1,30,38,null,false)','42501');
+end;
+$occurrence$;
+reset role;
 do $reports$
 declare
   model uuid:=pg_temp.report_id(40);project uuid:=pg_temp.report_id(30);created jsonb;claimed jsonb;

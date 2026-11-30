@@ -8,6 +8,7 @@ import { PageHeading, Status, Details, Empty, date } from '@/components/web/ui';
 import { Icon } from '@/components/web/icons';
 import { RecordReview } from '@/components/web/review';
 import { mayReview, recordSections } from '@/components/web/review-model';
+import { projectReportsEnabled } from '@/server/reports/project-report-data';
 
 export default async function RegistroFormulario({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ resposta?: string | string[] }> }) {
   const { id } = await params;
@@ -23,9 +24,14 @@ export default async function RegistroFormulario({ params, searchParams }: { par
   const historicalCount = sections.flatMap(section => section.answers).filter(answer => answer.historical).length;
   const title = form?.titulo || form?.title || record.descricao || 'Registro de formulário';
   const projectLabel = project?.numero || record.numero_projeto_rm;
+  const reportsForRecord = project && record.status === 'aprovado' && !!session.sso && projectReportsEnabled()
+    && hasWebCapability(session, 'em.projects.read') && hasWebCapability(session, 'em.documents.read');
   return <>
     <Link className="back-link" href="/formularios"><Icon name="back" size={15} />Todos os formulários</Link>
-    <PageHeading eyebrow="CONSULTA E REVISÃO" title={title} description={`${record.codigo_text || (record.codigo != null ? `Registro ${record.codigo}` : 'Registro de formulário')}${projectLabel ? ` · OS ${projectLabel}` : ''}`} actions={project && <Link className="button secondary" href={`/projetos/${project.id}?tab=formularios`}><Icon name="folder" size={15} />Ver projeto</Link>} />
+    <PageHeading eyebrow="CONSULTA E REVISÃO" title={title} description={`${record.codigo_text || (record.codigo != null ? `Registro ${record.codigo}` : 'Registro de formulário')}${projectLabel ? ` · OS ${projectLabel}` : ''}`} actions={project && <>
+      {reportsForRecord && <Link className="button" href={`/projetos/${project.id}?tab=relatorios&registro=${record.id}`}>Relatórios deste registro</Link>}
+      <Link className="button secondary" href={`/projetos/${project.id}?tab=formularios`}><Icon name="folder" size={15} />Ver projeto</Link>
+    </>} />
     <section className="panel"><div className="panel-header"><h2>Dados do registro</h2><Status value={record.status} /></div><div className="panel-content"><Details values={[
       ['Projeto', projectLabel || project?.nome], ['Responsável pelo preenchimento', names.get(record.identidade_user_id) || names.get(record.responsavel_user_id) || names.get(record.created_by_user_id)],
       ['Avaliador', names.get(record.avaliador_user_id)], ['Concluído em', date(record.data_conclusao, true)], ['Revisado em', date(record.data_revisao, true)],

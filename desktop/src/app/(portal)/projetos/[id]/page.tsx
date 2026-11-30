@@ -47,6 +47,7 @@ export default async function Projeto({ params, searchParams }: { params: Promis
   const reportsEnabled = !!session.sso && projectReportsEnabled();
   const tabs = projectTabs.filter(item => hasWebCapability(session, item.capability) && (item.id !== 'relatorios' || reportsEnabled));
   const tab = selectedProjectTab(query, tabs.map(item => item.id));
+  const reportRecordId = tab === 'relatorios' ? scheduleId(query.registro) : undefined;
   const liveTab = projectLiveTab(tab);
   const data = await getProject(id, { photoPage: typeof query.page === 'string' ? query.page : undefined, selection, photoOrder, includeDossier: false, includeEquipment: false, liveTab });
   if (!data) notFound();
@@ -161,8 +162,11 @@ export default async function Projeto({ params, searchParams }: { params: Promis
       <Pagination page={data.photoPage} pageSize={data.photoPageSize} total={data.photoTotal} base={`/projetos/${id}`} filters={{ tab: 'fotos', selection, photo_order: photoOrder }} />
     </>}
     {tab === 'documentos' && <ProjectDocumentsPanel projectId={id} projectVersion={project.updated_at} data={documentPage} filters={documentQuery.filters} error={documentError || undefined} canAdd={canEdit} closed={closed} />}
-    {tab === 'relatorios' && <ProjectReportsPanel projectId={id} canManage={session.profile.perfil === 'administrador' && hasWebCapability(session, 'em.form_templates.manage')}
-      showHistory={reportJobsEnabled()} canIssue={canEdit} showDossier={projectDossiersEnabled()} />}
+    {tab === 'relatorios' && (query.registro !== undefined && !reportRecordId
+      ? <p className="notice error" role="alert">Registro de formulário inválido. <Link href={`/projetos/${id}?tab=relatorios`}>Ver todos os modelos da OS</Link></p>
+      : <ProjectReportsPanel key={reportRecordId ?? id} projectId={id} recordId={reportRecordId}
+        canManage={session.profile.perfil === 'administrador' && hasWebCapability(session, 'em.form_templates.manage')}
+        showHistory={reportJobsEnabled()} canIssue={canEdit} showDossier={projectDossiersEnabled()} />)}
     {tab === 'historico' && <ProjectAuditPanel projectId={id} kind="operations" data={operationalAudit} names={{ cells: data.cells, users: data.users, forms: data.forms }} />}
     {tab === 'comentarios' && <ProjectCommentsPanel projectId={id} projectVersion={project.updated_at} data={commentPage} filters={commentQuery.filters} error={commentError || undefined} cells={data.cells} allocations={data.allocations} canAdd={canEdit && hasWebCapability(session, 'em.planning.read')} closed={closed} />}
   </>;

@@ -22,6 +22,8 @@ A prévia foi publicada no commit `751216d14697e18601eda17ab721c928e3a729e4`, Ra
 
 ## Emissão e histórico
 
+Em **Formulários → Relatórios deste registro**, o catálogo considera a célula e a versão do formulário da ocorrência aprovada aberta. A migração 144 confirma a OS, a oficina e o vínculo com a versão publicada do modelo. Conferência, prévia e emissão usam as respostas dessa ocorrência, inclusive quando há outra aprovação mais recente. As demais fontes do modelo seguem as regras da OS. O histórico registra os identificadores das respostas usadas.
+
 A migração 141 instala a fila da oficina. As emissões ficam habilitadas por `EM_PROJECT_REPORT_JOBS_ENABLED`. A requisição idempotente congela a versão do modelo, os identificadores das fontes e os valores usados. O processador do portal retoma reservas expiradas e só registra o documento depois de confirmar o objeto privado em `rm-documentos/web-reports/` pelo tamanho e SHA-256. Antes de processar, publicar ou assinar um download, o EM verifica a sessão, a oficina e as capacidades aplicáveis às fontes. Uma nova emissão registra outra revisão e preserva o PDF já publicado.
 
 O teste integrado no ambiente isolado emitiu laudo, anexo fotográfico e comparativo na mesma OS, repetiu os pedidos com a mesma chave, verificou os três PDFs e o histórico e recusou o download por outra OS e por outra oficina. A falha simulada entre upload e finalização foi recuperada usando o mesmo arquivo. O teste SQL também expirou uma reserva antes da finalização e confirmou que a nova execução criou apenas um documento. O Poppler renderizou os três resultados e confirmou duas imagens distintas com orientações diferentes nos documentos fotográficos. A suíte web passou com 738 testes.

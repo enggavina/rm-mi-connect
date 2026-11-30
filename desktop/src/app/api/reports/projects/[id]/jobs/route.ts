@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic';
 const uuid = z.string().uuid().transform(value => value.toLowerCase());
 const cursorSchema = z.object({ before: z.string().datetime({ offset: true }), beforeId: uuid }).strict();
 const command = z.discriminatedUnion('operation', [
-  z.object({ operation: z.literal('issue'), modelId: uuid, requestId: uuid, digest: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
+  z.object({ operation: z.literal('issue'), modelId: uuid, requestId: uuid, digest: z.string().regex(/^[a-f0-9]{64}$/),
+    recordId: uuid.optional() }).strict(),
   z.object({ operation: z.literal('retry'), jobId: uuid }).strict(),
 ]);
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
@@ -45,11 +46,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       const job = reportJobSchema.parse(await projectReportJobOperation(access, project, 'retry', { jobId: parsed.data.jobId }));
       return Response.json({ job }, { status: 202, headers });
     }
-    const { modelId, requestId, digest } = parsed.data;
+    const { modelId, requestId, digest, recordId } = parsed.data;
     const identity = { modelId, requestId, digest };
     const existing = await projectReportJobOperation(access, project, 'find', identity);
     if (existing) return Response.json({ job: reportJobSchema.parse(existing) }, { status: 202, headers });
-    const snapshot = await getProjectReportSnapshot(access, project, modelId, request.signal);
+    const snapshot = await getProjectReportSnapshot(access, project, modelId, request.signal, recordId);
     if (snapshot.digest !== digest) throw new ReportCatalogError(409, 'As fontes mudaram. Confira novamente antes de emitir.');
     if (snapshot.checks.some(item => item.state === 'blocked')) throw new ReportCatalogError(422, 'Resolva as pendências obrigatórias antes de emitir.');
     const job = reportJobSchema.parse(await projectReportJobOperation(access, project, 'enqueue', {
