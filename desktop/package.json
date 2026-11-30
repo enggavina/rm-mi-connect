@@ -32,6 +32,7 @@
     "qrcode": "1.5.4",
     "react": "^19.1.10",
     "react-dom": "^19.1.10",
+    "sharp": "0.35.5",
     "three": "0.180.0",
     "three-stdlib": "2.36.1",
     "tsx": "^4.20.6",
@@ -45,7 +46,6 @@
     "@types/react-dom": "^19.1.9",
     "@types/three": "0.180.0",
     "jsqr": "1.4.0",
-    "sharp": "0.35.5",
     "typescript": "~5.9.3"
   },
   "overrides": {

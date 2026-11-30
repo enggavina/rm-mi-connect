@@ -1,12 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { z } from 'zod';
 import { ReportDesigner } from '@/components/web/reports/report-designer';
 import { CreateReportTemplate, ImportReportTemplate } from '@/components/web/reports/report-catalog-client';
 import { Empty, PageHeading, date } from '@/components/web/ui';
 import { readReportLabSample, reportLabAccess, reportLabConfig, reportLabSamples } from '@/server/reports/lab';
-import { reportCatalogAccess, reportCatalogOperation } from '@/server/reports/catalog';
-import { reportCategories, reportTemplateSummarySchema } from '@/server/reports/authoring';
+import { readReportCatalogPage, reportCatalogAccess } from '@/server/reports/catalog';
+import { reportCategories } from '@/server/reports/authoring';
 import { reportPageFailure } from '@/server/reports/pages';
 
 export default async function ReportModels({ searchParams }: { searchParams: Promise<{ modelo?: string; pagina?: string }> }) {
@@ -15,10 +14,10 @@ export default async function ReportModels({ searchParams }: { searchParams: Pro
   if (!config) {
     const page = /^[1-9][0-9]{0,2}$/.test(query.pagina ?? '') ? Math.min(401, Number(query.pagina)) : 1;
     const session = await reportCatalogAccess().catch(reportPageFailure);
-    const models = await reportCatalogOperation(session, 'list', { offset: (page - 1) * 50 })
-      .then(result => z.array(reportTemplateSummarySchema).parse(result)).catch(reportPageFailure);
+    const { models, workshopCode } = await readReportCatalogPage(session, (page - 1) * 50).catch(reportPageFailure);
     return <>
-      <PageHeading title="Modelos de relatório" description="Crie modelos PDF e atribua suas versões aos tipos de equipamento da oficina." />
+      <PageHeading title="Modelos de relatório" eyebrow={`OFICINA ${workshopCode}`}
+        description="Crie modelos PDF e atribua suas versões aos tipos de equipamento da oficina." />
       <section className="panel"><div className="panel-header"><h2>Novo modelo</h2></div><div className="panel-content"><CreateReportTemplate /></div></section>
       <section className="panel"><div className="panel-header"><h2>Importação de rascunho</h2></div><div className="panel-content"><ImportReportTemplate /></div></section>
       <section className="panel"><div className="panel-header"><h2>Modelos da oficina</h2></div>

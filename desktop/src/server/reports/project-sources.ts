@@ -40,7 +40,7 @@ type Answer = FormRecord['answers'][number];
 type Photo = z.infer<typeof photo>;
 type PhotoBinding = Extract<ReportBinding, { kind: 'photo' | 'gallery' | 'comparison' }>;
 export type ReportPhotoRequest = { id: string; updated_at: string };
-export type ReportPhotoContent = { image: string; sha256: string };
+export type ReportPhotoContent = { image: string; sha256: string; renderedSha256?: string };
 export const maxReportPhotos = 100;
 export const maxReportSourceBytes = 16 * 1024 * 1024;
 const valueLength = 8000;
@@ -140,7 +140,7 @@ function answerValue(answer: Answer): string | number | null {
 type SourceRef =
   | { kind: 'project'; key: string; updatedAt: string; equipmentUpdatedAt: string | null; clientUpdatedAt: string | null }
   | { kind: 'form'; id: string; formId: string; cellId: string; updatedAt: string; reviewedAt: string | null; answers: { id: string; questionId: string; updatedAt: string }[] }
-  | { kind: 'photo'; id: string; updatedAt: string; sha256: string };
+  | { kind: 'photo'; id: string; updatedAt: string; sha256: string; renderedSha256?: string };
 
 export type ReportCheck = {
   field: string; label: string; state: 'ready' | 'warning' | 'blocked'; message: string; href: string;
@@ -236,7 +236,11 @@ function readPhotoBinding(sources: Sources, binding: PhotoBinding, assets: Reado
       .filter(Boolean).join(' · '),
     href: `/projetos/${sources.project.id}?tab=fotos${linked ? `&page=${linked.gallery_page}#foto-${linked.id}` : ''}`,
   };
-  const reference = (item: Photo): SourceRef => ({ kind: 'photo', id: item.id, updatedAt: item.updated_at, sha256: assets.get(item.id)!.sha256 });
+  const reference = (item: Photo): SourceRef => {
+    const asset = assets.get(item.id)!;
+    return { kind: 'photo', id: item.id, updatedAt: item.updated_at, sha256: asset.sha256,
+      ...(asset.renderedSha256 ? { renderedSha256: asset.renderedSha256 } : {}) };
+  };
   const image = (item?: Photo) => item ? assets.get(item.id)?.image ?? '' : '';
   const caption = (item: Photo | undefined) => item ? photoCaption(item) : 'Foto pendente';
   if (binding.kind === 'photo') {

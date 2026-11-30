@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { getWebUser } from '@/server/web/auth';
 import { readSsoWorkshopContext } from '@/server/web/sso-bridge';
 import { CorporateAuthError } from '@/server/web/sso-policy';
@@ -6,7 +7,8 @@ import type { SsoContext } from '@/server/web/auth-policy';
 import { reportDefinitionSchema } from './definition';
 import { starterReport } from './starter-templates';
 import { reportDatabase } from './database';
-import type { ReportAuthoring, ReportBinding, ReportCatalogCommand } from './authoring';
+import { reportSourcesSchema, reportTemplateDetailSchema, reportTemplateSummarySchema,
+  type ReportAuthoring, type ReportBinding, type ReportCatalogCommand } from './authoring';
 
 export function reportCatalogEnabled() {
   return process.env.EM_REPORTS_ENABLED === 'true';
@@ -25,12 +27,9 @@ export async function reportCatalogAccess() {
 }
 
 type CatalogOperation = Exclude<ReportCatalogCommand['operation'], 'import'> | 'list' | 'detail' | 'version' | 'sources' | 'questions';
+type CatalogContext = Awaited<ReturnType<typeof readSsoWorkshopContext>>;
 
-export async function reportCatalogOperation(session: SsoContext, operation: CatalogOperation, data: Record<string, unknown> = {}, expectedWorkshop?: string) {
-  const context = await readSsoWorkshopContext(session);
-  if (expectedWorkshop && context.workshop.code !== expectedWorkshop) {
-    throw new ReportCatalogError(403, 'O rascunho pertence a outra oficina. Confira a oficina da sessão e o arquivo selecionado.');
-  }
+async function queryReportCatalog(session: SsoContext, context: CatalogContext, operation: CatalogOperation, data: Record<string, unknown> = {}) {
   const result = await reportDatabase().rpc('rm_sso_report_templates_v1', {
     p_session_hash: session.sessionHash, p_context: context, p_operation: operation, p_data: data,
   });
@@ -44,6 +43,29 @@ export async function reportCatalogOperation(session: SsoContext, operation: Cat
     }
   }
   return result.data as unknown;
+}
+
+export async function reportCatalogOperation(session: SsoContext, operation: CatalogOperation, data: Record<string, unknown> = {}, expectedWorkshop?: string) {
+  const context = await readSsoWorkshopContext(session);
+  if (expectedWorkshop && context.workshop.code !== expectedWorkshop) {
+    throw new ReportCatalogError(403, 'O rascunho pertence a outra oficina. Confira a oficina da sessão e o arquivo selecionado.');
+  }
+  return queryReportCatalog(session, context, operation, data);
+}
+
+export async function readReportCatalogPage(session: SsoContext, offset: number) {
+  const context = await readSsoWorkshopContext(session);
+  const result = await queryReportCatalog(session, context, 'list', { offset });
+  return { models: z.array(reportTemplateSummarySchema).parse(result), workshopCode: context.workshop.code };
+}
+
+export async function readReportTemplateEditor(session: SsoContext, id: string) {
+  const context = await readSsoWorkshopContext(session);
+  const [model, sources] = await Promise.all([
+    queryReportCatalog(session, context, 'detail', { id }).then(reportTemplateDetailSchema.parse),
+    queryReportCatalog(session, context, 'sources').then(reportSourcesSchema.parse),
+  ]);
+  return { model, sources, workshopCode: context.workshop.code };
 }
 
 function initialDraft({ title, category, useStarter }: Extract<ReportCatalogCommand, { operation: 'create' }>): ReportAuthoring {
