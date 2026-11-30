@@ -17,7 +17,8 @@ export const reportBindingSchema = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('answer'), ...answerSource, questionId: uuid }).strict(),
   z.object({ ...base, kind: z.literal('measurements'), ...answerSource }).strict(),
   z.object({ ...base, kind: z.literal('photo'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel }).strict(),
-  z.object({ ...base, kind: z.literal('gallery'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel }).strict(),
+  z.object({ ...base, kind: z.literal('gallery'), cellId: uuid.optional(), title: optionalLabel, stage: optionalLabel,
+    selectedOnly: z.boolean().optional() }).strict(),
   z.object({ ...base, kind: z.literal('comparison'), cellId: uuid.optional(), title: optionalLabel,
     beforeStage: z.string().trim().min(1).max(140), afterStage: z.string().trim().min(1).max(140) }).strict(),
 ]);

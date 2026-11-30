@@ -62,6 +62,7 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
       : kind === 'answer' ? { ...basic, cellId: cell, formId: form, questionId: data.get('question') }
       : kind === 'measurements' ? { ...basic, cellId: cell, formId: form }
       : kind === 'comparison' ? { ...photo, beforeStage: blank(data.get('before')), afterStage: blank(data.get('after')) }
+      : kind === 'gallery' ? { ...photo, stage: blank(data.get('stage')), selectedOnly: data.get('selectedOnly') === 'on' }
       : { ...photo, stage: blank(data.get('stage')) };
     const parsed = reportBindingSchema.safeParse(input);
     if (!parsed.success) { setSourceError('Preencha a origem do bloco.'); return; }
@@ -106,6 +107,8 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
       {questionError && <p role="alert" className={s.status}>{questionError}</p>}
       {isPhoto && <label>Título da foto<input name="title" maxLength={140} defaultValue={binding && 'title' in binding ? binding.title : ''} /></label>}
       {(kind === 'photo' || kind === 'gallery') && <label>Etapa<input name="stage" maxLength={140} defaultValue={binding && 'stage' in binding ? binding.stage : ''} /></label>}
+      {kind === 'gallery' && <label className={s.checkbox}><input type="checkbox" name="selectedOnly"
+        defaultChecked={binding?.kind === 'gallery' ? binding.selectedOnly === true : true} /> Usar somente fotos marcadas para relatório</label>}
       {kind === 'comparison' && <>
         <label>Etapa antes<input name="before" required maxLength={140} defaultValue={binding?.kind === 'comparison' ? binding.beforeStage : ''} /></label>
         <label>Etapa depois<input name="after" required maxLength={140} defaultValue={binding?.kind === 'comparison' ? binding.afterStage : ''} /></label>
