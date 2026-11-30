@@ -9,6 +9,7 @@ import { loadBrowserCellStatus, loadBrowserCellStatusRequirements, operationServ
   loadBrowserStageApprovals, submitBrowserStageApproval,
   loadBrowserFormAnswerMedia, submitBrowserFormRevision,
   confirmBrowserForm, prepareBrowserForm, uploadBrowserFormMedia,
+  lookupBrowserReceiving, prepareBrowserReceiving, runBrowserReceiving, uploadBrowserReceiving,
   type BrowserOperationResult } from './session';
 import { commentSubmission, projectActivityPath } from './project-activity';
 import { cellStatusSubmission, type CellStatusSubmission } from './cell-status';
@@ -19,6 +20,8 @@ import { formConfirmation, formPlanTicket, MAX_FORM_PAYLOAD_BYTES, proposedForm 
 import { FORM_PLAN_ENVELOPE } from '../web/sso-crypto';
 import { MAX_OPERATION_PHOTO_BYTES } from '../../shared/operation-photo';
 import { AttachmentBodyTooLarge, boundedAttachmentForm } from '../web/project-dossier-upload';
+import { openingProof, proposedReceiving, receivingLookup, receivingPlanAction, receivingPlanTicket } from './receiving-plan';
+import { MAX_PROJECT_ATTACHMENT_BYTES } from '../web/project-dossier-policy';
 
 function publicOrigin() {
   try {
@@ -128,6 +131,53 @@ export async function switchOperationOperator(request: Request, envelope?: strin
 
 const submissionStatus = { ok: 200, session: 401, forbidden: 403, invalid: 422, changed: 412, conflict: 409, unavailable: 503 };
 const projectActionStatus = { ...submissionStatus, missing: 404 };
+
+export async function processOperationReceiving(request: Request, phase: string) {
+  const origin = publicOrigin();
+  if (!origin || !fixedOriginPost(request, origin)) return denied();
+  const statuses = { ...projectActionStatus, tooLarge: 413, format: 415 };
+  const respond = (outcome: { status: keyof typeof statuses }) =>
+    NextResponse.json(outcome, { status: statuses[outcome.status], headers: SSO_HEADERS });
+  if (phase === 'arquivo') {
+    if (!/^multipart\/form-data;\s*boundary=/i.test(request.headers.get('content-type') ?? '')) return respond({ status: 'format' });
+    let tooLarge = false;
+    const result = await uploadBrowserReceiving(async () => {
+      try {
+        const body = await boundedAttachmentForm(request, FORM_PLAN_ENVELOPE + MAX_PROJECT_ATTACHMENT_BYTES + 16384);
+        const ticket = receivingPlanTicket.safeParse(body.get('ticket'));
+        const opening = openingProof.optional().safeParse(body.get('opening') ?? undefined);
+        const asset = body.get('asset'), file = body.get('file');
+        return ticket.success && opening.success && Array.from(body.keys()).length === (opening.data ? 4 : 3)
+          && typeof asset === 'string' && asset.length === 36 && file && typeof file !== 'string'
+          ? { ticket: ticket.data, opening: opening.data, asset, file } : null;
+      } catch (error) {
+        tooLarge = error instanceof AttachmentBodyTooLarge;
+        return null;
+      }
+    });
+    return respond(result.status === 'ok' ? tooLarge ? { status: 'tooLarge' } : result.data : { status: result.status });
+  }
+  if (phase !== 'buscar' && phase !== 'preparar' && phase !== 'confirmar') return respond({ status: 'missing' });
+  const raw = await readOperationText(request, /^application\/json(?:\s*;|$)/i, phase === 'confirmar' ? FORM_PLAN_ENVELOPE + 8192 : 300_000);
+  let body: unknown;
+  try { body = JSON.parse(raw ?? 'null'); } catch { return respond({ status: 'invalid' }); }
+  if (phase === 'buscar') {
+    const input = receivingLookup.safeParse(body);
+    if (!input.success) return respond({ status: 'invalid' });
+    const result = await lookupBrowserReceiving(input.data);
+    return respond(result.status === 'ok' ? { ...result.data, status: 'ok' } : { status: result.status });
+  }
+  if (phase === 'preparar') {
+    const input = proposedReceiving.safeParse(body);
+    if (!input.success) return respond({ status: 'invalid' });
+    const result = await prepareBrowserReceiving(input.data);
+    return respond(result.status === 'ok' ? result.data : { status: result.status });
+  }
+  const input = receivingPlanAction.safeParse(body);
+  if (!input.success) return respond({ status: 'invalid' });
+  const result = await runBrowserReceiving(input.data);
+  return respond(result.status === 'ok' ? result.data : { status: result.status });
+}
 
 export async function processOperationForm(request: Request, phase: string) {
   const origin = publicOrigin();

@@ -14,6 +14,8 @@ const config: NextConfig = {
       { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
     ] }, { source: '/operacao/celulas/:cellId/projetos/:projectId/registro-fotos', headers: [
       { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
+    ] }, { source: '/operacao/recebimento', headers: [
+      { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
     ] }, { source: '/operacao/celulas/:cellId/projetos/:projectId/formularios/:formId', headers: [
       { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
     ] }, { source: '/operacao/celulas/:cellId/projetos/:projectId/formularios/registros/:recordId',
