@@ -100,8 +100,10 @@
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
       "disposition": "archived_layout_with_historical_output_evidence",
-      "migration_destination": "reconstruct_after_confirming_sources_and_approval_rule",
-      "historical_evidence": "Dossiê Bubble Live 3c4a631788715ef3b787d31cc28e8d35d64f47ca5ecab1b431dbea63f0074060, com 18 trechos extensos exclusivos do escopo de Rebobinamento."
+      "migration_destination": "bma_scope_draft_pending_nameplate_and_publication_rule",
+      "historical_evidence": "Dossiê Bubble Live 3c4a631788715ef3b787d31cc28e8d35d64f47ca5ecab1b431dbea63f0074060, com 18 trechos extensos exclusivos do escopo de Rebobinamento.",
+      "em_bma_draft": "1e3a86aa-98cb-59d7-aa79-f6a48c53ebe0",
+      "em_draft_evidence": "archive_word_reconciliation.rewinding_and_rejuvenation_production_sources"
     },
     {
       "path": "templates_docx/2 - ESCOPO/REJUVENESCIMENTO-PT-EN.docx",
@@ -2649,6 +2651,7 @@
     "method": "SHA-256, texto dos parágrafos, conjunto de expressões e rótulos fixos no corpo Word. A contagem exclui cabeçalhos e rodapés.",
     "counts_by_destination": {
       "bma_review_draft_pending_unit_criteria_and_approval": 1,
+      "bma_scope_draft_pending_nameplate_and_publication_rule": 1,
       "bma_standard_gallery_published_v1": 1,
       "catalog_source": 1,
       "compare_with_confirmed_bubble_original": 9,
@@ -2656,7 +2659,7 @@
       "exclude_word_lock": 1,
       "published_and_assigned_in_em_bma": 1,
       "published_and_assigned_in_em_bma_standard": 3,
-      "reconstruct_after_confirming_sources_and_approval_rule": 2,
+      "reconstruct_after_confirming_sources_and_approval_rule": 1,
       "retain_confirmed_variant_pending_usage_evidence": 4,
       "retain_marked_variant_for_comparison": 5,
       "retain_photo_variant_for_comparison": 3,
@@ -2808,6 +2811,86 @@
         "rewinding_filled_mechanical_service_responses_under_review": 2,
         "filled_component_or_service_answers_in_approved_same_order_occurrences": 0,
         "missing_before_scope_release": "Confirmar o envio que comprova peças substituídas e serviços realizados, a marca autorizada e a condição de aprovação da bancada final."
+      }
+    },
+    "rewinding_and_rejuvenation_production_sources": {
+      "date": "2026-12-01",
+      "workshop": "BMA",
+      "production_sources_queried_read_only": true,
+      "workshop_owned_orders_checked": 589,
+      "orders_with_current_route_approved_final_electrical_tests": 31,
+      "orders_with_actor_and_date_on_approved_rewinding_stage": 9,
+      "orders_with_approved_rewinding_stage_and_approved_final_electrical_tests": 4,
+      "orders_with_approved_rewinding_stage_final_tests_and_filled_approved_parts_and_services": 1,
+      "orders_with_approved_rejuvenation_stage_final_tests_and_filled_approved_parts_and_services": 0,
+      "orders_with_approved_rejuvenation_stage_by_cell_name": 0,
+      "bubble_rewinding_frontier": {
+        "orders_checked_read_only": 4,
+        "form_occurrences_checked": 61,
+        "final_electrical_forms_approved": 4,
+        "mechanical_scope_forms_approved": 1,
+        "electrical_scope_forms_approved": 0,
+        "nameplate_forms_approved": 0
+      },
+      "matching_rewinding_order": {
+        "equipment_type": "MOTOR - AC-BT - STANDARD",
+        "project_status": "peritagem",
+        "planning_status": "executando",
+        "stage_path_approved_with_actor_and_date": ["Rebobinamento → Ensaio Parcial", "Ensaio Parcial → Montagem"],
+        "approved_exact_mechanical_and_final_occurrences": 2,
+        "recorded_approved_mechanical_component_descriptions": 5,
+        "recorded_approved_mechanical_service_descriptions": 1,
+        "final_measurements_and_recommendation_available": true,
+        "nameplate_under_review_with_nine_header_values": true,
+        "approved_nameplate_header_values": 0,
+        "electrical_scope_under_review": true,
+        "legacy_documents_attached_on_this_order": 0,
+        "selected_photo_rows_observed": 49
+      },
+      "archived_signature_graphics": {
+        "same_fixed_graphics_in_both_word_layouts": 3,
+        "copied_into_rewinding_editor_draft": 0,
+        "reason": "São imagens de assinaturas fixas. A autoria e o aceite no EM devem corresponder à OS e à revisão emitida."
+      },
+      "rewinding_editor_draft": {
+        "model_id": "1e3a86aa-98cb-59d7-aa79-f6a48c53ebe0",
+        "editor_revision": 1,
+        "target_equipment_type": "MOTOR - AC-BT - STANDARD",
+        "word_original_sha256": "7cedb97eaa6c625ba7ba8d464dbb39d57a33211f0737ff15088ba8916ac3cef9",
+        "draft_sha256": "a116003d55441daf0bf3572c385f6dc15d2c7c55a2f13527c0ca85205cb96273",
+        "private_partial_render_sha256": "c527cf0901be5664024abebb1e9fc97fc77223320dc928dac5b6c7948bc6f96b",
+        "private_partial_render_pages": 4,
+        "exact_word_source_groups_mapped": 15,
+        "word_source_groups_total": 17,
+        "partly_mapped_groups": ["services"],
+        "unmapped_groups": ["client_logo"],
+        "active_schema_item_and_service_question_slots_verified": { "m_i": 29, "m_s": 20, "e_i": 15, "e_s": 0 },
+        "covered_measurements": ["Isolamento do enrolamento a 40 °C", "Tensão aplicada", "Desequilíbrio ôhmico a 25 °C"],
+        "recorded_final_recommendation_used": true,
+        "fixed_final_approval_assertion_replaced_by_approved_form_recommendation": true,
+        "nameplate_in_review_blocked_report_source_evaluation": true,
+        "remaining_before_publication": "Confirmar os dados aprovados de placa e o delineamento elétrico desta OS, a origem dos serviços elétricos e da marca do cliente quando aplicáveis e vincular o escopo à aprovação da etapa Rebobinamento para a OS elegível.",
+        "rollback_rehearsal_verified": true,
+        "technical_import_script_sha256": "64cadf701aa3b3e38ce1d8130fadc2357601ab1378066b3b4796cb1e727d4f45",
+        "verified_on_production_supabase_schema": 163,
+        "published": false,
+        "assigned": false,
+        "officially_issued": false,
+        "engineering_accepted": false
+      },
+      "catalog_audit_after_partial_draft": {
+        "legacy_layout_entries": 25,
+        "previously_reconstructed_layouts": 24,
+        "new_partial_drafts": 1,
+        "published_with_expected_assignment": 13,
+        "published_with_verified_real_preview": 12,
+        "with_official_issue": 0,
+        "with_verified_private_dossier": 0,
+        "with_engineering_acceptance": 0,
+        "railway_portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+        "railway_status": "SUCCESS",
+        "health_http_status": 200,
+        "operational_count_confirmed": false
       }
     },
     "manual_pairs": [
