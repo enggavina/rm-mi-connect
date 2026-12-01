@@ -44,6 +44,7 @@ export interface Draft extends DraftContext {
   draft_id: string; client_submission_id: string; operador_id: string;
   started_at: string; status: 'in_progress' | 'ready_to_sync' | 'synced';
   answers: Answer[];
+  state?: import('./form-draft-store').FormDraftState;
 }
 export interface AppSnapshot {
   ready: boolean; configured: boolean; online: boolean; connectionKnown: boolean; syncing: boolean; syncRecovery: boolean;

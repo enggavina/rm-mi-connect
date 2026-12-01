@@ -5,6 +5,7 @@ import { QUEUE_DOCUMENTS_MIGRATION, QUEUE_DOCUMENTS_VERSION } from './queue-migr
 import { QUEUE_EXECUTION_MIGRATION, QUEUE_EXECUTION_VERSION } from './execution-queue-migration';
 import { QUEUE_WORKSHOP_MIGRATION, QUEUE_WORKSHOP_VERSION } from './workshop-queue-migration';
 import { PROJECT_CACHE_DDL } from './project-cache-store';
+import { FORM_DRAFT_STATE_DDL } from './form-draft-store';
 
 const EXTENSION_DDL = `
 CREATE TABLE IF NOT EXISTS local_catalog (
@@ -39,7 +40,7 @@ export class LocalDatabase {
   private writes: Promise<unknown> = Promise.resolve();
   async initialize(databaseName: string) {
     this.db = await SQLite.openDatabaseAsync(databaseName);
-    await this.db.execAsync(RM_MOBILE_SQLITE_DDL + EXTENSION_DDL + PROJECT_CACHE_DDL);
+    await this.db.execAsync(RM_MOBILE_SQLITE_DDL + EXTENSION_DDL + PROJECT_CACHE_DDL + FORM_DRAFT_STATE_DDL);
     if ((await this.local<number>('queue_schema_version') ?? 0) < QUEUE_DOCUMENTS_VERSION) {
       await this.write(db => db.execAsync(QUEUE_DOCUMENTS_MIGRATION));
     }
