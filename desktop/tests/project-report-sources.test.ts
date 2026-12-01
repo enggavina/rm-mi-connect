@@ -33,6 +33,25 @@ test('campos obrigatórios da OS rejeitam traços de preenchimento e mantêm có
   assert.equal(result.checks.find(check => check.field === 'ordem_servico')?.state, 'ready');
 });
 
+test('uma aprovação de etapa obrigatória usa a transição exata e bloqueia a emissão mesmo com o bloco oculto', () => {
+  const definition = starterReport('peritagem');
+  const binding = { kind: 'stageApproval', field: 'parecer', required: true, cellId: id(4), destinationCellId: id(5) } as const;
+  const reference = { kind: 'stageApproval', id: id(6), cellId: id(4), destinationCellId: id(5),
+    allocationId: id(7), approverId: id(8), approvedAt: updated, updatedAt: updated } as const;
+  const decision = { origin: 'Rebobinamento', destination: 'Ensaio Parcial', reference };
+  const wrong = { ...decision, reference: { ...reference, id: id(9), destinationCellId: id(10) } };
+  const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Rebobinamento', version: 1, category: 'outro' },
+    blueprint: { definition, bindings: [binding] }, records: [], photos: [], stageApprovals: [wrong] });
+  const blocked = resolveProjectReport(sources, new Map());
+  assert.equal(blocked.checks.find(check => check.field === 'parecer')?.state, 'blocked');
+  assert.deepEqual(blocked.references.parecer, []);
+  const ready = resolveProjectReport({ ...sources, stageApprovals: [wrong, decision] }, new Map());
+  assert.equal(ready.checks.find(check => check.field === 'parecer')?.href, `/aprovacoes/${reference.id}`);
+  assert.equal(ready.values.parecer, 'Rebobinamento → Ensaio Parcial · Aprovado em 01/01/2026');
+  assert.deepEqual(ready.references.parecer, [reference]);
+  assert.notEqual(ready.digest, blocked.digest);
+});
+
 function photo(index: number, title: string, stage: string, owner = project.id) {
   return { id: id(index), projeto_id: owner, celula_id: id(3), titulo: title, legenda: `Registro ${index}`,
     descricao: null, etapa: null, tipo_recebimento: null, identificador_foto_key: null,

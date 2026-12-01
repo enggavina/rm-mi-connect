@@ -68,6 +68,8 @@ export function isReportAnswerType(type: string | null) {
 
 export const reportBindingSchema = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('project'), key: z.enum(Object.keys(reportProjectFields) as [keyof typeof reportProjectFields, ...(keyof typeof reportProjectFields)[]]) }).strict(),
+  z.object({ ...base, kind: z.literal('stageApproval'), cellId: uuid.toLowerCase(), destinationCellId: uuid.toLowerCase() })
+    .strict().refine(binding => binding.cellId !== binding.destinationCellId),
   z.object({ ...base, kind: z.literal('answer'), ...answerSource, questionId: uuid.optional(),
     valueFormat: z.literal('ratio').optional(), formField: z.literal('reviewer').optional(),
   }).strict().refine(binding => binding.formField ? !binding.questionId && !binding.valueFormat : Boolean(binding.questionId)),
@@ -91,7 +93,7 @@ export const reportAuthoringSchema = z.object({
   for (const binding of bindings) {
     const block = byName.get(binding.field);
     const expectedType = binding.kind === 'photo' ? 'image'
-      : binding.kind === 'project' || binding.kind === 'answer' ? 'text' : 'table';
+      : binding.kind === 'project' || binding.kind === 'answer' || binding.kind === 'stageApproval' ? 'text' : 'table';
     if (!block || block.readOnly || block.type !== expectedType || seen.has(binding.field)) {
       context.addIssue({ code: 'custom', path: ['bindings'], message: 'Confira o bloco e a origem de cada campo vinculado.' });
     } else if (binding.kind === 'measurements' && binding.checklistRows) {

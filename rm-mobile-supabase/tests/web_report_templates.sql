@@ -792,4 +792,102 @@ begin
 end;
 $reviewed_historical_occurrence$;
 
+do $stage_sources$
+declare
+  office uuid:=pg_temp.report_id(1);
+  origin uuid:=pg_temp.report_id(20);
+  destination uuid:=pg_temp.report_id(311);
+  foreign_cell uuid:=pg_temp.report_id(312);
+  allocation uuid:=pg_temp.report_id(313);
+  decision uuid:=pg_temp.report_id(314);
+  project uuid:=pg_temp.report_id(30);
+  model uuid:=pg_temp.report_id(315);
+  session_hash text:=repeat('9',64);
+  ctx jsonb:=pg_temp.report_context(1)||'{"reportApprovalsRead":true}';
+  draft jsonb;
+  chosen jsonb;
+  snapshot jsonb;
+  start_job jsonb;
+  job jsonb;
+  job_id uuid;
+  claim jsonb;
+  finish jsonb;
+  selection jsonb;
+  dossier jsonb;
+  sha text:=repeat('5',64);
+  source_sql text:='select public.rm_sso_project_report_sources_v1(%L,%L,%L,%L,true,true)';
+  job_sql text:='select public.rm_sso_project_report_jobs_v1(%L,%L,%L,%L,true,true,true,%L)';
+begin
+  insert into public.rm_celulas(id,nome) values(destination,'Ensaio parcial local'),(foreign_cell,'Célula de outra oficina');
+  insert into rm_private.workshop_cell_ownership(cell_id,workshop_id) values(destination,office),(foreign_cell,pg_temp.report_id(2));
+  insert into public.rm_celulas_projeto(id,projeto_id,celula_id,retirada) values(allocation,project,origin,false);
+  insert into public.rm_aprovacoes_etapas(id,projeto_id,celula_origem_id,celula_destino_id,status,ativo,
+    aprovado_por_id,data_aprovacao)
+    values(decision,project,origin,destination,'aprovado',true,pg_temp.report_id(12),clock_timestamp());
+  draft:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"etapa"}]]}}'::jsonb,
+    'bindings',jsonb_build_array(jsonb_build_object('field','etapa','kind','stageApproval','required',true,
+      'cellId',origin,'destinationCellId',destination)));
+  perform pg_temp.report_deny(format('select rm_private.report_template_sources_check_v1(%L,%L)',office,
+    jsonb_set(draft,'{bindings,0,destinationCellId}',to_jsonb(foreign_cell))),'42501');
+  perform pg_temp.report_deny(format('select rm_private.report_template_sources_check_v1(%L,%L)',office,
+    jsonb_set(draft,'{bindings,0,destinationCellId}',to_jsonb(origin))),'22023');
+  perform pg_temp.report_call(1,'create',jsonb_build_object('id',model,'title','Aprovação de etapa local','category','outro','draft',draft));
+  perform pg_temp.report_call(1,'publish',jsonb_build_object('id',model,'revision',1));
+  perform pg_temp.report_call(1,'assign',jsonb_build_object('id',model,'version',1,'typeId',pg_temp.report_id(21)));
+  perform pg_temp.report_deny(format(source_sql,session_hash,pg_temp.report_context(1),project,model),'42501');
+  perform pg_temp.report_deny(format(source_sql,session_hash,pg_temp.report_context(2)||'{"reportApprovalsRead":true}',project,model),'PT404');
+  snapshot:=public.rm_sso_project_report_sources_v1(session_hash,ctx,project,model,true,true)->'stageApprovals';
+  chosen:=snapshot->0->'reference';
+  perform pg_temp.report_check(jsonb_array_length(snapshot)=1 and chosen->>'id'=decision::text
+    and chosen->>'allocationId'=allocation::text and chosen->>'approverId'=pg_temp.report_id(12)::text,
+    'stage source captures the approved transition and the unique legacy allocation');
+  update public.rm_projetos set tipo_equipamento_id=pg_temp.report_id(21) where id=pg_temp.report_id(31);
+  perform pg_temp.report_check(public.rm_sso_project_report_sources_v1(session_hash,ctx,pg_temp.report_id(31),model,true,true)
+    ->'stageApprovals'='[]'::jsonb,'a different order cannot use the decision');
+  start_job:=jsonb_build_object('modelId',model,'requestId',pg_temp.report_id(316),'digest',repeat('e',64),'version',1,
+    'values',jsonb_build_object('etapa','Resultado da aprovação'),'sources',jsonb_build_object('etapa',jsonb_build_array(chosen)));
+  perform pg_temp.report_deny(format(job_sql,session_hash,pg_temp.report_context(1),project,'enqueue',start_job),'42501');
+  perform pg_temp.report_deny(format(job_sql,session_hash,ctx,project,'enqueue',jsonb_set(start_job,'{sources,etapa}','[]')),'PT409');
+  begin
+    insert into rm_private.cell_availability_events(projeto_id,celula_projeto_id,actor_id,action,old_visibility,new_visibility,
+      old_retired,new_retired,allocation_version,client_submission_id)
+    select projeto_id,id,pg_temp.report_id(12),'retire',visibilidade,false,retirada,true,updated_at,gen_random_uuid()
+    from public.rm_celulas_projeto where id=allocation;
+    update public.rm_celulas_projeto set retirada=true,visibilidade=false where id=allocation;
+    perform pg_temp.report_check(public.rm_sso_project_report_sources_v1(session_hash,ctx,project,model,true,true)
+      ->'stageApprovals'='[]'::jsonb,'a retired allocation does not support an approval for a new report');
+    perform pg_temp.report_deny(format(job_sql,session_hash,ctx,project,'enqueue',start_job),'PT409');
+    raise exception 'Rollback retirement fixture' using errcode='P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  job:=public.rm_sso_project_report_jobs_v1(session_hash,ctx,project,'enqueue',true,true,true,start_job);
+  job_id:=(job->>'id')::uuid;
+  perform pg_temp.report_check((select needs_approvals from rm_private.project_report_jobs where id=job_id),'approval permission is stored on the revision');
+  perform pg_temp.report_check(not exists(select 1 from jsonb_array_elements(
+    public.rm_sso_project_report_jobs_v1(session_hash,pg_temp.report_context(1),project,'list',true,true,false)) j
+    where j->>'id'=job_id::text),'history does not disclose revisions with restricted sources');
+  claim:=public.rm_report_job_claim_v1();
+  perform pg_temp.report_check(claim->>'id'=job_id::text,'the worker claims the tested report');
+  finish:=jsonb_build_object('jobId',job_id,'lease',claim->'lease','sha256',sha,'bytes',321);
+  insert into storage.objects(bucket_id,name,metadata,user_metadata,version)
+    values('rm-documentos',claim->>'object_path','{"mimetype":"application/pdf","size":321}',jsonb_build_object('sha256',sha),'fixture');
+  job:=public.rm_sso_project_report_jobs_v1(session_hash,ctx,project,'finish',true,true,true,finish);
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_receipt_v1(%L,%L,%L,%L,true,true)',
+    session_hash,pg_temp.report_context(1),project,job_id),'PT404');
+  perform pg_temp.report_check(public.rm_sso_project_report_receipt_v1(session_hash,ctx,project,job_id,true,true)
+    ->'references'->'etapa'->0=chosen,'the source receipt preserves the exact decision used during issuance');
+  selection:=jsonb_build_array(jsonb_build_object('id',job_id,'source','report','updated_at',job->'completed_at'));
+  perform pg_temp.report_deny(format('select public.rm_sso_project_dossier_sources_v1(%L,%L,%L,true,true,%L)',
+    session_hash,pg_temp.report_context(1),project,selection),'PT404');
+  perform pg_temp.report_check(public.rm_sso_project_dossier_sources_v1(session_hash,ctx,project,true,true,selection)
+    ->'sources'->0->'needs_approvals'='true'::jsonb,'dossier selection retains the approval restriction');
+  dossier:=public.rm_sso_project_dossier_jobs_v1(session_hash,ctx,project,'enqueue',true,true,true,
+    jsonb_build_object('requestId',pg_temp.report_id(317),'digest',repeat('f',64),'selection',selection,
+      'manifest',jsonb_build_array((selection->0)||jsonb_build_object('mime','application/pdf','sha256',sha)),
+      'projectVersion',(select updated_at from public.rm_projetos where id=project)));
+  perform pg_temp.report_check((select needs_approvals and sources->'items'->0->'needs_approvals'='true'::jsonb
+    from rm_private.project_report_jobs where id=(dossier->>'id')::uuid),'dossier revision inherits the source permission');
+end;
+$stage_sources$;
+
 rollback;

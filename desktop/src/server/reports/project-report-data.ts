@@ -14,6 +14,10 @@ import { collectReportPhotos, maxReportPhotos, maxReportSourceBytes, projectRepo
 
 export type ReportAccess = NonNullable<Awaited<ReturnType<typeof getWebUser>>> & { sso: SsoContext };
 type ReportContext = Awaited<ReturnType<typeof readSsoWorkshopContext>>;
+export function reportApprovalContext(access: ReportAccess, context: ReportContext) {
+  return { ...context, reportApprovalsRead: hasWebCapability(access, 'em.approvals.read') };
+}
+
 const photoReference = z.object({ id: z.string().uuid(), file: z.string().nullable(),
   archive_path: z.string().optional(), private_legacy_image_path: z.string().optional() });
 type PhotoReference = z.infer<typeof photoReference>;
@@ -46,7 +50,7 @@ function assertReportQuery(error: { code: string } | null) {
 
 async function querySources(access: ReportAccess, context: ReportContext, project: string, template?: string, recordId?: string) {
   const result = await reportDatabase().rpc(recordId ? 'rm_sso_project_report_occurrence_v1' : 'rm_sso_project_report_sources_v1', {
-    p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_template: template ?? null,
+    p_session_hash: access.sso.sessionHash, p_context: reportApprovalContext(access, context), p_project: project, p_template: template ?? null,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'),
     ...(recordId ? { p_record: recordId } : {}),
   });

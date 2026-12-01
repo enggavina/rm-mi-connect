@@ -8,7 +8,7 @@ import { isNativeWorkshopMediaPath, resolveWorkshopMedia } from '@/server/web/wo
 import { ReportCatalogError } from './catalog';
 import { reportDatabase } from './database';
 import { type DossierPdfItem } from './project-dossier-pdf';
-import { readReportPhoto, type ReportAccess } from './project-report-data';
+import { readReportPhoto, reportApprovalContext, type ReportAccess } from './project-report-data';
 
 const id = z.string().uuid().transform(value => value.toLowerCase());
 const source = z.enum(['report', 'document', 'attachment', 'photo']);
@@ -25,7 +25,8 @@ const project = z.object({
 });
 const title = z.object({ id, source, kind, updated_at: time, title: z.string() });
 const candidate = title.extend({ revision: z.number().int().positive().nullable(), model_version: z.number().int().positive().nullable() });
-const selected = title.extend({ caption: z.string().nullable(), needs_forms: z.boolean(), needs_photos: z.boolean(), reference: z.unknown() });
+const selected = title.extend({ caption: z.string().nullable(), needs_forms: z.boolean(), needs_photos: z.boolean(),
+  needs_approvals: z.literal(true).optional(), reference: z.unknown() });
 type Selected = z.infer<typeof selected>;
 
 const reportReference = z.object({ object_path: z.string(), sha256,
@@ -35,6 +36,7 @@ const allowedMime = ['application/pdf', 'image/jpeg', 'image/png'] as const;
 const limit = 20 * 1024 * 1024;
 export const dossierManifestItemSchema = dossierSelectionItemSchema.extend({
   title: z.string(), kind, sha256, mime: z.enum(allowedMime), needs_forms: z.boolean(), needs_photos: z.boolean(),
+  needs_approvals: z.literal(true).optional(),
 }).strip();
 export const frozenDossierSchema = z.object({
   cover: project, selection: dossierSelectionSchema, manifest: z.array(dossierManifestItemSchema).min(1).max(60),
@@ -44,7 +46,7 @@ async function query(access: ReportAccess, projectId: string, selection?: Dossie
   const context = await readSsoWorkshopContext(access.sso);
   if (expectedWorkshop && context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado.');
   const result = await reportDatabase().rpc('rm_sso_project_dossier_sources_v1', {
-    p_session_hash: access.sso.sessionHash, p_context: context, p_project: projectId,
+    p_session_hash: access.sso.sessionHash, p_context: reportApprovalContext(access, context), p_project: projectId,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'), p_selection: selection ?? null,
   }).abortSignal(AbortSignal.timeout(20_000));
   if (result.error) {
@@ -157,7 +159,8 @@ export async function resolveDossierSelection(access: ReportAccess, projectId: s
     parts.push({ id: `${item.source}:${item.id}`, kind: item.kind, title: item.title, caption: item.caption ?? undefined,
       mime: content.mime, bytes: content.bytes });
     manifest.push({ id: item.id, source: item.source, updated_at: item.updated_at, sha256: content.sha256, mime: content.mime,
-      needs_forms: item.needs_forms, needs_photos: item.needs_photos, title: item.title, kind: item.kind });
+      needs_forms: item.needs_forms, needs_photos: item.needs_photos, title: item.title, kind: item.kind,
+      ...(item.needs_approvals ? { needs_approvals: item.needs_approvals } : {}) });
   }
   const digest = createHash('sha256').update(JSON.stringify({ cover, manifest })).digest('hex');
   return { cover, parts, manifest, pending, digest, workshop: result.workshop };

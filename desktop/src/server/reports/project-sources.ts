@@ -32,9 +32,18 @@ const photo = z.object({
   numero: z.number().nullable(), selecao_relatorio: z.boolean().nullable(), updated_at: z.string(), cell_name: nullableText,
   gallery_page: z.number().int().positive().nullish(),
 });
+const sourceTimestamp = z.string().datetime({ offset: true });
+export const reportStageReferenceSchema = z.object({
+  kind: z.literal('stageApproval'), id: uuid, cellId: uuid, destinationCellId: uuid,
+  allocationId: uuid, approverId: uuid, approvedAt: sourceTimestamp, updatedAt: sourceTimestamp,
+});
+const stageApproval = z.object({
+  reference: reportStageReferenceSchema, origin: z.string(), destination: z.string(),
+});
 export const projectReportListSchema = z.object({ project, models: z.array(projectReportModel) });
 export const projectReportSourcesSchema = z.object({
   project, model: projectReportModel, blueprint: reportAuthoringSchema, records: z.array(record), photos: z.array(photo),
+  stageApprovals: z.array(stageApproval).optional(),
 });
 
 type Sources = z.infer<typeof projectReportSourcesSchema>;
@@ -145,7 +154,8 @@ type SourceRef =
   | { kind: 'form'; id: string; formId: string; cellId: string; updatedAt: string; reviewedAt: string | null;
       reviewer?: { id: string; updatedAt: string };
       answers: { id: string; questionId: string | null; updatedAt: string; legacyTag?: string }[] }
-  | { kind: 'photo'; id: string; updatedAt: string; sha256: string; renderedSha256?: string };
+  | { kind: 'photo'; id: string; updatedAt: string; sha256: string; renderedSha256?: string }
+  | z.infer<typeof reportStageReferenceSchema>;
 
 export type ReportCheck = {
   field: string; label: string; state: 'ready' | 'warning' | 'blocked'; message: string; href: string;
@@ -337,6 +347,17 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
       : resolved.length ? undefined : 'Resposta ausente no registro aprovado.' };
 }
 
+function readStageApproval(sources: Sources, binding: Extract<ReportBinding, { kind: 'stageApproval' }>): ResolvedBinding {
+  const selected = sources.stageApprovals?.find(item => item.reference.cellId === binding.cellId
+    && item.reference.destinationCellId === binding.destinationCellId);
+  const base = { field: binding.field, label: humanize(binding.field), required: binding.required, href: '/aprovacoes' };
+  if (!selected) return { ...base, value: null, references: [], notice: 'A transição selecionada aguarda uma aprovação válida nesta OS.' };
+  const approved = formattedDate(selected.reference.approvedAt, dateFormatter);
+  return { ...base, href: `/aprovacoes/${selected.reference.id}`,
+    value: `${selected.origin} → ${selected.destination} · Aprovado em ${approved}`,
+    references: [selected.reference] };
+}
+
 function readPhotoBinding(sources: Sources, binding: PhotoBinding, assets: ReadonlyMap<string, ReportPhotoContent>): ResolvedBinding {
   const candidates = galleryPhotos(sources, binding);
   const photos = candidates.filter(item => assets.has(item.id));
@@ -406,6 +427,7 @@ function readPhotoBinding(sources: Sources, binding: PhotoBinding, assets: Reado
 export function resolveProjectReport(sources: Sources, assets: ReadonlyMap<string, ReportPhotoContent>) {
   const { definition, bindings } = sources.blueprint;
   const resolved = bindings.map((binding): ResolvedBinding => {
+    if (binding.kind === 'stageApproval') return readStageApproval(sources, binding);
     if (binding.kind === 'answer' || binding.kind === 'measurements') return readFormBinding(sources, binding);
     if (binding.kind !== 'project') return readPhotoBinding(sources, binding, assets);
     const raw = sources.project.fields[binding.key];
@@ -425,7 +447,8 @@ export function resolveProjectReport(sources: Sources, assets: ReadonlyMap<strin
     if (size > maxReportSourceBytes) throw new ReportSourceLimitError();
   }
   const visible = new Set(prepareReport(definition, values).template.schemas.flat().map(block => block.name));
-  const checks: ReportCheck[] = resolved.filter(item => visible.has(item.field)).map(item => ({
+  const requiredApprovals = new Set(bindings.filter(binding => binding.kind === 'stageApproval' && binding.required).map(binding => binding.field));
+  const checks: ReportCheck[] = resolved.filter(item => visible.has(item.field) || requiredApprovals.has(item.field)).map(item => ({
     field: item.field, label: item.label, href: item.href,
     state: item.notice ? item.required ? 'blocked' : 'warning' : item.warning ? 'warning' : 'ready',
     message: item.notice ?? item.warning ?? 'Origem conferida.',

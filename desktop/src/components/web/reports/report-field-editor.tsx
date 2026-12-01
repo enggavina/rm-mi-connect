@@ -12,11 +12,11 @@ import s from './report-designer.module.css';
 
 type Rule = ReportDefinition['conditions'][number];
 const sourceLabels = { fixed: 'Conteúdo do modelo', project: 'Campo do projeto', answer: 'Resposta de formulário',
-  reviewer: 'Revisor do envio aprovado',
+  reviewer: 'Revisor do envio aprovado', stageApproval: 'Aprovação de etapa',
   measurements: 'Tabela de respostas do formulário', checklist: 'Checklist com resposta e observação',
   formTable: 'Tabela de itens do formulário',
   photo: 'Foto por etapa', gallery: 'Galeria por etapa', comparison: 'Fotos antes e depois' };
-const sourceTypes = { text: ['fixed','project','answer','reviewer'], image: ['fixed','photo'], table: ['fixed','measurements','checklist','formTable','gallery','comparison'] } as const;
+const sourceTypes = { text: ['fixed','project','answer','reviewer','stageApproval'], image: ['fixed','photo'], table: ['fixed','measurements','checklist','formTable','gallery','comparison'] } as const;
 const blank = (value: FormDataEntryValue | null) => typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
 export function ReportFieldEditor({ block, binding, condition, names, sources, onBind, onRule }: {
@@ -81,6 +81,7 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
     const scoped = cell ? { cellId: cell } : {};
     const photo = { ...basic, ...scoped, title: blank(data.get('title')) };
     const input = kind === 'project' ? { ...basic, key: data.get('key') }
+      : kind === 'stageApproval' ? { ...basic, cellId: cell, destinationCellId: data.get('destinationCell') }
       : kind === 'answer' ? { ...basic, cellId: cell, formId: form, questionId: data.get('question'),
         valueFormat: blank(data.get('answerFormat')) }
       : kind === 'reviewer' ? { ...basic, kind: 'answer', formField: 'reviewer', cellId: cell, formId: form }
@@ -123,10 +124,17 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
       {kind === 'project' && <label>Campo do projeto<select name="key" defaultValue={binding?.kind === 'project' ? binding.key : 'ordem_servico'}>
         {Object.entries(reportProjectFields).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>}
-      {(isForm || isPhoto) && <label>Célula<select value={cell} onChange={event => { setCell(event.target.value); changeForm(''); }} required={isForm}>
-        <option value="">{isForm ? 'Selecione' : 'Qualquer célula do projeto'}</option>
+      {(isForm || isPhoto || kind === 'stageApproval') && <label>{kind === 'stageApproval' ? 'Célula de origem' : 'Célula'}
+        <select value={cell} onChange={event => { setCell(event.target.value); changeForm(''); }} required={!isPhoto}>
+        <option value="">{isPhoto ? 'Qualquer célula do projeto' : 'Selecione'}</option>
         {sources.cells.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>}
+      {kind === 'stageApproval' && <label>Célula de destino
+        <select name="destinationCell" required defaultValue={binding?.kind === 'stageApproval' ? binding.destinationCellId : ''}>
+          <option value="">Selecione</option>
+          {sources.cells.filter(item => item.id !== cell).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>}
       {isForm && <label>Versão do formulário<select value={form} onChange={event => changeForm(event.target.value)} required>
         <option value="">Selecione</option>
         {sources.forms.filter(item => item.cell_id === cell).map(item => <option key={item.form_id} value={item.form_id}>

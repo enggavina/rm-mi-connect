@@ -8,8 +8,9 @@ import { ReportCatalogError } from './catalog';
 import { reportCategorySchema, reportLegacyAnswerTag } from './authoring';
 import { reportDatabase } from './database';
 import { reportDefinitionSchema } from './definition';
+import { reportStageReferenceSchema } from './project-sources';
 import { renderReportPdf } from './pdf';
-import { projectReportsEnabled, type ReportAccess } from './project-report-data';
+import { projectReportsEnabled, reportApprovalContext, type ReportAccess } from './project-report-data';
 import { dossierManifestItemSchema, frozenDossierSchema, resolveDossierSelection } from './project-dossier-data';
 import { composeProjectDossier } from './project-dossier-pdf';
 
@@ -43,6 +44,7 @@ const sourceReference = z.discriminatedUnion('kind', [
     answers: z.array(z.object({ id: uuid, questionId: uuid.nullable(), updatedAt: timestamp, legacyTag: reportLegacyAnswerTag.optional() })
       .refine(answer => (answer.questionId === null) === (answer.legacyTag !== undefined))) }),
   z.object({ kind: z.literal('photo'), id: uuid, updatedAt: timestamp, sha256: digest, renderedSha256: digest.optional() }),
+  reportStageReferenceSchema,
 ]);
 const reportReferences = z.record(z.string().min(1).max(100), z.array(z.union([
   sourceReference, uuid.transform(id => ({ kind: 'legacy' as const, id })),
@@ -90,7 +92,7 @@ export async function acceptProjectReport(access: ReportAccess, project: string,
   if (!canAcceptProjectReport(access)) throw new ReportCatalogError(403, 'Seu perfil não pode registrar aceite técnico.');
   const context = await readSsoWorkshopContext(access.sso);
   const result = await reportDatabase().rpc('rm_sso_project_report_accept_v1', {
-    p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_job: job, p_sha256: sha256,
+    p_session_hash: access.sso.sessionHash, p_context: reportApprovalContext(access, context), p_project: project, p_job: job, p_sha256: sha256,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'), p_can_decide: true,
   }).abortSignal(AbortSignal.timeout(20_000));
   switch (result.error?.code) {
@@ -113,7 +115,7 @@ export async function projectReportJobOperation(access: ReportAccess, project: s
   const context = await readSsoWorkshopContext(access.sso);
   if (expectedWorkshop && context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado.');
   const result = await reportDatabase().rpc('rm_sso_project_report_jobs_v1', {
-    p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_operation: operation, p_data: data,
+    p_session_hash: access.sso.sessionHash, p_context: reportApprovalContext(access, context), p_project: project, p_operation: operation, p_data: data,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'), p_manage: canIssueProjectReports(access),
   }).abortSignal(AbortSignal.timeout(20_000));
   if (result.error) {
@@ -131,7 +133,7 @@ export async function projectReportJobOperation(access: ReportAccess, project: s
 export async function getProjectReportReceipt(access: ReportAccess, project: string, job: string) {
   const context = await readSsoWorkshopContext(access.sso);
   const result = await reportDatabase().rpc('rm_sso_project_report_receipt_v1', {
-    p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_job: job,
+    p_session_hash: access.sso.sessionHash, p_context: reportApprovalContext(access, context), p_project: project, p_job: job,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'),
   }).abortSignal(AbortSignal.timeout(20_000));
   if (result.error?.code === 'PT404') throw new ReportCatalogError(404, 'Comprovante indisponível nesta OS.');
@@ -145,7 +147,7 @@ export async function projectDossierJobOperation(access: ReportAccess, project: 
   const context = await readSsoWorkshopContext(access.sso);
   if (expectedWorkshop && context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado.');
   const result = await reportDatabase().rpc('rm_sso_project_dossier_jobs_v1', {
-    p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_operation: operation, p_data: data,
+    p_session_hash: access.sso.sessionHash, p_context: reportApprovalContext(access, context), p_project: project, p_operation: operation, p_data: data,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'), p_manage: canIssueProjectReports(access),
   }).abortSignal(AbortSignal.timeout(20_000));
   if (result.error) {
