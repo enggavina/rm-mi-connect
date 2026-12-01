@@ -4396,6 +4396,335 @@
     "pilot_models_published": 0,
     "pilot_models_accepted_by_engineering": 0
   },
+  "bma_technical_issue_candidate_audit": {
+    "date": "2026-11-30",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "workshop": "BMA",
+    "production_read_only": true,
+    "all_published_models_have_current_equipment_assignment": true,
+    "catalog_models_without_unrelated_drafts": 22,
+    "published_and_assigned": 11,
+    "models_with_candidate_real_sources": 10,
+    "models_with_approved_form_candidates": 7,
+    "models_with_private_gallery_candidates": 3,
+    "officially_issued": 0,
+    "engineering_accepted": 0,
+    "pilot_published": 1,
+    "pilot_expected": 3,
+    "pilot_engineering_accepted": 0,
+    "candidate_definition": "A consulta confirma a OS na oficina e no tipo publicado. Em modelos de formulário, exige um envio preenchido e aprovado para cada par obrigatório de célula e versão. Em anexos fotográficos, confere os objetos privados de todas as fotos selecionadas. As verificações de cada campo, emissão e homologação usam a OS e o envio escolhidos.",
+    "models": [
+      {
+        "title": "Anexo fotográfico AC-BT Ex-D WEG",
+        "equipment_type": "MOTOR -  AC-BT - EX-D WEG",
+        "published_version": 1,
+        "orders_with_every_selected_photo_present_in_private_archive": 2
+      },
+      {
+        "title": "Anexo fotográfico MI estruturado",
+        "equipment_type": "MOTOR - AC-BT - EX-D - NORMA",
+        "published_version": 1,
+        "orders_with_every_selected_photo_present_in_private_archive": 3
+      },
+      {
+        "title": "Anexo fotográfico moderno",
+        "equipment_type": "MOTOR - AC-BT - STANDARD",
+        "published_version": 1,
+        "orders_with_every_selected_photo_present_in_private_archive": 17
+      },
+      {
+        "title": "Ficha de Delineamento (elétrica e rebobinamento)",
+        "equipment_type": "MOTOR - AC-BT - STANDARD",
+        "published_version": 1,
+        "linked_cell_form_pairs": 1,
+        "required_cell_form_pairs": 1,
+        "orders_with_approved_candidate_sources": 3
+      },
+      {
+        "title": "Ficha de Delineamento (mecânica)",
+        "equipment_type": "MOTOR - AC-BT - STANDARD",
+        "published_version": 1,
+        "linked_cell_form_pairs": 1,
+        "required_cell_form_pairs": 1,
+        "orders_with_approved_candidate_sources": 4
+      },
+      {
+        "title": "Inspeção elétrica inicial em motores Ex-d",
+        "equipment_type": "MOTOR -  AC-BT - EX-D WEG",
+        "published_version": 1,
+        "linked_cell_form_pairs": 1,
+        "required_cell_form_pairs": 1,
+        "orders_with_approved_candidate_sources": 1
+      },
+      {
+        "title": "Inspeção Run Out - Peritagem Mecânica",
+        "equipment_type": "MOTOR - AC-BT - STANDARD",
+        "published_version": 1,
+        "linked_cell_form_pairs": 1,
+        "required_cell_form_pairs": 1,
+        "orders_with_approved_candidate_sources": 2
+      },
+      {
+        "title": "Placa de Identificação",
+        "equipment_type": "MOTOR - AC-BT - STANDARD",
+        "published_version": 1,
+        "linked_cell_form_pairs": 1,
+        "required_cell_form_pairs": 0,
+        "orders_with_approved_candidate_sources": 2
+      },
+      {
+        "title": "Reparo em motores Ex",
+        "equipment_type": "MOTOR -  AC-BT - EX-D WEG",
+        "published_version": 1,
+        "linked_cell_form_pairs": 1,
+        "required_cell_form_pairs": 1,
+        "orders_with_approved_candidate_sources": 0
+      },
+      {
+        "title": "Teste elétrico final AC-BT",
+        "equipment_type": "MOTOR - AC-BT - STANDARD",
+        "published_version": 1,
+        "linked_cell_form_pairs": 2,
+        "required_cell_form_pairs": 1,
+        "orders_with_approved_candidate_sources": 18
+      },
+      {
+        "title": "Testes elétricos finais para motores AC-BT V6",
+        "equipment_type": "MOTOR - AC-BT - STANDARD",
+        "published_version": 1,
+        "linked_cell_form_pairs": 2,
+        "required_cell_form_pairs": 1,
+        "orders_with_approved_candidate_sources": 18
+      }
+    ],
+    "ex_repair_exact_occurrence_crosscheck": {
+      "read_only": true,
+      "em_submitted": 17,
+      "exact_bubble_records": 17,
+      "unchanged_legacy_revision": 17,
+      "bubble_submitted": 17,
+      "bubble_pending": 17,
+      "bubble_approved": 0,
+      "bubble_completed_review": 0,
+      "bubble_with_confirmed_reviewer": 0,
+      "bubble_with_review_timestamp": 0,
+      "equipment_types": {
+        "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t": {
+          "em_submitted": 13,
+          "bubble_pending": 13
+        },
+        "MOTOR -  AC-BT - EX-D WEG": {
+          "em_submitted": 2,
+          "bubble_pending": 2
+        },
+        "MOTOR - AC-BT - EX-DE - NORMA": {
+          "em_submitted": 2,
+          "bubble_pending": 2
+        }
+      }
+    },
+    "railway_deployment": "c50a29f0-973d-442b-829f-4a322539dd14",
+    "railway_health_http": 200
+  },
+  "legacy_windows_template_distribution": {
+    "windows_packages_reviewed": 7,
+    "assets_per_windows_package": {
+      "v1.0.0": 14,
+      "v1.0.1": 14,
+      "v1.0.2": 14,
+      "v1.0.3": 14,
+      "v1.0.4": 14,
+      "v1.0.5": 15,
+      "v1.1.0": 16
+    },
+    "latest_windows_package": "rm-report-builder-v1.1.0.zip",
+    "latest_windows_assets": [
+      {
+        "path": "templates_docx/ELÉTRICA Ex D inicial.docx",
+        "sha256": "60da3ac211db7e37b3ec85d40da95dc83d9c053c9b7610685aaa6bf366d81aa5",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": "Inspeção elétrica Inicial ( Ex-d )"
+      },
+      {
+        "path": "templates_docx/ELÉTRICA Ex DE e  Ex -e -n -t inicial.docx",
+        "sha256": "308e741c1dcda115534c8867e5a4c702839acea707d2b91717cb8c3524e8a0f1",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": "Inspeção elétrica Ex DE - E - N - T"
+      },
+      {
+        "path": "templates_docx/Ficha de delineamento - elétrica.docx",
+        "sha256": "0b13a9ba2f58723dd2f88986610c872ac0db86bc3c9d751f8418cb1fd555df64",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": null
+      },
+      {
+        "path": "templates_docx/Ficha de delineamento - mecanica.docx",
+        "sha256": "1901c0055194341a65aa0325c11dfab4f9edd9d43360fe210acc5119d99be618",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": null
+      },
+      {
+        "path": "templates_docx/Ficha de delineamento 1.docx",
+        "sha256": "7ac7f045f550c165c07d63f20888e0d763f37c887a49ce3a2562d71dd3330449",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": "Ficha de delineamento"
+      },
+      {
+        "path": "templates_docx/INSPEÇÃO MECÂNICA INICIAL STANDARD.docx",
+        "sha256": "6846f2133dc63519124c6408183fddc9c94ab7463c0bff83e3ec973f0383473d",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": "Mecânica Inicial Standard"
+      },
+      {
+        "path": "templates_docx/Inspecao inicial em Motores Ex d não WEG.docx",
+        "sha256": "0b44ca728895ee5aa19fd79ad886295aa4f165a931a6753c27da3d0cbe180df4",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": "Inspeção Inicial Motores (Ex D / Não WEG)"
+      },
+      {
+        "path": "templates_docx/Relatório Inicial.docx",
+        "sha256": "cd30021b42c5ee8baa371a792fe6caf7ae117e9e24296602577eda1799c8eee2",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": null
+      },
+      {
+        "path": "templates_docx/Run-Out.docx",
+        "sha256": "e9b663b6bb343a99f6c364f2676fda56eca1226fbab385291ac8e3ed052f1d06",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": null
+      },
+      {
+        "path": "templates_docx/Teste Eletrico Inicial AC-BT V4.docx",
+        "sha256": "05af5b611aaacb3d7d219dc6d036ac4898e45138ce24b41e3bcd540cd9b5d762",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": "Teste elétrico Inicial AC-BT"
+      },
+      {
+        "path": "templates_docx/dados de placa geral.docx",
+        "sha256": "37fce7101d8d25eb04a168bbe688cb7d35096cf13ca0ec267f8e169cf536992b",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [
+          "templates_docx/3 - FM/dados de placa geral.docx"
+        ],
+        "confirmed_attached_catalog_title": "Placa de Identificação"
+      },
+      {
+        "path": "templates_docx/foto.docx",
+        "sha256": "4aa2b57ed6975bfa23b86727bc946c77d99484accfed7c992f20cd7c41ef7eeb",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [],
+        "confirmed_attached_catalog_title": null
+      },
+      {
+        "path": "templates_html/relatorio_fotos.docx",
+        "sha256": "e61a4912a85965a260e776db5fa09d2b27509304a7d61e570adeb6a5b1b50c21",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [
+          "templates_html/relatorio_fotos.docx"
+        ],
+        "confirmed_attached_catalog_title": null
+      },
+      {
+        "path": "templates_html/relatorio_fotos_mi_estruturado.html",
+        "sha256": "4dcd5ee00067c3731ef29e5b9ec27bb27d90626fbf06cfa212cb49caf381b89b",
+        "exact_requested_asset_paths": [
+          "templates_html/relatorio_fotos_mi_estruturado.html"
+        ],
+        "same_filename_in_requested_archive": [
+          "templates_html/relatorio_fotos_mi_estruturado.html"
+        ],
+        "confirmed_attached_catalog_title": null
+      },
+      {
+        "path": "templates_html/relatorio_fotos_moderno.html",
+        "sha256": "d4ac44cecf149928b91c7fcb899eae9b0471f79a3b1b4cab15ab2706a7f2a200",
+        "exact_requested_asset_paths": [
+          "templates_html/relatorio_fotos_moderno.html"
+        ],
+        "same_filename_in_requested_archive": [
+          "templates_html/relatorio_fotos_moderno.html"
+        ],
+        "confirmed_attached_catalog_title": null
+      },
+      {
+        "path": "templates_html/relatorio_fotos_padrao.html",
+        "sha256": "c0f9cf9169ab665bd0ed5b3c3b60b53ac95fad6dd666f14173b6589b60d76fdd",
+        "exact_requested_asset_paths": [],
+        "same_filename_in_requested_archive": [
+          "templates_html/relatorio_fotos_padrao.html"
+        ],
+        "confirmed_attached_catalog_title": null
+      }
+    ],
+    "normalized_word_comparison": {
+      "archive_readable_word_files": 67,
+      "live_attached_word_files": 16,
+      "equal_groups": 4,
+      "groups_with_different_file_bytes": 0
+    },
+    "second_7z_has_same_original_sha256": true,
+    "refactor_source_package": {
+      "name": "rm-report-builder-refac.zip",
+      "sha256": "350875105ce764dd8987fad54c8da8b48a1d324186a51df88c6c2dd53a034e1a",
+      "assets": 52,
+      "matching_known_catalog_attachments": 2,
+      "exact_requested_assets": [
+        "templates_docx/3 - FM/1 - ELÉTRICA Ex D inicial.docx",
+        "templates_docx/3 - FM/1 - ELÉTRICA Ex DE e  Ex -e -n -t inicial.docx",
+        "templates_docx/3 - FM/10 - Ficha de delineamento - elétrica.docx",
+        "templates_docx/3 - FM/10 - [old] Ficha de delineamento - elétrica.docx",
+        "templates_docx/3 - FM/2 - [old] Teste Eletrico Inicial AC-BT V6.docx",
+        "templates_docx/3 - FM/3 - Inspecao inicial Motores Ex- e -n -t.docx",
+        "templates_docx/3 - FM/3 - Inspeção Mecânica Inicial Standard.docx",
+        "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex d  WEG.docx",
+        "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex de WEG.docx",
+        "templates_docx/3 - FM/4 - Inspecao final em Motores Ex d não WEG.docx",
+        "templates_docx/3 - FM/4 - Inspecao final em Motores Ex de não WEG.docx",
+        "templates_docx/3 - FM/4 - Inspecao final em Motores Ex- e(eb) -n(ec) -t__.docx",
+        "templates_docx/3 - FM/4 - Inspeção final Standard.docx",
+        "templates_docx/3 - FM/4 - Inspeção final em Motores Ex d WEG.docx",
+        "templates_docx/3 - FM/4 - Inspeção final em Motores Ex de WEG.docx",
+        "templates_docx/3 - FM/5 - BALANCEAMENTO.docx",
+        "templates_docx/3 - FM/5 - balanceamento do impelidor (1).docx",
+        "templates_docx/3 - FM/5 - balanceamento impelidor 2.docx",
+        "templates_docx/3 - FM/Conclusão-ex.docx",
+        "templates_docx/3 - FM/Elétrica AC-BT 10min/Teste Eletrico Final AC-BT V6 IA-IP.docx",
+        "templates_docx/3 - FM/Elétrica AC-BT 10min/Teste Eletrico Inicial AC-BT V6 IA-IP.docx",
+        "templates_docx/3 - FM/Inspecao final em Motores Ex d não WEG.docx",
+        "templates_docx/3 - FM/Ordem de serviço.docx",
+        "templates_docx/3 - FM/Orçamentos.docx",
+        "templates_docx/3 - FM/VERIFICAÇÃO DA CAMADA SECA.docx",
+        "templates_docx/3 - FM/dados de placa geral.docx",
+        "templates_docx/4 - FINAL/Final MOTOR - AC-BT - EX-DE - NORMA.docx",
+        "templates_docx/4 - FINAL/Final Motores Ex d WEG.docx",
+        "templates_docx/4 - FINAL/Final Motores Ex d não WEG.docx",
+        "templates_docx/4 - FINAL/Final em Motores Ex de WEG.docx",
+        "templates_docx/4 - FINAL/Final motores AC_BT Ex e.docx",
+        "templates_docx/4 - FINAL/Final motores AC_BT STANDARD.docx",
+        "templates_docx/5 - RM v2/[v2] Balanceamento.docx",
+        "templates_html/relatorio_fotos_mi_estruturado.html",
+        "templates_html/relatorio_fotos_moderno.html",
+        "templates_html/relatorio_fotos_padrao.html"
+      ],
+      "final_ex_candidates_already_in_requested_archive": 10,
+      "balance_candidates_already_in_requested_archive": 3
+    },
+    "unverified_live_originals": [
+      "Inspeção Final Motores Ex- D - Norma",
+      "Cetificado de balanceamento 2"
+    ],
+    "interpretation": "A distribuição comprova quais arquivos o instalador oferecia. O registro de geração ou o documento vinculado é necessário para comprovar uso e origem do modelo. A identidade dos dois originais e o total operacional definitivo seguem pendentes."
+  },
   "delineamento_report_reviewer_release": {
     "date": "2026-11-30",
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
