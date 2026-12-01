@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const MAX_ENVELOPE = 60_000;
-export type SsoPurpose = 'flow' | 'session' | 'operation' | 'operation-device' | 'operation-form' | 'operation-comment' | 'operation-cell-status' | 'operation-photo' | 'operation-execution' | 'operation-approval' | 'operation-revision' | 'operation-form-entry' | 'operation-form-plan' | 'operation-form-asset' | 'operation-receiving-plan' | 'operation-receiving-opening';
+export type SsoPurpose = 'flow' | 'session' | 'reports-mcp' | 'operation' | 'operation-device' | 'operation-form' | 'operation-comment' | 'operation-cell-status' | 'operation-photo' | 'operation-execution' | 'operation-approval' | 'operation-revision' | 'operation-form-entry' | 'operation-form-plan' | 'operation-form-asset' | 'operation-receiving-plan' | 'operation-receiving-opening';
 export const FORM_PLAN_BYTES = 4 * 1024 ** 2;
 export const FORM_PLAN_ENVELOPE = Math.ceil(FORM_PLAN_BYTES * 4 / 3) + 80;
 const evidencePlan = (purpose: SsoPurpose) => purpose === 'operation-form-plan' || purpose === 'operation-receiving-plan';

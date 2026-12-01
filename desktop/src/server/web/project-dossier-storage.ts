@@ -90,6 +90,29 @@ export async function storeImmutableDocument(path: string, bytes: Uint8Array, mi
   if (createHash('sha256').update(bytes).digest('hex') !== sha256 || !attachmentSignatureMatches(bytes, mime)) {
     throw new Error('Attachment does not match its frozen request');
   }
+  await storeWorkshopObject(path, bytes, mime, sha256);
+}
+
+const wordMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const wordPath = /^web-reports\/word\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/([a-f0-9]{64})\.docx$/;
+const maxWordBytes = 12 * 1024 * 1024;
+
+export async function storeWordReportModel(path: string, bytes: Uint8Array, sha256: string) {
+  if (wordPath.exec(path)?.[1] !== sha256 || bytes.length > maxWordBytes
+    || Buffer.from(bytes.subarray(0, 4)).toString('hex') !== '504b0304'
+    || createHash('sha256').update(bytes).digest('hex') !== sha256) throw new Error('Invalid Word template');
+  await storeWorkshopObject(path, bytes, wordMime, sha256);
+}
+
+export async function readStoredWordReportModel(path: string, sha256: string) {
+  if (wordPath.exec(path)?.[1] !== sha256) return null;
+  const { data, error } = await workshopStorage().download(path);
+  if (error || !data || data.size < 4 || data.size > maxWordBytes) return null;
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  return createHash('sha256').update(bytes).digest('hex') === sha256 ? bytes : null;
+}
+
+async function storeWorkshopObject(path: string, bytes: Uint8Array, mime: string, sha256: string) {
   const bucket = workshopStorage();
   const result = await bucket.upload(path, bytes, { upsert: false, contentType: mime, metadata: { sha256 } });
   if (!result.error) return;

@@ -29,6 +29,7 @@ export const reportJobSchema = z.object({
   revision: z.number().int().positive(), status, created_at: z.string(), completed_at: z.string().nullable(),
   error: jobError.nullable(), sha256: digest.nullable(), document_id: uuid.nullable(),
   technical_acceptance: technicalAcceptance.optional(),
+  origin: z.literal('word-local').optional(), word_version: z.number().int().positive().optional(), created_by: uuid.optional(),
 });
 export type ReportJob = z.infer<typeof reportJobSchema>;
 const claimedJob = reportJobSchema.extend({
@@ -130,8 +131,9 @@ export async function projectReportJobOperation(access: ReportAccess, project: s
   return result.data as unknown;
 }
 
-export async function getProjectReportReceipt(access: ReportAccess, project: string, job: string) {
+export async function getProjectReportReceipt(access: ReportAccess, project: string, job: string, expectedWorkshop?: string) {
   const context = await readSsoWorkshopContext(access.sso);
+  if (expectedWorkshop && context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado.');
   const result = await reportDatabase().rpc('rm_sso_project_report_receipt_v1', {
     p_session_hash: access.sso.sessionHash, p_context: reportApprovalContext(access, context), p_project: project, p_job: job,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'),

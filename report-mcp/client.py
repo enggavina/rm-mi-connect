@@ -1,0 +1,141 @@
+import base64
+import hashlib
+import os
+import re
+import secrets
+import tempfile
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+import httpx
+
+PRODUCTION = "https://em-web-production.up.railway.app"
+ORIGIN = os.environ.get("EM_REPORTS_URL", PRODUCTION).rstrip("/")
+LOCAL = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "EM" / "Relatorios"
+TOKEN_FILE = LOCAL / "sessao.bin"
+API = ORIGIN + "/api/reports/mcp"
+# Loopback HTTP is reserved for the isolated integration tests.
+if ORIGIN != PRODUCTION and not re.fullmatch(r"http://127\.0\.0\.1:\d{4,5}", ORIGIN):
+    raise RuntimeError("O endereço precisa ser o portal EM ou o ambiente isolado no loopback.")
+
+
+def sha(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def encoded(content: bytes) -> str:
+    return base64.b64encode(content).decode("ascii")
+
+
+def bounded(response, limit):
+    if response.headers.get("content-length", "").isdigit() and int(response.headers["content-length"]) > limit:
+        raise ValueError("O arquivo excede o limite de tamanho.")
+    output = bytearray()
+    for chunk in response.iter_bytes():
+        if len(output) + len(chunk) > limit:
+            raise ValueError("O arquivo excede o limite de tamanho.")
+        output.extend(chunk)
+    return bytes(output)
+
+
+def secure_write(path: Path, content: bytes):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+        temp.write(content)
+        name = Path(temp.name)
+    try:
+        name.replace(path)
+    finally:
+        name.unlink(missing_ok=True)
+
+
+def read_token():
+    import win32crypt
+    try:
+        return win32crypt.CryptUnprotectData(TOKEN_FILE.read_bytes(), None, None, None, 1)[1].decode("ascii")
+    except Exception:
+        raise ValueError("Execute conectar_em para autenticar sua sessão Microsoft.") from None
+
+
+def clear_token():
+    TOKEN_FILE.unlink(missing_ok=True)
+
+
+def connect(open_browser=webbrowser.open):
+    import win32crypt
+
+    verifier = secrets.token_urlsafe(32)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).decode().rstrip("=")
+    state = secrets.token_urlsafe(32)
+    code = None
+
+    class Callback(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            pass
+
+        def do_GET(self):
+            nonlocal code
+            target = urlsplit(self.path)
+            params = parse_qs(target.query)
+            candidate = params.get("code", [""])[0]
+            accepted = (target.path == "/em-report-mcp" and self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+                        and params.get("state") == [state] and re.fullmatch(r"[A-Za-z0-9_-]{43}", candidate))
+            self.send_response(200 if accepted else 400)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            if accepted:
+                code = candidate
+                self.wfile.write("Autorização recebida. Volte ao Codex.".encode())
+            else:
+                self.wfile.write(b"Pedido de autorizacao invalido.")
+
+    with HTTPServer(("127.0.0.1", 0), Callback) as server:
+        parameters = urlencode({"challenge": challenge, "state": state, "port": server.server_port})
+        if not open_browser(API + "?" + parameters):
+            raise ValueError("Não foi possível abrir o navegador para autorizar a sessão.")
+        deadline = time.monotonic() + 180
+        server.timeout = 1
+        while not code and time.monotonic() < deadline:
+            server.handle_request()
+    if not code:
+        raise ValueError("A autorização no navegador expirou.")
+    try:
+        response = httpx.post(API + "?exchange", json={"code": code, "verifier": verifier}, timeout=25)
+        if response.status_code != 200:
+            raise ValueError("A autorização expirou ou foi recusada. Execute conectar_em novamente.")
+        token = response.json()["token"]
+        secure_write(TOKEN_FILE, win32crypt.CryptProtectData(token.encode("ascii"), "EM Relatórios",
+                                                            None, None, None, 1))
+    except (httpx.HTTPError, KeyError):
+        raise ValueError("Não foi possível conectar à API de Relatórios.") from None
+    return {"conectado": True}
+
+
+def request(action: str, *, binary_limit: int | None = None, **payload):
+    try:
+        with httpx.stream("POST", API, json={"action": action, **payload},
+                          headers={"Authorization": "Bearer " + read_token(), "Accept": "application/json"},
+                          timeout=90, follow_redirects=False) as response:
+            if response.status_code == 401:
+                raise ValueError("A sessão expirou ou mudou de oficina. Execute conectar_em novamente.")
+            if response.status_code >= 400:
+                # Keep gateway HTML and network diagnostics out of the conversation.
+                if "application/json" in response.headers.get("content-type", ""):
+                    response.read()
+                    message = response.json().get("error")
+                    if isinstance(message, str) and len(message) < 500:
+                        raise ValueError(message)
+                raise ValueError(f"A API do EM recusou o pedido (HTTP {response.status_code}).")
+            if response.status_code != 200:
+                raise ValueError("A API de Relatórios retornou uma resposta inesperada.")
+            if binary_limit is not None:
+                return bounded(response, binary_limit)
+            response.read()
+            return response.json()
+    except httpx.HTTPError:
+        raise ValueError("Não foi possível consultar a API de Relatórios do EM.") from None

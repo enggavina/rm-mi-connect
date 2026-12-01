@@ -1,0 +1,28 @@
+# MCP de Relatórios do EM no Windows
+
+O MCP usa a sessão Microsoft do portal e consulta a oficina e as capacidades atuais do usuário. Instale Python 3.12, Microsoft Word para desktop e Codex. Abra o Word pelo menos uma vez com sua conta Windows para concluir a configuração inicial.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\report-mcp\install.ps1
+codex mcp get em_relatorios
+```
+
+Use `-Templates` e `-Output` no instalador para escolher pastas. Os padrões são `%LOCALAPPDATA%\EM\Relatorios\Modelos` e `%LOCALAPPDATA%\EM\Relatorios\Saida`. Reinicie a sessão do Codex após instalar. Se a aprovação Microsoft puder demorar, configure `tool_timeout_sec = 250` em `[mcp_servers.em_relatorios]` no arquivo `config.toml` do Codex.
+
+## Gerar e enviar
+
+1. Peça ao Codex para conectar ao EM. Aprove a conexão na página que o MCP abrir. Se precisar entrar no EM, faça o login Microsoft, volte à página de conexão e atualize antes de autorizar.
+2. Peça para listar os modelos Word da OS. Escolha o modelo e a versão. Use `listar_envios_aprovados` para localizar o UUID do registro aprovado. A cópia local é conferida por SHA-256. Se ela estiver ausente ou divergir, o MCP baixa a revisão privada e a guarda com o nome do hash.
+3. Peça para gerar o relatório. O MCP valida as fontes e grava o Word editável e o PDF na pasta de saída. Confira tabelas, valores, unidades, fontes, imagens e paginação. Em caso de pendência, corrija a fonte oficial ou o mapeamento e gere novamente.
+4. Peça o envio explicitamente, indicando o identificador da geração. Uma retentativa com esse identificador devolve a revisão registrada. Para reemitir, faça nova geração e solicite o envio da nova revisão. A Engenharia pode revisar o PDF e registrar o aceite daquela revisão na aba Relatórios da OS. O histórico e o dossiê usam os mesmos documentos privados do portal.
+
+## Cadastrar, revisar e publicar
+
+1. Use `listar_modelos` e `consultar_fontes` para obter o ID e a versão de um modelo de fontes do EM. O modelo de fontes reúne regras, condições, vínculos, permissões e tipos de equipamento. A versão precisa estar atribuída ao tipo da OS para gerar a prévia. Administradores podem preparar um modelo de fontes no catálogo EM pelo comando `alterar_modelo_de_fontes`, usando as mesmas operações do editor web.
+2. Use `cadastrar_modelo` com um caminho absoluto `.docx` ou com um link direto HTTPS autorizado. Adicione o domínio do acervo a `EM_REPORTS_WORD_HOSTS` quando for externo ao EM. Use um link assinado vigente para arquivos privados. Se o Word legado tiver um objeto OLE com imagem de prévia interna ou referência ao template do computador de origem, `fixar_aparencia_legada` grava uma cópia com a imagem estática e registra o hash do original.
+3. Use `mapear_campos` para relacionar as variáveis DocxTemplate a campos vinculados da versão EM. Use `cell` com linha e coluna de base zero para extrair uma célula de tabela ou `column` para uma lista. Para uma imagem, escolha `as: "image"` e, se necessário, `width_mm`. Reserve `null` para um campo dispensado após revisão. O documento pode usar condições Jinja e laços simples sobre tabelas e galerias.
+4. Gere a prévia com uma OS autorizada e confira o Word e o PDF. Solicite a publicação da revisão com os tipos de equipamento e o identificador da prévia. Os tipos escolhidos precisam ter a versão das fontes atribuída. Cada revisão publicada mantém o seu Word e os vínculos originais.
+
+O conversor usa a exportação nativa do Microsoft Word. A credencial local fica protegida pelo Windows DPAPI e expira com a sessão corporativa. Use `desconectar_em` para remover a credencial desta instalação.
+
+[Portal EM](https://em-web-production.up.railway.app)

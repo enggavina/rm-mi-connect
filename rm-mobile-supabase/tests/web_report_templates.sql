@@ -995,4 +995,5 @@ begin
 end;
 $table_applicability$;
 
+\ir report_word_mcp.sql
 rollback;
