@@ -3357,6 +3357,79 @@
         "bubble_fixed_labels": 58
       }
     ],
+    "legacy_report_route_and_source_recovery": {
+      "date": "2026-12-01",
+      "read_only_legacy_access": true,
+      "windows_local_docx_dispatch": {
+        "source_path": "src/rm_report_builder/app.py",
+        "source_versions_checked_in_isolation": 2,
+        "source_versions": ["7z", "local RM Report Builder source"],
+        "uses_word_selected_from_local_templates_directory": true,
+        "missing_local_word_has_no_catalog_fallback": true,
+        "local_template_directory_docx_files": 12,
+        "packaged_template_directory_docx_files": 12,
+        "filenames_with_exact_missing_model_markers": 0
+      },
+      "bubble_live_form_report_route": {
+        "catalog_rows": 18,
+        "rows_with_word_and_google_id": 5,
+        "rows_with_word_only": 11,
+        "rows_with_google_id_only": 0,
+        "rows_with_neither": 2,
+        "pages_checked": ["project_rm", "projeto"],
+        "form_data_source": "Identificador da ocorrência selecionada de Registro_Formulario",
+        "renderer_template_parameter": "Templates.Google_iD",
+        "word_parameter_or_explicit_fallback_in_bubble_route": false,
+        "stored_document_fields": ["nome", "pdf", "projeto"],
+        "stored_template_or_occurrence_reference": false,
+        "still_missing_originals": ["Inspeção Final Motores Ex- D - Norma", "Cetificado de balanceamento 2"]
+      },
+      "final_technical_html": {
+        "title": "Relatório Técnico Final",
+        "legacy_template_folder": "RM_RELATORIO_FINAL",
+        "local_source_directory": "artifacts/report-migration/legacy-rm-relatorio-final",
+        "source_parts": [
+          {
+            "file": "report_template.html",
+            "bytes": 8581,
+            "sha256": "1b0ade674336aa2dfcd5e49a69f48a3210335a8d2385a54bf7cf37902677ab23"
+          },
+          {
+            "file": "header.html",
+            "bytes": 980,
+            "sha256": "f6df049da9d7d2b33f98ec82830fdd56c010a681d72e3a2886f12e364e11d5ad"
+          },
+          {
+            "file": "footer.html",
+            "bytes": 2432,
+            "sha256": "70a020b866ee59e70f1969f682867cc98649ef31260df66ab0025cfe7e0bae56"
+          }
+        ],
+        "production_workflows_using_same_html": 2,
+        "payload_variants": ["campos da OS e do equipamento e galeria", "campos da OS e do equipamento, galeria e respostas"],
+        "scalar_fields": 18,
+        "scalar_fields_available_in_em_editor": ["cliente", "fabricante", "modelo", "numero_serie", "potencia", "tensao", "rotacao", "grau"],
+        "legacy_equipment_sources": {"tensao": "tensao_estator_text", "corrente": "corrente_partida_text"},
+        "legacy_type_source": {"field": "descricao_text", "removed": true, "em_replacement_confirmed": false},
+        "legacy_gallery_scope": "Fotos do projeto em ordem de criação, sem filtro de seleção.",
+        "legacy_answers_scope": "Respostas dos formulários do projeto, sem filtro de aprovação, ordenadas pelo registro e índice, com a primeira imagem da resposta.",
+        "em_binding_pending": "Confirmar o tipo substituto e vincular o equipamento primário da OS, as ocorrências aprovadas e as fotos selecionadas no escopo autorizado.",
+        "bma_readonly_data_coverage": {
+          "work_orders_checked": 590,
+          "orders_with_confirmed_primary_equipment": 560,
+          "orders_with_registered_visible_equipment_type": 450,
+          "orders_with_approved_form": 47,
+          "orders_with_selected_photo_metadata": 62,
+          "orders_with_approved_form_and_selected_photo_metadata": 19,
+          "orders_with_all_17_direct_fields_with_retained_source": 0,
+          "direct_fields_missing_in_all_orders": ["corrente", "certificado", "forma", "peso"]
+        },
+        "historical_output_corpus": {"documents": 50, "pdf_pages_or_word_sections": 194, "matching_cover_signatures": 0},
+        "usage_status": "Fonte e rotas confirmadas. Emissão histórica correspondente ainda em aberto.",
+        "migration_destination": "source_recovered_pending_usage_confirmation_and_real_data",
+        "included_in_existing_71_archive_files_18_bubble_rows_or_25_em_layouts": false
+      }
+    },
     "legacy_generator_word_git_history_review": {
       "date": "2026-12-01",
       "read_only": true,
