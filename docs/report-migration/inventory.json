@@ -3864,6 +3864,22 @@
       "dossier_inclusion_verified": false,
       "engineering_accepted": false
     },
+    "real_order_candidate_recheck": {
+      "read_only": true,
+      "published_models_checked": 12,
+      "photo_models_with_an_order_with_all_selected_photos_in_private_archive": 4,
+      "form_models_with_an_order_with_all_required_form_cell_pairs_approved": 7,
+      "models_with_real_order_candidates": 11,
+      "active_bma_em_profiles_with_issuing_role": 1,
+      "valid_em_sessions_for_bma_profiles_with_issuing_role": 0,
+      "successful_official_bma_jobs": 0,
+      "published_model_without_approved_source": {
+        "title": "Reparo em motores Ex",
+        "equipment_type": "MOTOR -  AC-BT - EX-D WEG",
+        "awaiting_review": 2,
+        "approved": 0
+      }
+    },
     "catalog_progress": {
       "inventory_items": { "reviewed": 89, "total": 89 },
       "bubble_word_originals": { "confirmed": 16, "total": 18 },
