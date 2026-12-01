@@ -4110,6 +4110,47 @@
     "officially_issued": 0,
     "engineering_accepted": 0
   },
+  "nameplate_current_os_publication": {
+    "date": "2026-12-01",
+    "title": "Placa de Identificação",
+    "editor": "https://em-web-production.up.railway.app/modelos-relatorio/07002ae2-d790-5152-8ed1-bb4e58cb3a21",
+    "workshop": "BMA",
+    "equipment_type": "MOTOR - AC-BT - STANDARD",
+    "assigned_version": 2,
+    "draft_revision": 3,
+    "version_1_preserved": true,
+    "supabase_migration": "161_rm_report_reviewed_legacy_followup.sql",
+    "schema_commit": "314d2de641608eb3824772667acc3310459b611a",
+    "schema_sha256": "b4bfc635e6d45d7deffeee031fa50f71a571fd59b2f739dcfc37cf792d535add",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46581107492",
+    "railway_deployment_verified": "9a8f9cc1-59ea-46ee-8e98-225cb771621a",
+    "portal_health_http": 200,
+    "anonymous_catalog_and_pdf_http": 401,
+    "published_source_sha256": "179410afb46ed6d2cb96e6ae2df9e3947734c238309888529e1209f5de6d826a",
+    "real_order_preview": {
+      "form_occurrence_approved_and_exact": true,
+      "route_and_form_version_confirmed": true,
+      "required_current_order_source": "project.ordem_servico",
+      "current_order_visible_in_pdf": true,
+      "current_order_and_legacy_number_have_separate_fields": true,
+      "missing_current_order_blocks_generation": true,
+      "prior_values_and_sources_preserved": 24,
+      "pages": 1,
+      "pdf_sha256": "ef7696be23903d744d5dc94e034fc86bc0e2dadc6713c37f5f880e332481005e",
+      "sources_digest": "842fd2346ab6ddfe6d18e7ee1688629628beef694e1da767f9eb698820b627f0"
+    },
+    "publication_validation": {
+      "isolated_postgres_passed": true,
+      "production_rehearsal_rolled_back": true,
+      "technical_receipt_and_exact_scope_verified_after_commit": true,
+      "source_records_and_outbound_queue_preserved": true,
+      "published_models_in_scope": 12,
+      "published_models_with_verified_real_previews": 11,
+      "valid_bma_sessions_at_check": 0,
+      "officially_issued": false,
+      "engineering_accepted": false
+    }
+  },
   "report_occurrence_history_release": {
     "date": "2026-12-01",
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
