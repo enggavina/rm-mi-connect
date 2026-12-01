@@ -4731,6 +4731,53 @@
       "pilot_homologated": 0
     }
   },
+  "composite_initial_authorship_and_reserved_rows": {
+    "date": "2026-12-01",
+    "model_title": "Relatório inicial AC-BT com delineamento",
+    "workshop": "BMA",
+    "production_version": 1,
+    "source_reads": ["Bubble Live", "Supabase oficina-em-mi-off", "Word do RM Report Builder"],
+    "scope_reconciliation": {
+      "legacy_forms_compared": 3,
+      "bubble_question_records_compared": 364,
+      "scoped_answer_tags_checked": 26990,
+      "live_question_counts_by_scope_table": { "electrical_items": 60, "rewinding_items": 40, "rewinding_services": 30 },
+      "word_and_em_cells_linked": { "electrical_items": 60, "rewinding_items": 40, "rewinding_services": 24, "analise_loop": 1 },
+      "exact_bubble_question_ids_and_tags_verified": 125,
+      "reserved_electrical_item_rows": [16, 17, 18, 19, 20],
+      "reserved_rewinding_item_rows": [11],
+      "reserved_cells": 24,
+      "matching_legacy_question_or_scoped_answer_tags_for_reserved_cells": 0,
+      "legacy_word_outputs_with_all_reserved_cells_empty": 4,
+      "interpretation": "As seis linhas excedem a capacidade de itens do formulário legado. O Word e o EM mantêm essas linhas vazias no layout."
+    },
+    "authorship_recovery": {
+      "legacy_word_output_with_exact_historical_authorship": "2025-12-15789",
+      "bma_initial_occurrences_examined": 47,
+      "approved_exact_initial_occurrences": 5,
+      "approved_occurrences_with_authorship_tags": 3,
+      "validated_bindings": ["tested_by", "tested_date", "verified_by", "approved_by"],
+      "exact_answer_ids_values_types_and_parent_matched": 6,
+      "date_timezone": "America/Sao_Paulo",
+      "unresolved_technical_binding": "replace_terminal_board",
+      "unresolved_reason": "A pergunta de inspeção registra dano na placa de bornes. A substituição registrada no formulário se refere à placa de identificação. Não foi localizada uma resposta de substituição da placa de bornes.",
+      "native_source_validator_passed": true,
+      "save_command": "artifacts/report-migration/relatorio-inicial-acbt-delineamento-autoria.save.json",
+      "expected_editor_revision": 2,
+      "save_command_sha256": "f8e85c617518eacf5d6a878705dbf776efe3c8ba9953419d57801ce1f4ac5c9d",
+      "reviewed_draft_sha256": "1cf7e662c7dc577c6e6de5f7078f05dd9360f9d8fb89099020a814f80f5ba4de",
+      "reviewed_preview_cases": [
+        { "order": "2025-11-15325", "pages": 17, "authorship_page": 14, "exact_authorship_answers": 4, "blocked_fields": ["cliente"] },
+        { "order": "2025-11-15388", "pages": 16, "authorship_page": 13, "exact_authorship_answers": 2, "blocked_fields": [],
+          "pdf_sha256": "4ca4e03dc82224e78d88fac590bab256e8bd7909a29a9c04c72c095729cd696d" }
+      ],
+      "prior_printed_values_and_form_approvals_preserved_in_preview": true,
+      "editor_save_pending_authenticated_bma_session": true,
+      "new_version_published": false,
+      "official_pdf_issued": false,
+      "engineering_accepted": false
+    }
+  },
   "bma_current_assigned_version_preflight": {
     "date": "2026-12-01",
     "workshop": "BMA",
