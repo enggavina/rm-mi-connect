@@ -2927,6 +2927,7 @@
       "used_credentials": false
     },
     "microsoft_selection_has_no_effect_on_workshop_grants": true,
+    "microsoft_account_picker_visibly_opened_in_production_chrome": true,
     "verified_authorized_em_administrator_bindings_read_only": {
       "BMA": 1,
       "BRJ": 1
