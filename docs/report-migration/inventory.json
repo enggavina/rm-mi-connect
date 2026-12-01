@@ -1933,6 +1933,21 @@
         "fields_without_confirmed_source": ["loa_ft_j", "loa_ft"],
         "field_source_review": "No lado oposto ao acoplamento, o tag da medição está em uma pergunta rotulada como comprimento da junta. O outro rótulo não especifica a medição. Ambos os espaços aguardam confirmação técnica.",
         "question_units_to_review": ["cl_cc_ins1", "cl_cc_ins2", "rug_aftd_r"],
+        "real_submission_question_and_unit_recheck": {
+          "date": "2026-12-01",
+          "same_scope_submissions_read_live": 2,
+          "exact_answer_records_read": 240,
+          "submissions_awaiting_review": 2,
+          "loa_joint_length_and_initial_reading_both_zero": 2,
+          "loa_assessment_explicitly_na": 2,
+          "same_order_documents_found_in_legacy_dossier_collections": 0,
+          "loa_conflicting_questions_can_be_distinguished_by_recorded_values": false,
+          "cl_cc_instrument_values_confirmed_as_text_identifiers_despite_legacy_mm": 2,
+          "roughness_assessment_values_confirmed_as_choice_despite_legacy_micrometre": 2,
+          "roughness_numeric_value_1_676_micrometres_and_approved_choice_in_separate_fields": 1,
+          "layout_keeps_instrument_ids_and_assessment_choices_without_measurement_units": true,
+          "source_form_metadata_preserved": true
+        },
         "editor_review": {
           "model_id": "091bdaa3-6038-5806-96ad-9af40e7ba978",
           "revision": 1,
@@ -3027,6 +3042,19 @@
       "reviewer_or_execution_date_in_bubble": false,
       "interpretation": "O campo Aprovador identifica a atribuição para revisar no RM. A ocorrência não registra quem efetivamente revisou nem a data de execução. A relação com os campos de autoria do Word aguarda confirmação da Engenharia."
     },
+    "exact_legacy_approval_object_recheck": {
+      "date": "2026-12-01",
+      "matches_project_cell_form_and_occurrence": true,
+      "legacy_occurrence_and_separate_approval_object_both_approved": true,
+      "legacy_approval_object_with_designated_person": true,
+      "designated_person_is_distinct_from_operator": true,
+      "legacy_approval_object_changed_within_one_second_of_occurrence": true,
+      "recorded_reviewer_identity_in_exact_occurrence": false,
+      "recorded_review_date_present": true,
+      "execution_date_present": false,
+      "printed_signature_boxes_have_verified_person_names": false,
+      "eligibility_for_current_form_route_confirmed": false
+    },
     "exact_pilot_legacy_logs_and_terminal_board_check": {
       "date": "2026-11-30",
       "bubble_live_occurrences_checked": 9,
@@ -3965,6 +3993,35 @@
       "operational_model_count_confirmed": false,
       "pilot": { "expected": 3, "published": 1, "officially_issued": 0, "engineering_accepted": 0 }
     }
+  },
+  "bma_legacy_form_approval_crosscheck": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "bubble_source": "Live",
+    "read_only": true,
+    "models_checked": 9,
+    "model_occurrence_links_checked": 60,
+    "distinct_occurrences_checked": 49,
+    "occurrences_matching_exact_project_cell_form_and_legacy_revision": 49,
+    "still_pending_in_both_systems": 48,
+    "approved_historical_occurrences_outside_current_route": 1,
+    "separate_exact_approval_objects": 4,
+    "separate_approval_objects_pending_with_review_history": 3,
+    "separate_approval_objects_confirming_pilot_historical_approval": 1,
+    "pending_occurrences_with_new_approval_in_live": 0,
+    "pending_occurrences_used_by_models": {
+      "Certificado de balanceamento": 11,
+      "Certificado de balanceamento vertical v2": 11,
+      "Inspeção elétrica Ex DE - E - N - T": 5,
+      "Inspecao final em Motores Ex de não WEG": 1,
+      "Inspeção Inicial Motores (Ex D / Não WEG)": 2,
+      "Inspeção Inicial Motores Ex- De - Norma": 5,
+      "Mecânica Inicial Standard": 22,
+      "Peritagem inicial AC-BT Ex-D WEG": 0,
+      "Reparo em motores Ex": 2
+    },
+    "shared_source_accounting": "Os dois certificados usam os mesmos onze envios. A peritagem piloto tem um envio histórico aprovado de uma rota anterior.",
+    "approval_or_project_data_changed": false
   },
   "required_report_project_values_release": {
     "date": "2026-12-01",
