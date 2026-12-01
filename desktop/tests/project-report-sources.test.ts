@@ -14,6 +14,25 @@ const updated = '2026-01-01T12:00:00Z';
 const project = { id: id(1), numero: 'LOCAL-01', updated_at: updated, equipmentUpdatedAt: null, clientUpdatedAt: null,
   fields: { ordem_servico: 'LOCAL-01', equipamento: 'Motor', cliente: 'Oficina de teste' } };
 
+test('campos obrigatórios da OS rejeitam traços de preenchimento e mantêm códigos com hífen', () => {
+  const definition = starterReport('peritagem');
+  const required = { kind: 'project', field: 'ordem_servico', key: 'ordem_servico', required: true } as const;
+  const optional = { kind: 'project', field: 'equipamento', key: 'equipamento', required: false } as const;
+  const sources = projectReportSourcesSchema.parse({ project: { ...project, fields: { ...project.fields, equipamento: '—' } },
+    model: { id: id(2), title: 'Peritagem', version: 1, category: 'peritagem' },
+    blueprint: { definition, bindings: [required, optional] }, records: [], photos: [] });
+  for (const placeholder of ['-', ' — ', '–', '−', '---']) {
+    const result = resolveProjectReport({ ...sources, project: { ...sources.project,
+      fields: { ...sources.project.fields, ordem_servico: placeholder } } }, new Map());
+    assert.equal(result.values.ordem_servico, null);
+    assert.equal(result.checks.find(check => check.field === 'ordem_servico')?.state, 'blocked');
+    assert.equal(result.values.equipamento, '—');
+  }
+  const result = resolveProjectReport(sources, new Map());
+  assert.equal(result.values.ordem_servico, 'LOCAL-01');
+  assert.equal(result.checks.find(check => check.field === 'ordem_servico')?.state, 'ready');
+});
+
 function photo(index: number, title: string, stage: string, owner = project.id) {
   return { id: id(index), projeto_id: owner, celula_id: id(3), titulo: title, legenda: `Registro ${index}`,
     descricao: null, etapa: null, tipo_recebimento: null, identificador_foto_key: null,

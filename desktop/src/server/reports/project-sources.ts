@@ -391,7 +391,9 @@ export function resolveProjectReport(sources: Sources, assets: ReadonlyMap<strin
     if (binding.kind === 'answer' || binding.kind === 'measurements') return readFormBinding(sources, binding);
     if (binding.kind !== 'project') return readPhotoBinding(sources, binding, assets);
     const raw = sources.project.fields[binding.key];
-    const value = typeof raw === 'string' ? raw.trim().slice(0, valueLength) || null : raw ?? null;
+    const storedValue = typeof raw === 'string' ? raw.trim().slice(0, valueLength) || null : raw ?? null;
+    const isPlaceholder = binding.required && typeof storedValue === 'string' && /^[-–—−]+$/u.test(storedValue);
+    const value = isPlaceholder ? null : storedValue;
     return { field: binding.field, label: reportProjectFields[binding.key], value, required: binding.required,
       href: `/projetos/${sources.project.id}?tab=informacoes`, notice: value === null ? 'Campo da OS não informado.' : undefined,
       references: [{ kind: 'project', key: binding.key, updatedAt: sources.project.updated_at,
