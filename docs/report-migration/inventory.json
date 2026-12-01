@@ -87,6 +87,7 @@
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
       "disposition": "usage_or_variation_to_confirm",
+      "historical_evidence": "Os dois dossiês encontrados correspondem a escopos de Rebobinamento e Rejuvenescimento. O Escopo Inicial ainda aguarda um documento emitido ou registro de uso.",
       "migration_destination": "retain_until_usage_evidence"
     },
     {
@@ -98,8 +99,9 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_until_usage_evidence"
+      "disposition": "archived_layout_with_historical_output_evidence",
+      "migration_destination": "reconstruct_after_confirming_sources_and_approval_rule",
+      "historical_evidence": "Dossiê Bubble Live 3c4a631788715ef3b787d31cc28e8d35d64f47ca5ecab1b431dbea63f0074060, com 18 trechos extensos exclusivos do escopo de Rebobinamento."
     },
     {
       "path": "templates_docx/2 - ESCOPO/REJUVENESCIMENTO-PT-EN.docx",
@@ -110,8 +112,9 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_until_usage_evidence"
+      "disposition": "archived_layout_with_historical_output_evidence",
+      "migration_destination": "reconstruct_after_confirming_sources_and_approval_rule",
+      "historical_evidence": "Dossiê Bubble Live 9962ee61aaaf1a6dbb35877b5c50956fe5448ced553458f83a21cdcf884c7d35, com 8 trechos extensos exclusivos do escopo de Rejuvenescimento."
     },
     {
       "path": "templates_docx/3 - FM/1 - ELÉTRICA Ex D inicial.docx",
@@ -185,8 +188,9 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "compare_with_confirmed_bubble_original",
+      "disposition": "archived_layout_with_historical_output_evidence",
+      "migration_destination": "reconstruct_after_confirming_sources_and_approval_rule",
+      "historical_evidence": "Página 25 do dossiê Bubble Live 9962ee61aaaf1a6dbb35877b5c50956fe5448ced553458f83a21cdcf884c7d35. A página apresenta o título de ensaio final, a grade IA-IP com 30 s, 60 s e 10 min e o subtítulo bilíngue da variante arquivada.",
       "catalog_comparison_titles": [
         "Teste elétrico final AC-BT"
       ]
@@ -2644,17 +2648,18 @@
       "bma_review_draft_pending_unit_criteria_and_approval": 1,
       "bma_standard_gallery_published_v1": 1,
       "catalog_source": 1,
-      "compare_with_confirmed_bubble_original": 10,
+      "compare_with_confirmed_bubble_original": 9,
       "consolidate_identical_copy": 3,
       "exclude_word_lock": 1,
       "published_and_assigned_in_em_bma": 1,
       "published_and_assigned_in_em_bma_standard": 2,
+      "reconstruct_after_confirming_sources_and_approval_rule": 3,
       "retain_confirmed_variant_pending_usage_evidence": 4,
       "retain_marked_variant_for_comparison": 5,
       "retain_photo_variant_for_comparison": 3,
       "retain_test_until_usage_evidence": 3,
       "retain_to_verify_bindings_of_catalog_variant": 1,
-      "retain_until_usage_evidence": 35
+      "retain_until_usage_evidence": 33
     },
     "archive_and_bma_current_form_crosscheck": {
       "date": "2026-12-01",
@@ -2702,6 +2707,64 @@
         { "family": "Inicial V6 IA-IP e IA-IP 10 min", "shared_word_fields": 105, "first_only": 30, "second_only": 28, "same_fixed_word_labels": true }
       ],
       "two_bubble_records_without_original_reference_confirmed_by_id": true,
+      "operational_count_confirmed": false
+    },
+    "historical_output_and_binding_recheck": {
+      "date": "2026-12-01",
+      "read_only": true,
+      "unique_historical_documents_reviewed": 38,
+      "documents_with_extractable_text": 37,
+      "document_counts_by_source": { "legacy_workspace": 30, "EM": 4, "Bubble": 4 },
+      "word_layouts_verified_by_sha256": 6,
+      "additional_archived_layouts_with_historical_use_evidence": 3,
+      "current_routing_and_operational_use_confirmed_for_additional_layouts": false,
+      "dossiers": [
+        {
+          "sha256": "9962ee61aaaf1a6dbb35877b5c50956fe5448ced553458f83a21cdcf884c7d35",
+          "final_electrical_page": 25,
+          "final_electrical_layout": "V6 IA-IP bilíngue",
+          "scope_layout": "REJUVENESCIMENTO-PT-EN",
+          "scope_exclusive_complete_phrases": 8
+        },
+        {
+          "sha256": "3c4a631788715ef3b787d31cc28e8d35d64f47ca5ecab1b431dbea63f0074060",
+          "final_electrical_page": 28,
+          "final_electrical_layout": "V6 padrão",
+          "scope_layout": "REBOBINAMENTO-PT-EN",
+          "scope_exclusive_complete_phrases": 18
+        }
+      ],
+      "scope_word_originals_with_unconditional_final_approval": 3,
+      "scope_approval_requirement": "Os originais de Escopo Inicial, Rebobinamento e Rejuvenescimento incluem texto fixo de aprovação em bancada final. A publicação exige identificar o resultado real, o formulário exato e a condição de aprovação validada pela Engenharia.",
+      "current_and_historical_exact_field_tag_review": {
+        "final_iaip_bilingual": {
+          "word_fields": 144,
+          "matched_in_active_final_form": 125,
+          "without_direct_match_in_active_final_form": 19,
+          "of_those_with_a_filled_historical_response_anywhere_in_bma": 7,
+          "of_those_with_a_filled_approved_response_anywhere_in_bma": 1,
+          "needs_confirmed_or_calculated_source": ["calco_02_ins_u1_ia", "calco_02_ins_u1_ip", "calco_02_ins_u1_v1_w1_ia", "calco_02_ins_u1_v1_w1_ip", "calco_02_ins_v1_ia", "calco_02_ins_v1_ip", "calco_02_ins_w1_ia", "calco_02_ins_w1_ip", "calcp_02_ins_u1_v1_w1_10m", "calcp_02_ins_u1_v1_w1_30s", "calcp_02_ins_u1_v1_w1_60s", "tef_ro_imb"]
+        },
+        "final_iaip10": {
+          "word_fields": 143,
+          "matched_in_active_final_form": 122,
+          "without_direct_match_in_active_final_form": 21,
+          "of_those_with_a_filled_historical_response_anywhere_in_bma": 1,
+          "of_those_with_a_filled_approved_response_anywhere_in_bma": 1
+        },
+        "scope_rewinding_and_rejuvenation": {
+          "identical_tag_sets": true,
+          "word_fields_per_layout": 17,
+          "matched_in_active_final_form": 1,
+          "of_remaining_fields_with_a_filled_approved_response_anywhere_in_bma": 9,
+          "tags_without_exact_question_or_historical_response": ["calcp_02_ins_u1_v1_w1_60s", "client_logo", "components", "imbalance_02_ohm_1", "services"],
+          "interpretation": "A busca por tag identifica candidatos. Os cinco itens acima precisam de cálculo confirmado ou de uma fonte no cadastro, no escopo de serviço ou nos anexos da mesma OS."
+        },
+        "non_direct_tag_matches_do_not_prove_source_on_same_order": true
+      },
+      "same_order_final_measurement_comparison_limit": "As duas prévias V6 comparam grandezas e fórmulas. A correspondência de layout V6 padrão tem evidência na página 28 do segundo dossiê. A página 25 do primeiro pertence à variante IA-IP bilíngue.",
+      "scope_initial_document_found": false,
+      "final_iaip10_english_heading_and_ratio_grid_document_found": false,
       "operational_count_confirmed": false
     },
     "manual_pairs": [
@@ -3413,6 +3476,8 @@
       "prior_draft_preserved_in_immutable_receipt": true,
       "same_os_preview_used_for_assignment": {
         "legacy_pdf_sha256": "9962ee61aaaf1a6dbb35877b5c50956fe5448ced553458f83a21cdcf884c7d35",
+        "legacy_layout_confirmed_after_assignment": "V6 IA-IP bilíngue",
+        "comparison_scope": "Dados de origem e grandezas em comum entre as duas variantes V6. A comparação de layout V6 padrão está no segundo dossiê da revisão histórica.",
         "legacy_pdf_situation_blank": true,
         "preview_pdf_sha256": "c17a6d1bbf8757f8ebdf08f1dc086e2e7b79204e80e6ff9ba3c1797a8f756b14",
         "pages": 12,
