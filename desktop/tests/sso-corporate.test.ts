@@ -121,11 +121,17 @@ test('corporate configuration is opt-in and pins the issuer, app and exact HTTPS
 });
 
 test('real SDK generates isolated PKCE slots and S256, with a fixed callback and no token URL', async () => {
-  const { auth, calls } = fixture(); const a = await auth.beginCorporateFlow(), b = await auth.beginCorporateFlow();
+  const { auth, calls } = fixture(); const a = await auth.beginCorporateFlow(), b = await auth.beginCorporateFlow(true);
   assert.notEqual(a.flow.flowId, b.flow.flowId); assert.notDeepEqual(a.flow.entries, b.flow.entries);
   const url = new URL(a.url); assert.equal(url.origin, CORPORATE_SUPABASE_URL); assert.equal(url.pathname, '/auth/v1/authorize');
   assert.equal(url.searchParams.get('redirect_to'), settings.callbackUrl);
   assert.equal(url.searchParams.get('provider'), 'azure'); assert.equal(url.searchParams.get('code_challenge_method'), 's256');
+  assert.deepEqual(url.searchParams.getAll('prompt'), []);
+  const selection = new URL(b.url);
+  assert.equal(selection.origin, url.origin); assert.equal(selection.pathname, url.pathname);
+  assert.deepEqual(selection.searchParams.getAll('prompt'), ['select_account']);
+  assert.equal(selection.searchParams.get('redirect_to'), settings.callbackUrl);
+  assert.equal(selection.searchParams.get('code_challenge_method'), 's256');
   const verifier = JSON.parse(a.flow.entries.find(([key]) => key === `${CORPORATE_STORAGE_KEY}-flow-${a.flow.flowId}-code-verifier`)![1]);
   assert.equal(url.searchParams.get('code_challenge'), createHash('sha256').update(verifier).digest('base64url'));
   assert.ok(!url.searchParams.has('access_token')); assert.ok(!url.searchParams.get('redirect_to')?.includes('sb_flow_id'));

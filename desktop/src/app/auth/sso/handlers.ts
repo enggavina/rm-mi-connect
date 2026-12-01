@@ -4,7 +4,7 @@ import { CorporateAuthError } from '../../../server/web/sso-policy';
 // exercised without real credentials, cookies or calls to either Supabase.
 type SsoDependencies = {
   settings: () => { publicOrigin: string } | null;
-  begin: () => Promise<string>;
+  begin: (selectAccount?: boolean) => Promise<string>;
   finish: (code: string, flowId?: string) => Promise<'/painel' | '/login/sso-mfa'>;
 };
 export const SSO_HEADERS = { 'Cache-Control': 'private, no-store, max-age=0', 'Pragma': 'no-cache', 'Referrer-Policy': 'no-referrer' };
@@ -32,7 +32,11 @@ export function createSsoHandlers(dependencies: SsoDependencies) {
         const settings = dependencies.settings(); if (!settings) return disabled();
         origin = settings.publicOrigin;
         if (!fixedOriginPost(request, origin)) return Response.json({ error: 'Solicitação não autorizada.' }, { status: 403, headers: SSO_HEADERS });
-        return redirectTo(await dependencies.begin());
+        const account = new URL(request.url).searchParams.getAll('conta');
+        if (account.length > 1 || (account.length === 1 && account[0] !== 'outra')) {
+          return Response.json({ error: 'Opção de entrada inválida.' }, { status: 400, headers: SSO_HEADERS });
+        }
+        return redirectTo(await dependencies.begin(account.length === 1));
       } catch (error) { return failure(error, origin); }
     },
     async callback(request: Request): Promise<Response> {

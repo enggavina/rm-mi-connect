@@ -42,6 +42,9 @@ export function SsoLoginForm({ error }: { error?: string }) {
     <form method="post" action="/auth/sso/start" className="login-form" onSubmit={submit} aria-busy={pending}>
       {error && !pending && <p className="notice error" role="alert">{error}</p>}
       <button type="submit" className="button" disabled={pending}>{pending ? 'Entrando…' : 'Entrar com Microsoft'}</button>
+      <button type="submit" formAction="/auth/sso/start?conta=outra" className="button secondary" disabled={pending}>
+        Escolher outra conta Microsoft
+      </button>
     </form>
     {pending && <LoginProgress label="Conectando à sua conta Microsoft…" onCancel={cancel} />}
   </>;

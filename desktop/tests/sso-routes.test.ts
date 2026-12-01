@@ -12,7 +12,7 @@ function setup(overrides: Partial<Parameters<typeof createSsoHandlers>[0]> = {})
   const events: unknown[] = [];
   const handlers = createSsoHandlers({
     settings: () => ({ publicOrigin: origin }),
-    begin: async () => { events.push('begin'); return 'https://identity.example.invalid/authorize?provider=azure'; },
+    begin: async selectAccount => { events.push(['begin', selectAccount]); return 'https://identity.example.invalid/authorize?provider=azure'; },
     finish: async (value, flow) => { events.push([value, flow]); return '/painel'; },
     ...overrides,
   });
@@ -36,7 +36,24 @@ test('SSO start requires POST from the fixed public origin, regardless of forwar
   const response = await start(new Request(`${origin}/auth/sso/start`, { method: 'POST', headers: { Origin: origin, 'X-Forwarded-Host': 'attacker.invalid' } }));
   assert.equal(response.status, 303); safe(response);
   assert.equal(response.headers.get('location'), 'https://identity.example.invalid/authorize?provider=azure');
-  assert.deepEqual(events, ['begin']);
+  assert.deepEqual(events, [['begin', false]]);
+});
+
+test('Microsoft account selection requires a first-party POST and accepts only the explicit account option', async () => {
+  const { start, events } = setup();
+  const path = `${origin}/auth/sso/start?conta=`;
+  for (const value of ['', 'login', 'outra&conta=outra', 'https://attacker.invalid']) {
+    const response = await start(new Request(path + value, { method: 'POST', headers: { Origin: origin } }));
+    assert.equal(response.status, 400);
+    safe(response);
+  }
+  const denied = await start(new Request(path + 'outra', { method: 'POST', headers: { Origin: 'https://other.invalid' } }));
+  assert.equal(denied.status, 403);
+  assert.deepEqual(events, []);
+  const selected = await start(new Request(path + 'outra', { method: 'POST', headers: { Origin: origin } }));
+  assert.equal(selected.status, 303);
+  safe(selected);
+  assert.deepEqual(events, [['begin', true]]);
 });
 
 test('disabled or misconfigured SSO never starts an alternate authentication flow', async () => {

@@ -146,10 +146,10 @@ async function saveSession(contents: SessionContents) {
   await clearCookie(SSO_FLOW_COOKIE);
 }
 
-export async function beginSso(): Promise<string> {
+export async function beginSso(selectAccount = false): Promise<string> {
   if (!corporateSettings()) throw new CorporateAuthError('CORP_UNCONFIGURED');
   await endSso();
-  const { url, flow } = await beginCorporateFlow();
+  const { url, flow } = await beginCorporateFlow(selectAccount);
   await putFlow({ kind: 'oauth', flow, expiresAt: flow.startedAt + TEN_MINUTES });
   return url;
 }

@@ -93,17 +93,20 @@ export function createCorporateAuth({ settings, fetcher = fetch, clientFactory =
     return verified;
   }
   return {
-    async beginCorporateFlow(): Promise<{ url: string; flow: CorporateFlow }> {
+    async beginCorporateFlow(selectAccount = false): Promise<{ url: string; flow: CorporateFlow }> {
       const storage = new FlowStorage(); const auth = client(storage); const startedAt = now();
       try {
         const { data, error } = await auth.auth.signInWithOAuth({ provider: 'azure', options: {
           scopes: 'email profile openid', redirectTo: settings.callbackUrl, skipBrowserRedirect: true,
+          ...(selectAccount ? { queryParams: { prompt: 'select_account' } } : {}),
         } });
         if (error || data.provider !== 'azure' || !data.url || !data.flowId) throw new CorporateAuthError('CORP_UNAVAILABLE');
         const url = new URL(data.url);
+        const prompts = url.searchParams.getAll('prompt');
         if (url.origin !== settings.supabaseUrl || url.pathname !== '/auth/v1/authorize' || url.username || url.password || url.hash
           || url.searchParams.getAll('provider').length !== 1 || url.searchParams.get('provider') !== 'azure'
           || url.searchParams.getAll('redirect_to').length !== 1 || url.searchParams.get('redirect_to') !== settings.callbackUrl
+          || prompts.length !== (selectAccount ? 1 : 0) || (selectAccount && prompts[0] !== 'select_account')
           || url.searchParams.get('code_challenge_method') !== 's256' || !/^[A-Za-z0-9_-]{43}$/.test(url.searchParams.get('code_challenge') || '')) throw new CorporateAuthError('CORP_UNAVAILABLE');
         const flow = validateCorporateFlow({ entries: storage.snapshot(), flowId: data.flowId, startedAt }, now());
         return { url: url.toString(), flow };
@@ -132,6 +135,6 @@ export function createCorporateAuth({ settings, fetcher = fetch, clientFactory =
   };
 }
 function configured() { const settings = corporateSettings(); if (!settings) throw new CorporateAuthError('CORP_UNCONFIGURED'); return createCorporateAuth({ settings }); }
-export async function beginCorporateFlow() { return configured().beginCorporateFlow(); }
+export async function beginCorporateFlow(selectAccount = false) { return configured().beginCorporateFlow(selectAccount); }
 export async function finishCorporateFlow(flow: CorporateFlow, code: string, callbackFlowId?: string) { return configured().finishCorporateFlow(flow, code, callbackFlowId); }
 export async function validateCorporateSession(token: string, expected: { subject: string; startedAt?: number }, requiredCapability?: CorporateCapability) { return configured().validateCorporateSession(token, expected, requiredCapability); }
