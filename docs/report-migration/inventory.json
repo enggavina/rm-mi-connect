@@ -3614,7 +3614,7 @@
           "extra_fields_with_label_and_column_candidate": 125,
           "extra_fields_without_candidate": 24,
           "historical_bma_orders_with_both_expected_form_occurrences": 0,
-          "disposition": "historical_composite_candidate_pending_exact_form_and_applicability_confirmation"
+          "disposition": "composite_editor_draft_pending_hipot_calibration_rule"
         }
       ]
     },
@@ -4492,6 +4492,101 @@
     "ci_run": "https://github.com/enggavina/rm-mi-connect/actions/runs/46714034830",
     "railway_deployment": "f52cb80a-1c89-4876-96ff-7b7296e81cf4",
     "portal_health_http": 200
+  },
+  "composite_initial_production_editor_draft": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "editor_title": "Relatório inicial AC-BT com delineamento",
+    "editor_url": "https://em-web-production.up.railway.app/modelos-relatorio/13dc6ea1-0b31-5a2c-b3d5-ab645efcba68",
+    "revision_in_editor": 1,
+    "source_word_sha256": "cd30021b42c5ee8baa371a792fe6caf7ae117e9e24296602577eda1799c8eee2",
+    "original_generated_words_checked": 2,
+    "historical_word_outputs": [
+      {
+        "order": "2025-09-15019",
+        "sha256": "6ffbea98e32db8d48017ce11285cebfaa040d9e238c5ce1dacf3d8ac1dc3ce5a",
+        "electrical_scope_cells_with_values": 7,
+        "unlinked_scope_cells_empty_in_output": 24
+      },
+      {
+        "order": "2025-12-15789",
+        "sha256": "739c19b7df3cf22104db60b0f899eeae63a1b544d126b4f8516cbf3d085da7a7",
+        "electrical_scope_cells_with_values": 27,
+        "unlinked_scope_cells_empty_in_output": 24
+      }
+    ],
+    "scope_cells_without_confirmed_current_questions": 24,
+    "workshop_orders_audited": 590,
+    "orders_with_both_exact_form_approvals": 3,
+    "those_orders_with_standard_equipment_reference": 2,
+    "approved_form_records_matched_with_bubble": 4,
+    "approval_required_for_both_forms": true,
+    "initial_form_current_route_preserved": true,
+    "historical_ohmic_field_bound_by_exact_authorized_legacy_tag": "ohmica_desiquilibrio",
+    "historical_ohmic_report_preserves_original_percentage_values": true,
+    "hipot_date_missing_in_both_real_approved_occurrences": true,
+    "hipot_readings_explicitly_na_per_occurrence": 10,
+    "hipot_conclusion_preserved_as_na": true,
+    "candidate_real_order_previews": [
+      {
+        "order": "2025-11-15325",
+        "pages": 16,
+        "blockers": [
+          {
+            "field": "cliente",
+            "detail": "Campo da OS não informado."
+          },
+          {
+            "field": "tensao_aplicada_hipot",
+            "detail": "1 de 11 campos obrigatórios da tabela sem resposta no registro aprovado."
+          }
+        ],
+        "distinct_approved_form_occurrences": 2,
+        "approved_occurrences_conclusoes_and_delineamento_required": true,
+        "source_digest": "6d3e07f05cc14152caf24aa9288c34be3cc2975ff38fbe7b443c0c2859579b55",
+        "preview_file": "relatorio-inicial-2025-11-15325.private.pdf",
+        "preview_sha256": "f763501e7f7f8492b0cd7676fdb891de0571b16bf03bbe804fa8d2b8d43d8c92"
+      },
+      {
+        "order": "2025-11-15388",
+        "pages": 15,
+        "blockers": [
+          {
+            "field": "tensao_aplicada_hipot",
+            "detail": "1 de 11 campos obrigatórios da tabela sem resposta no registro aprovado."
+          }
+        ],
+        "distinct_approved_form_occurrences": 2,
+        "approved_occurrences_conclusoes_and_delineamento_required": true,
+        "source_digest": "22b1665e2d7802cf006547e6d85dc53546de71a45e26f0d415062960035dcbb0",
+        "preview_file": "relatorio-inicial-2025-11-15388.private.pdf",
+        "preview_sha256": "6c2b0166041d315a519da2414d40350ab4bdc67af41ccfb28f9e3616b1025619"
+      }
+    ],
+    "pending_before_publication": "Confirmar a regra de calibração quando o Hipot foi registrado como N/A. Verificar o cliente na OS 2025-11-15325 e os campos de delineamento sem pergunta vinculada, que estavam vazios nas duas saídas legadas.",
+    "staging_rehearsal_rolled_back": true,
+    "technical_draft_written_with_existing_models_and_frozen_sources_preserved": true,
+    "editor_draft_sha256": "f85c5c75deceddf710c6456d55883ae4a7c1cfb9812e6d0eeebc1723e79c20f3",
+    "technical_import_script_sha256": "7b2eb85f3b57369421f34e70dddf892b436dbf37ccff8aeca8b8c382d9bd4235",
+    "supabase_project": "oficina-em-mi-off",
+    "supabase_schema": 166,
+    "railway_health_http": 200,
+    "published": false,
+    "assigned": false,
+    "officially_issued": false,
+    "engineering_accepted": false,
+    "counts_after_import": {
+      "inventory_items_reviewed": 89,
+      "catalogue_word_originals_confirmed": 16,
+      "catalogue_records": 18,
+      "layouts_in_editor": 28,
+      "fully_reconstructed_layouts": 25,
+      "partial_layouts": 3,
+      "published_with_assignment": 15,
+      "published_with_real_preview": 14,
+      "homologated": 0,
+      "operational_model_total_confirmed": false
+    }
   },
   "rejuvenation_production_editor_draft": {
     "date": "2026-12-01",
