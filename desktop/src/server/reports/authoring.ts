@@ -64,9 +64,9 @@ export function isReportAnswerType(type: string | null) {
 
 export const reportBindingSchema = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('project'), key: z.enum(Object.keys(reportProjectFields) as [keyof typeof reportProjectFields, ...(keyof typeof reportProjectFields)[]]) }).strict(),
-  z.object({ ...base, kind: z.literal('answer'), ...answerSource, questionId: uuid,
-    valueFormat: z.literal('ratio').optional(),
-  }).strict(),
+  z.object({ ...base, kind: z.literal('answer'), ...answerSource, questionId: uuid.optional(),
+    valueFormat: z.literal('ratio').optional(), formField: z.literal('reviewer').optional(),
+  }).strict().refine(binding => binding.formField ? !binding.questionId && !binding.valueFormat : Boolean(binding.questionId)),
   z.object({ ...base, kind: z.literal('measurements'), ...answerSource, questionIds: measurementQuestions.optional(),
     checklistRows: z.array(checklistRow).min(1).max(maxReportTableRows).optional(),
     formRows: formTableRows.optional(),

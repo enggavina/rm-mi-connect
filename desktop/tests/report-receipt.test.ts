@@ -49,3 +49,19 @@ test('dossier receipt keeps the order and hashes of exact source revisions', () 
   assert.deepEqual(receipt.references, { items: [first, second] });
   assert.throws(() => serializeProjectReportReceipt({ emission, source_digest: sourceDigest, references: {} }, project, source));
 });
+
+test('receipt keeps the reviewer identity and historical tag without exposing source values', () => {
+  const reviewed = { kind: 'form', id: source, formId: form, cellId: cell, updatedAt: stamp, reviewedAt: stamp,
+    reviewer: { id: model, updatedAt: stamp, name: 'private reviewer' },
+    answers: [{ id: job, questionId: null, legacyTag: 'ohmica_desequilibrio', updatedAt: stamp, value: 'private reading' }] };
+  const raw = { emission, source_digest: sourceDigest, references: { medicao: [reviewed] } };
+  const result = serializeProjectReportReceipt(raw, project, job);
+  assert.deepEqual(result.references, { medicao: [{ ...reviewed,
+    reviewer: { id: model, updatedAt: stamp },
+    answers: [{ id: job, questionId: null, legacyTag: 'ohmica_desequilibrio', updatedAt: stamp }],
+  }] });
+  assert.doesNotMatch(JSON.stringify(result), /private/);
+  assert.throws(() => serializeProjectReportReceipt({ ...raw, references: { medicao: [{ ...reviewed,
+    answers: [{ id: job, questionId: null, updatedAt: stamp }],
+  }] } }, project, job));
+});

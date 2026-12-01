@@ -461,6 +461,27 @@ test('vincula a resposta histórica apenas pela tag dentro do envio aprovado', (
   assert.deepEqual(resolveProjectReport(implicit, new Map()).values.ensaios, []);
 });
 
+test('o nome do revisor vem do envio aprovado indicado e a referência preserva a identidade', () => {
+  const approved = { id: id(31), status: 'aprovado', updated_at: updated, reviewed_at: updated,
+    reviewer: { id: id(32), name: 'Revisor do envio', updated_at: updated } };
+  const record = { cell_id: id(3), form_id: id(4), cell_name: 'Delineamento', form_name: 'Ficha elétrica',
+    latest: { id: id(33), status: 'em_an_lise', updated_at: updated }, approved, questions: [], answers: [] };
+  const binding = { field: 'parecer', kind: 'answer', required: true, cellId: id(3), formId: id(4), formField: 'reviewer' };
+  const payload = { project, model: { id: id(2), title: 'Delineamento', category: 'outro', version: 1 },
+    records: [record], photos: [], blueprint: { definition: { ...starterReport('peritagem'), conditions: [] }, bindings: [binding] } };
+  const sources = projectReportSourcesSchema.parse(payload);
+  const found = resolveProjectReport(sources, new Map());
+  assert.equal(found.values.parecer, 'Revisor do envio');
+  assert.deepEqual(found.references.parecer, [{ kind: 'form', id: approved.id, formId: record.form_id, cellId: record.cell_id,
+    updatedAt: updated, reviewedAt: updated, answers: [], reviewer: { id: id(32), updatedAt: updated } }]);
+  const noReviewer = resolveProjectReport({ ...sources, records: [{ ...record, approved: { ...approved, reviewer: undefined } }] }, new Map());
+  const noApproval = resolveProjectReport({ ...sources, records: [{ ...record, approved: null }] }, new Map());
+  assert.equal(noReviewer.checks[0].state, 'blocked');
+  assert.equal(noApproval.checks[0].state, 'blocked');
+  assert.equal(projectReportSourcesSchema.safeParse({ ...payload, blueprint: { ...payload.blueprint,
+    bindings: [{ ...binding, questionId: id(41) }] } }).success, false);
+});
+
 test('a tabela calcula correções com as medições do envio aprovado e conserva todas as fontes', () => {
   const definition = starterReport('peritagem');
   const block = definition.layout.schemas[0].find(item => item.name === 'ensaios')!;

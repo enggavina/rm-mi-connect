@@ -14,7 +14,8 @@ const project = z.object({
   fields: z.record(z.string(), reading),
 });
 export const projectReportModel = z.object({ id: uuid, title: z.string(), category: reportCategorySchema, version: z.number().int().positive() });
-const submission = z.object({ id: uuid, status: nullableText, updated_at: z.string(), reviewed_at: nullableText.optional() });
+const submission = z.object({ id: uuid, status: nullableText, updated_at: z.string(), reviewed_at: nullableText.optional(),
+  reviewer: z.object({ id: uuid, name: z.string(), updated_at: z.string() }).optional() });
 const record = z.object({
   cell_id: uuid, form_id: uuid, cell_name: nullableText, form_name: nullableText,
   latest: submission.nullable(), approved: submission.nullable(),
@@ -142,6 +143,7 @@ function answerValue(answer: Answer): string | number | null {
 type SourceRef =
   | { kind: 'project'; key: string; updatedAt: string; equipmentUpdatedAt: string | null; clientUpdatedAt: string | null }
   | { kind: 'form'; id: string; formId: string; cellId: string; updatedAt: string; reviewedAt: string | null;
+      reviewer?: { id: string; updatedAt: string };
       answers: { id: string; questionId: string | null; updatedAt: string; legacyTag?: string }[] }
   | { kind: 'photo'; id: string; updatedAt: string; sha256: string; renderedSha256?: string };
 
@@ -252,7 +254,9 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
   const formRows = binding.kind === 'measurements' ? binding.formRows : undefined;
   const answer = binding.kind === 'answer' ? form?.answers.find(item => item.question_id === binding.questionId) : undefined;
   const question = binding.kind === 'answer' ? form?.questions.find(item => item.id === binding.questionId) : undefined;
-  const label = [form?.cell_name, form?.form_name, questionIds || checklistRows || formRows ? humanize(binding.field) : question?.label || answer?.label]
+  const reviewerField = binding.kind === 'answer' && binding.formField === 'reviewer';
+  const label = [form?.cell_name, form?.form_name, reviewerField ? 'Revisor do envio aprovado'
+    : questionIds || checklistRows || formRows ? humanize(binding.field) : question?.label || answer?.label]
     .filter(Boolean).join(' · ') || humanize(binding.field);
   const approved = form?.approved;
   const openRecord = approved?.id || form?.latest?.id;
@@ -264,12 +268,18 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
       notice: form?.latest ? 'Formulário enviado e sem registro aprovado nesta versão.' : 'Nenhum registro enviado nesta versão do formulário.' };
   }
   const warning = form.latest && form.latest.id !== approved.id ? 'Existe um envio mais recente. A prévia usa o último registro aprovado.' : undefined;
-  const reference = (answers: Answer[]): SourceRef => ({
+  const reference = (answers: Answer[]): Extract<SourceRef, { kind: 'form' }> => ({
     kind: 'form', id: approved.id, formId: form.form_id, cellId: form.cell_id, updatedAt: approved.updated_at,
     reviewedAt: approved.reviewed_at ?? null,
     answers: answers.map(item => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at,
       ...(item.legacy_tag ? { legacyTag: item.legacy_tag } : {}) })),
   });
+  if (reviewerField) {
+    const reviewer = approved.status === 'aprovado' ? approved.reviewer : undefined;
+    return { ...base, warning, value: reviewer?.name.trim().slice(0,valueLength) || null,
+      references: reviewer ? [{ ...reference([]), reviewer: { id: reviewer.id, updatedAt: reviewer.updated_at } }] : [],
+      notice: reviewer ? undefined : 'O envio aprovado não tem um revisor registrado.' };
+  }
   if (binding.kind === 'answer' && binding.valueFormat === 'ratio' && answer) {
     const value = answerValue(answer);
     if (value !== null && !isDimensionlessRatio(value, answer.unit)) {

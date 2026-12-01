@@ -527,4 +527,40 @@ begin
 end;
 $technical_publication$;
 
+insert into public.rm_users(id,nome,perfil) values(pg_temp.report_id(241),'Revisor local da ocorrência','padr_o');
+update public.rm_registros_formulario set user_revisao_id=case when id=pg_temp.report_id(32) then pg_temp.report_id(12) else pg_temp.report_id(241) end
+  where id in(pg_temp.report_id(32),pg_temp.report_id(38));
+
+set local role service_role;
+do $form_reviewer$
+declare
+  model_id uuid:=pg_temp.report_id(240);
+  payload jsonb;
+  reviewed jsonb;
+begin
+  payload:=jsonb_build_object('id',model_id,'title','Ficha com revisor','category','outro','draft',jsonb_build_object(
+    'definition','{"version":1,"layout":{"schemas":[[{"name":"revisor"}]]}}'::jsonb,
+    'bindings',jsonb_build_array(jsonb_build_object('field','revisor','kind','answer','required',true,'formField','reviewer',
+      'cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22)))));
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''create'',%L)',jsonb_set(payload,
+    '{draft,bindings,0,formField}','"approver"')),'22023');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''create'',%L)',jsonb_set(payload,
+    '{draft,bindings,0,questionId}',to_jsonb(pg_temp.report_id(23)))),'22023');
+  perform pg_temp.report_call(1,'create',payload);
+  perform pg_temp.report_call(1,'publish',jsonb_build_object('id',model_id,'revision',1));
+  perform pg_temp.report_call(1,'assign',jsonb_build_object('id',model_id,'typeId',pg_temp.report_id(21),'version',1));
+  reviewed:=public.rm_sso_project_report_sources_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),model_id,true,true)
+    ->'records'->0->'approved';
+  perform pg_temp.report_check(reviewed->'reviewer'->>'id'=pg_temp.report_id(12)::text,'the latest approved submission includes its reviewer');
+  reviewed:=pg_temp.report_occurrence(1,30,38,240)->'records'->0->'approved';
+  perform pg_temp.report_check(reviewed->'reviewer'->>'id'=pg_temp.report_id(241)::text
+    and reviewed->'reviewer'->>'name'='Revisor local da ocorrência','the chosen approved submission keeps its distinct reviewer');
+  perform pg_temp.report_check(not (pg_temp.report_occurrence(1,30,38,40)->'records'->0->'approved' ? 'reviewer'),
+    'an unrelated template receives no reviewer metadata');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(2,30,38,240)','PT404');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(1,30,38,240,false)','42501');
+end;
+$form_reviewer$;
+reset role;
+
 rollback;

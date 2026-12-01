@@ -5,7 +5,7 @@ import { CorporateAuthError } from '@/server/web/sso-policy';
 import { WorkshopContextError } from '@/server/web/workshop-context';
 import { findStoredProjectReport, storeProjectReport } from '@/server/web/project-dossier-storage';
 import { ReportCatalogError } from './catalog';
-import { reportCategorySchema } from './authoring';
+import { reportCategorySchema, reportLegacyAnswerTag } from './authoring';
 import { reportDatabase } from './database';
 import { reportDefinitionSchema } from './definition';
 import { renderReportPdf } from './pdf';
@@ -34,7 +34,9 @@ const sourceReference = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('project'), key: z.string(), updatedAt: timestamp,
     equipmentUpdatedAt: timestamp.nullable(), clientUpdatedAt: timestamp.nullable() }),
   z.object({ kind: z.literal('form'), id: uuid, formId: uuid, cellId: uuid, updatedAt: timestamp,
-    reviewedAt: timestamp.nullable(), answers: z.array(z.object({ id: uuid, questionId: uuid, updatedAt: timestamp })) }),
+    reviewedAt: timestamp.nullable(), reviewer: z.object({ id: uuid, updatedAt: timestamp }).optional(),
+    answers: z.array(z.object({ id: uuid, questionId: uuid.nullable(), updatedAt: timestamp, legacyTag: reportLegacyAnswerTag.optional() })
+      .refine(answer => (answer.questionId === null) === (answer.legacyTag !== undefined))) }),
   z.object({ kind: z.literal('photo'), id: uuid, updatedAt: timestamp, sha256: digest, renderedSha256: digest.optional() }),
 ]);
 const reportReferences = z.record(z.string().min(1).max(100), z.array(z.union([

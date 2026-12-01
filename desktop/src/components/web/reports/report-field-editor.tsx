@@ -12,10 +12,11 @@ import s from './report-designer.module.css';
 
 type Rule = ReportDefinition['conditions'][number];
 const sourceLabels = { fixed: 'Conteúdo do modelo', project: 'Campo do projeto', answer: 'Resposta de formulário',
+  reviewer: 'Revisor do envio aprovado',
   measurements: 'Tabela de respostas do formulário', checklist: 'Checklist com resposta e observação',
   formTable: 'Tabela de itens do formulário',
   photo: 'Foto por etapa', gallery: 'Galeria por etapa', comparison: 'Fotos antes e depois' };
-const sourceTypes = { text: ['fixed','project','answer'], image: ['fixed','photo'], table: ['fixed','measurements','checklist','formTable','gallery','comparison'] } as const;
+const sourceTypes = { text: ['fixed','project','answer','reviewer'], image: ['fixed','photo'], table: ['fixed','measurements','checklist','formTable','gallery','comparison'] } as const;
 const blank = (value: FormDataEntryValue | null) => typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
 export function ReportFieldEditor({ block, binding, condition, names, sources, onBind, onRule }: {
@@ -29,10 +30,11 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
 }) {
   const initialChecklist = binding?.kind === 'measurements' ? binding.checklistRows : undefined;
   const initialFormRows = binding?.kind === 'measurements' ? binding.formRows : undefined;
-  const [kind, setKind] = useState<keyof typeof sourceLabels>(initialFormRows ? 'formTable' : initialChecklist ? 'checklist' : binding?.kind ?? 'fixed');
+  const initialKind = binding?.kind === 'answer' && binding.formField === 'reviewer' ? 'reviewer' : binding?.kind;
+  const [kind, setKind] = useState<keyof typeof sourceLabels>(initialFormRows ? 'formTable' : initialChecklist ? 'checklist' : initialKind ?? 'fixed');
   const [cell, setCell] = useState(binding && 'cellId' in binding ? binding.cellId ?? '' : '');
   const [form, setForm] = useState(binding && 'formId' in binding ? binding.formId : '');
-  const [question, setQuestion] = useState(binding?.kind === 'answer' ? binding.questionId : '');
+  const [question, setQuestion] = useState(binding?.kind === 'answer' ? binding.questionId ?? '' : '');
   const [selectMeasurements, setSelectMeasurements] = useState(binding?.kind === 'measurements' && Boolean(binding.questionIds));
   const [measurementQuestions, setMeasurementQuestions] = useState<string[]>(binding?.kind === 'measurements' ? binding.questionIds ?? [] : []);
   const [checklistRows, setChecklistRows] = useState<ReportChecklistRow[]>(initialChecklist ?? []);
@@ -44,7 +46,7 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
   const [ruleError, setRuleError] = useState('');
   const [operator, setOperator] = useState<Rule['operator']>(condition?.operator ?? 'equals');
   const [operand, setOperand] = useState(typeof condition?.value === 'number' ? 'number' : typeof condition?.value === 'boolean' ? 'boolean' : 'text');
-  const isForm = kind === 'answer' || kind === 'measurements' || kind === 'checklist' || kind === 'formTable';
+  const isForm = kind === 'answer' || kind === 'reviewer' || kind === 'measurements' || kind === 'checklist' || kind === 'formTable';
   const isPhoto = kind === 'photo' || kind === 'gallery' || kind === 'comparison';
   const needsQuestions = kind === 'answer' || kind === 'checklist' || kind === 'formTable' || (kind === 'measurements' && selectMeasurements);
 
@@ -81,6 +83,7 @@ export function ReportFieldEditor({ block, binding, condition, names, sources, o
     const input = kind === 'project' ? { ...basic, key: data.get('key') }
       : kind === 'answer' ? { ...basic, cellId: cell, formId: form, questionId: data.get('question'),
         valueFormat: blank(data.get('answerFormat')) }
+      : kind === 'reviewer' ? { ...basic, kind: 'answer', formField: 'reviewer', cellId: cell, formId: form }
       : kind === 'checklist' ? { ...basic, kind: 'measurements', cellId: cell, formId: form, checklistRows }
       : kind === 'formTable' ? { ...basic, kind: 'measurements', cellId: cell, formId: form, formRows }
       : kind === 'measurements' ? { ...basic, cellId: cell, formId: form, questionIds: selectMeasurements ? measurementQuestions : undefined }
