@@ -512,6 +512,12 @@ declare
   details jsonb;
   call_sql text:='select rm_private.report_publish_reviewed_legacy_draft_v1(%L,%L,%L,%L,%L,%L,%L,%L)';
   signature text:='rm_private.report_publish_reviewed_legacy_draft_v1(uuid,uuid,uuid,uuid,text,text,text,text)';
+  followup_source text;
+  followup_hash text;
+  followup_preview text:=repeat('8',64);
+  followup_receipt jsonb;
+  followup_sql text:='select rm_private.report_publish_reviewed_legacy_followup_v1(%L,%L,%L,%L,%L,%L,%L,%L)';
+  followup_signature text:='rm_private.report_publish_reviewed_legacy_followup_v1(uuid,uuid,uuid,uuid,text,text,text,text)';
 begin
   draft:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"ensaio"}]]}}'::jsonb,
     'bindings',jsonb_build_array(jsonb_build_object('kind','answer','field','ensaio','required',false,
@@ -547,13 +553,42 @@ begin
     and details->'assignments'->0->>'type_id'=equipment::text,'the normal catalog reads the reviewed draft, version and assignment');
   perform pg_temp.report_check(pg_temp.report_occurrence(1,30,38,239)->'blueprint'=source::jsonb->'draft',
     'the exact-form preview resolves the same immutable reviewed blueprint');
-  perform pg_temp.report_call(1,'save',jsonb_build_object('id',model_id,'revision',2,'title','Revisão humana','draft',draft));
-  perform pg_temp.report_call(1,'publish',jsonb_build_object('id',model_id,'revision',3));
-  perform pg_temp.report_call(1,'assign',jsonb_build_object('id',model_id,'typeId',equipment,'version',2));
+  followup_source:=jsonb_set(jsonb_set(source::jsonb,'{draft,definition,layout,schemas,0,1}',
+    '{"name":"ordem_servico_atual"}'),'{draft,bindings,1}',
+    '{"kind":"project","field":"ordem_servico_atual","key":"ordem_servico","required":true}')::text;
+  followup_hash:=encode(sha256(convert_to(followup_source,'UTF8')),'hex');
+  perform pg_temp.report_check(not has_function_privilege('anon',followup_signature,'execute')
+    and not has_function_privilege('authenticated',followup_signature,'execute')
+    and not has_function_privilege('service_role',followup_signature,'execute'), 'the follow-up is database owner only');
+  perform pg_temp.report_deny(format(followup_sql,office,equipment,basis,approved,review_hash,followup_hash,followup_preview,followup_source||' '),'22023');
+  perform pg_temp.report_deny(format(followup_sql,pg_temp.report_id(2),equipment,basis,approved,review_hash,followup_hash,followup_preview,followup_source),'PT404');
+  perform pg_temp.report_deny(format(followup_sql,office,equipment,basis,approved,import_hash,followup_hash,followup_preview,followup_source),'PT404');
+  perform pg_temp.report_deny(format(followup_sql,office,equipment,basis,pg_temp.report_id(35),review_hash,followup_hash,followup_preview,followup_source),'PT404');
+  perform pg_temp.report_deny(format(followup_sql,office,equipment,basis,pg_temp.report_id(34),review_hash,followup_hash,followup_preview,followup_source),'PT404');
+
+  followup_receipt:=rm_private.report_publish_reviewed_legacy_followup_v1(office,equipment,basis,approved,review_hash,followup_hash,followup_preview,followup_source);
+  perform pg_temp.report_check(followup_receipt->>'replayed'='false' and followup_receipt->>'technical_actor'=session_user::text
+    and followup_receipt->>'checked_record_id'=approved::text and followup_receipt->>'preview_sha256'=followup_preview,
+    'the follow-up records its exact review and technical executor');
+  perform pg_temp.report_deny(format('delete from rm_private.report_catalog_legacy_followups where template_id=%L',model_id),'42501');
+  perform pg_temp.report_deny(format(followup_sql,office,equipment,basis,approved,review_hash,followup_hash,repeat('9',64),followup_source),'PT409');
+  perform pg_temp.report_check((select v.definition=source::jsonb->'draft' from rm_private.report_template_versions v
+    where v.template_id=model_id and v.version=1),'the first published version remains immutable');
+  details:=pg_temp.report_call(1,'detail',jsonb_build_object('id',model_id));
+  perform pg_temp.report_check(details->>'revision'='3' and details->'versions'->0->>'version'='2'
+    and details->'assignments'->0->>'version'='2','the catalog exposes the second version in the original scope');
+  perform pg_temp.report_check(pg_temp.report_occurrence(1,30,38,239)->'blueprint'=followup_source::jsonb->'draft',
+    'the selected occurrence resolves the follow-up blueprint');
+
+  perform pg_temp.report_call(1,'save',jsonb_build_object('id',model_id,'revision',3,'title','Revisão humana','draft',draft));
+  perform pg_temp.report_call(1,'publish',jsonb_build_object('id',model_id,'revision',4));
+  perform pg_temp.report_call(1,'assign',jsonb_build_object('id',model_id,'typeId',equipment,'version',3));
   perform pg_temp.report_check(rm_private.report_publish_reviewed_legacy_draft_v1(office,equipment,basis,approved,import_hash,review_hash,preview_hash,source)
     =receipt||'{"replayed":true}'::jsonb,'replay preserves the technical receipt');
-  perform pg_temp.report_check(pg_temp.report_call(1,'detail',jsonb_build_object('id',model_id))->'assignments'->0->>'version'='2',
-    'a replay leaves the subsequent administrative publication assigned');
+  perform pg_temp.report_check(rm_private.report_publish_reviewed_legacy_followup_v1(office,equipment,basis,approved,review_hash,followup_hash,followup_preview,followup_source)
+    =followup_receipt||'{"replayed":true}'::jsonb,'follow-up replay preserves the technical receipt');
+  perform pg_temp.report_check(pg_temp.report_call(1,'detail',jsonb_build_object('id',model_id))->'assignments'->0->>'version'='3',
+    'technical replays preserve subsequent administrative assignment');
 end;
 $technical_publication$;
 
