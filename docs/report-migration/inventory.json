@@ -3096,6 +3096,32 @@
         "officially_issued": false,
         "engineering_accepted": false
       },
+      "rewinding_approved_transition_source_overlap": {
+        "date": "2026-12-01",
+        "workshop": "BMA",
+        "read_only": true,
+        "orders_checked": 590,
+        "transition": { "source": "Rebobinamento", "destination": "Ensaio Parcial" },
+        "orders_with_active_approval_and_one_matching_nonretired_allocation": 9,
+        "orders_with_all_four_bound_forms_on_their_current_equipment_route": 9,
+        "stable_question_bindings_compared_per_order": 108,
+        "reviewed_draft_sha256": "82f37023c6ded9c72c1292bd88e6babb33ea0e6af35b3afbc58f14cc1a0f98f3",
+        "checked_with_em_report_resolver": true,
+        "orders_with_approved_final_test_and_required_measurements_assessments_and_recommendation": 4,
+        "orders_with_approved_mechanical_scope": 1,
+        "nameplate_version_1": { "under_review": 7, "without_filled_submission": 2, "approved": 0 },
+        "electrical_scope_version_1": { "under_review": 7, "without_filled_submission": 2, "approved": 0 },
+        "orders_with_electrical_service_rows_from_approved_records": 0,
+        "orders_with_client_logo_in_scoped_catalog_fields": 0,
+        "orders_without_required_field_blocks_in_resolver": 0,
+        "nearest_report_candidate": "2026-04-16714",
+        "candidate_approved_mechanical_rows": { "components": 5, "services": 1 },
+        "candidate_pending": "A placa e o delineamento elétrico estão em análise. Confirmar a classificação do equipamento com a placa, a origem da marca do cliente quando aplicável e a condição de emissão para a transição aprovada.",
+        "editor_updated": false,
+        "published": false,
+        "officially_issued": false,
+        "engineering_accepted": false
+      },
       "catalog_audit_after_partial_draft": {
         "legacy_layout_entries": 25,
         "previously_reconstructed_layouts": 24,
@@ -3257,6 +3283,18 @@
         "bubble_fixed_labels": 58
       }
     ],
+    "legacy_generator_word_git_history_review": {
+      "date": "2026-12-01",
+      "read_only": true,
+      "verified_main_commit": "2368ee142f0de0d2814cadd044884fc676f64281",
+      "all_remote_branch_and_release_tag_refs_compared_with_local_refs": true,
+      "reachable_commits_checked": 11,
+      "release_tags_checked": ["v1.0.0", "v1.0.1", "v1.1.0"],
+      "distinct_word_blobs_read": 13,
+      "word_blobs_matching_known_bubble_word_sha256": 7,
+      "word_blobs_with_title_or_heading_matching_missing_originals": 0,
+      "still_missing_catalog_originals": ["Inspeção Final Motores Ex- D - Norma", "Cetificado de balanceamento 2"]
+    },
     "missing_bubble_originals_live_checked": [
       {
         "bubble_title": "Inspeção Final Motores Ex- D - Norma",
