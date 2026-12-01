@@ -1008,7 +1008,7 @@
         "templates_docx/Ficha de delineamento 1.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "review_candidate_verified_pending_order_client_confirmation",
+      "disposition": "review_draft_in_editor_pending_order_client_confirmation",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 108,
         "confirmed_scope": {
@@ -1073,13 +1073,15 @@
           "source_fingerprint": "aa6bed78c01c73b29a18187325d057adaa43c67de7b5ffc4325b645b3ad5beb7",
           "candidate_sha256": "1adfef96cb82ec80d25ca86b757a731aaca0a6bcf588b2e1d23c541d60cfa50c",
           "preview_pages": 4,
-          "preview_pdf_sha256": "43ca6a826f0c634c7330594100e307c5bdda40c48414b861b2d8a840236dc564",
-          "production_draft_revision": 1,
+          "preview_pdf_sha256": "54fca2bfcbfffb986fd764987ebfde403fd4a4dc40a7e369701bd1a633e16db3",
+          "production_draft_revision": 2,
+          "technical_draft_receipt_verified": true,
+          "original_draft_preserved": true,
           "published": false,
           "issued": false,
           "engineering_accepted": false
         },
-        "status": "review_candidate_verified_pending_order_client_confirmation"
+        "status": "review_draft_in_editor_pending_order_client_confirmation"
       }
     },
     {
@@ -2966,13 +2968,25 @@
       "preview_pdf_sha256": "f69a6e5849e64fc08679b826d4ace28bc034b654aa39ad209a0f2b49f1ae054b",
       "preview_pages": 12,
       "reviewed_page_numbers": [4, 5, 12],
-      "editor_draft_revision_in_production": 1,
+      "editor_draft_revision_in_production_when_preview_first_checked": 1,
       "published_versions": 0,
       "officially_issued": false,
       "engineering_accepted": false,
       "observation": "O desequilíbrio e os campos de Hipot saem das respostas históricas da ocorrência aprovada. A tag antiga do Word para desequilíbrio tem grafia diferente. A prévia conserva o valor 0,14% do envio e do PDF legado. A fonte de Hipot preserva as marcações explícitas de N/A."
     },
-    "status": "historical_answers_verified_pending_five_sources_and_engineering_acceptance"
+    "review_draft_in_editor": {
+      "date": "2026-12-01",
+      "revision": 2,
+      "candidate_sha256": "574b417bb14d2ffa60ae8a5973fe8b3683885c6b08feb6ee7f6205413d96ebc9",
+      "preview_pdf_sha256": "ed2712ba749e4c7fa12f092c4f20af19093b284e186498bc93324771a96862c6",
+      "original_draft_preserved": true,
+      "technical_draft_receipt_verified": true,
+      "published_versions": 0,
+      "equipment_assignments": 0,
+      "official_report_jobs": 0,
+      "engineering_accepted": false
+    },
+    "status": "review_draft_in_editor_pending_five_sources_and_engineering_acceptance"
   },
   "historical_answer_reporting_release": {
     "date": "2026-11-30",
@@ -4757,6 +4771,37 @@
       "Cetificado de balanceamento 2"
     ],
     "interpretation": "A distribuição comprova quais arquivos o instalador oferecia. O registro de geração ou o documento vinculado é necessário para comprovar uso e origem do modelo. A identidade dos dois originais e o total operacional definitivo seguem pendentes."
+  },
+  "legacy_review_drafts_release": {
+    "date": "2026-12-01",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "supabase_migration": "159_rm_report_legacy_review_drafts.sql",
+    "supabase_migration_sha256": "9317d12f41d06be39eda222efa52ca0b9f7947159213b76fba37cc0b9c3aebb0",
+    "commit": "f4d6b49bdb503412791501654462f9ed26e69ec9",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46566659227",
+    "existing_railway_deployment": "c50a29f0-973d-442b-829f-4a322539dd14",
+    "existing_railway_deployment_status": "SUCCESS",
+    "health_http": 200,
+    "anonymous_editor_detail_http": 307,
+    "anonymous_pdf_http": 401,
+    "isolated_postgres_tests_passed": true,
+    "staging_uses_existing_catalog_editor": true,
+    "different_workshop_and_stale_editor_are_denied_in_integration_test": true,
+    "staging_confers_no_permission_to_issue": true,
+    "production_schema_and_model_rehearsals_rolled_back": true,
+    "production_revision_persisted_and_verified": [
+      { "model": "Ficha de delineamento", "model_id": "78721075-3033-5672-aa6f-02835c067fdf", "revision": 2, "form_approval_sources_checked": 2 },
+      { "model": "Peritagem inicial AC-BT Ex-D WEG", "model_id": "776fa9d5-78d6-5553-84f9-958e7e7f1d7f", "revision": 2, "form_approval_sources_checked": 1 }
+    ],
+    "inventory_reviewed": 89,
+    "inventory_total": 89,
+    "layouts_reconstructed": 22,
+    "models_published_and_assigned": 11,
+    "models_officially_issued": 0,
+    "models_accepted_by_engineering": 0,
+    "pilot_published": 1,
+    "pilot_accepted_by_engineering": 0,
+    "pilot_models": 3
   },
   "delineamento_report_reviewer_release": {
     "date": "2026-11-30",
