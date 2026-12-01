@@ -154,8 +154,8 @@ def generation(identifier: str, kind: str):
 
 @mcp.tool()
 def conectar_em() -> dict:
-    """Abre o navegador para confirmar a sessão Microsoft do EM. Volte ao Codex após autorizar."""
-    return client.connect()
+    """Abre a autorização Microsoft em segundo plano. Confirme no navegador em até 15 minutos."""
+    return client.start_connect()
 
 
 @mcp.tool()

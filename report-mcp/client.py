@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import tempfile
+import threading
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -30,6 +31,11 @@ if ORIGIN != PRODUCTION:
 else:
     TOKEN_FILE = LOCAL / "sessao.bin"
 API = ORIGIN + "/api/reports/mcp"
+PAIR_WINDOW_SECONDS = 15 * 60
+_pair_lock = threading.Lock()
+_pair_thread = None
+_pair_cancel = None
+_pair_error = None
 
 
 def sha(content: bytes) -> str:
@@ -64,6 +70,11 @@ def secure_write(path: Path, content: bytes):
 
 def read_token():
     import win32crypt
+    with _pair_lock:
+        if _pair_thread and _pair_thread.is_alive() and not _pair_cancel.is_set():
+            raise ValueError("Aguardando autorização Microsoft na aba Conectar Codex ao EM.")
+        if _pair_error:
+            raise ValueError(_pair_error)
     try:
         return win32crypt.CryptUnprotectData(TOKEN_FILE.read_bytes(), None, None, None, 1)[1].decode("ascii")
     except Exception:
@@ -71,11 +82,38 @@ def read_token():
 
 
 def clear_token():
-    TOKEN_FILE.unlink(missing_ok=True)
+    global _pair_error
+    with _pair_lock:
+        if _pair_cancel:
+            _pair_cancel.set()
+        _pair_error = None
+        TOKEN_FILE.unlink(missing_ok=True)
 
 
-def connect(open_browser=webbrowser.open):
+def start_connect():
+    global _pair_thread, _pair_cancel, _pair_error
+
+    def pair(cancel):
+        global _pair_error
+        try:
+            connect(cancel=cancel)
+        except Exception as error:
+            with _pair_lock:
+                if not cancel.is_set():
+                    _pair_error = str(error) if isinstance(error, ValueError) else "Falha ao iniciar a autorização Microsoft."
+
+    with _pair_lock:
+        if not _pair_thread or not _pair_thread.is_alive() or _pair_cancel.is_set():
+            _pair_cancel = threading.Event()
+            _pair_error = None
+            _pair_thread = threading.Thread(target=pair, args=(_pair_cancel,), daemon=True)
+            _pair_thread.start()
+    return {"status": "aguardando_autorizacao", "validade_minutos": PAIR_WINDOW_SECONDS // 60}
+
+
+def connect(open_browser=webbrowser.open, *, cancel=None):
     import win32crypt
+    cancel = cancel if cancel is not None else threading.Event()
 
     verifier = secrets.token_urlsafe(32)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).decode().rstrip("=")
@@ -83,6 +121,10 @@ def connect(open_browser=webbrowser.open):
     code = None
 
     class Callback(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(3)
+
         def log_message(self, *_args):
             pass
 
@@ -108,10 +150,12 @@ def connect(open_browser=webbrowser.open):
         parameters = urlencode({"challenge": challenge, "state": state, "port": server.server_port})
         if not open_browser(API + "?" + parameters):
             raise ValueError("Não foi possível abrir o navegador para autorizar a sessão.")
-        deadline = time.monotonic() + 180
+        deadline = time.monotonic() + PAIR_WINDOW_SECONDS
         server.timeout = 1
-        while not code and time.monotonic() < deadline:
+        while not code and not cancel.is_set() and time.monotonic() < deadline:
             server.handle_request()
+    if cancel.is_set():
+        return {"conectado": False}
     if not code:
         raise ValueError("A autorização no navegador expirou.")
     try:
@@ -119,8 +163,11 @@ def connect(open_browser=webbrowser.open):
         if response.status_code != 200:
             raise ValueError("A autorização expirou ou foi recusada. Execute conectar_em novamente.")
         token = response.json()["token"]
-        secure_write(TOKEN_FILE, win32crypt.CryptProtectData(token.encode("ascii"), "EM Relatórios",
-                                                            None, None, None, 1))
+        with _pair_lock:
+            if cancel.is_set():
+                return {"conectado": False}
+            secure_write(TOKEN_FILE, win32crypt.CryptProtectData(token.encode("ascii"), "EM Relatórios",
+                                                                None, None, None, 1))
     except (httpx.HTTPError, KeyError):
         raise ValueError("Não foi possível conectar à API de Relatórios.") from None
     return {"conectado": True}

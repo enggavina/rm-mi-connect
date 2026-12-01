@@ -7,11 +7,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\report-mcp\install.ps1
 codex mcp get em_relatorios
 ```
 
-Use `-Templates` e `-Output` no instalador para escolher pastas. Os padrões são `%LOCALAPPDATA%\EM\Relatorios\Modelos` e `%LOCALAPPDATA%\EM\Relatorios\Saida`. Reinicie a sessão do Codex após instalar. Se a aprovação Microsoft puder demorar, configure `tool_timeout_sec = 250` em `[mcp_servers.em_relatorios]` no arquivo `config.toml` do Codex.
+Use `-Templates` e `-Output` no instalador para escolher pastas. Os padrões são `%LOCALAPPDATA%\EM\Relatorios\Modelos` e `%LOCALAPPDATA%\EM\Relatorios\Saida`. Reinicie a sessão do Codex após instalar. Se o Microsoft Word precisar de mais tempo para exportar PDFs grandes, configure `tool_timeout_sec = 250` em `[mcp_servers.em_relatorios]` no arquivo `config.toml` do Codex.
 
 ## Gerar e enviar
 
-1. Peça ao Codex para conectar ao EM. Aprove a conexão na página que o MCP abrir. Se precisar entrar no EM, faça o login Microsoft, volte à página de conexão e atualize antes de autorizar.
+1. Peça ao Codex para conectar ao EM. A autorização fica disponível por 15 minutos enquanto a sessão do Codex estiver aberta. Se precisar entrar no EM, faça o login Microsoft, volte à página de conexão e atualize antes de autorizar.
 2. Peça para listar os modelos Word da OS. Escolha o modelo e a versão. Use `listar_envios_aprovados` para localizar o UUID do registro aprovado. A cópia local é conferida por SHA-256. Se ela estiver ausente ou divergir, o MCP baixa a revisão privada e a guarda com o nome do hash.
 3. Peça para gerar o relatório. O MCP valida as fontes e grava o Word editável e o PDF na pasta de saída. Confira tabelas, valores, unidades, fontes, imagens e paginação. Em caso de pendência, corrija a fonte oficial ou o mapeamento e gere novamente.
 4. Peça o envio explicitamente, indicando o identificador da geração. Uma retentativa com esse identificador devolve a revisão registrada. Para reemitir, faça nova geração e solicite o envio da nova revisão. A Engenharia pode revisar o PDF e registrar o aceite daquela revisão na aba Relatórios da OS. O histórico e o dossiê usam os mesmos documentos privados do portal.
