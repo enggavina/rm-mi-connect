@@ -956,14 +956,16 @@
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 9,
       "disposition": "historical_photo_use_confirmed",
-      "migration_destination": "review_draft_confirm_current_standard_layout",
+      "migration_destination": "published_and_assigned_in_em_bma_standard",
       "current_gallery_review": {
         "bma_projects": 2,
         "projects_with_current_marked_photos": 0,
         "existing_annex_source_selection_rule_reused_in_real_preview": true,
         "historical_layout_recreated_in_editor": true,
         "em_model_id": "b1172003-deed-5df7-8b17-5025ee73fbcb",
-        "same_historical_project_used_in_preview": false
+        "same_historical_project_used_in_preview": false,
+        "published_version": 1,
+        "assigned_equipment_type": "MOTOR - AC-BT - STANDARD"
       }
     },
     {
@@ -976,14 +978,17 @@
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 3,
       "disposition": "historical_photo_use_confirmed",
-      "migration_destination": "review_draft_confirm_current_standard_layout",
+      "migration_destination": "review_draft_confirm_type_of_historic_composite",
       "current_gallery_review": {
         "bma_projects": 2,
         "projects_with_current_marked_photos": 0,
         "existing_annex_source_selection_rule_reused_in_real_preview": true,
         "historical_layout_recreated_in_editor": true,
         "em_model_id": "f73331c1-81eb-53ce-a384-f3757dbf17df",
-        "same_historical_project_used_in_preview": false
+        "same_historical_project_used_in_preview": false,
+        "same_historical_order_composite_pdfs_with_exact_page": 3,
+        "type_in_em_missing_for_that_historical_order": true,
+        "bubble_live_project_and_primary_equipment_returned_type": false
       }
     }
   ],
@@ -2856,6 +2861,93 @@
         "Identificação e assinatura do certificado"
       ],
       "iso_21940_11_rotor_type_and_plane_scope": "https://www.iso.org/standard/54074.html"
+    }
+  },
+  "bma_modern_gallery_publication": {
+    "date": "2026-11-30",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "workshop": "BMA",
+    "equipment_type": "MOTOR - AC-BT - STANDARD",
+    "model_id": "b1172003-deed-5df7-8b17-5025ee73fbcb",
+    "version": 1,
+    "existing_draft_revision": 1,
+    "import_sha256": "c0d7346be7372f4ed09bba3cba66c5bcf1d2c5ea50f28e214a9f0e84e8501c49",
+    "historical_usage": {
+      "bma_standard_orders_with_modern_layout": 2,
+      "bma_standard_orders_using_only_the_modern_layout_in_local_outputs": 1,
+      "outputs_on_exclusive_order": 6,
+      "days_with_recorded_generation_on_exclusive_order": 2,
+      "first_generation_on_exclusive_order": "2026-02-15",
+      "last_generation_on_exclusive_order": "2026-02-19",
+      "minutes_between_first_and_last": 5150,
+      "ordered_image_sequences_on_exclusive_order": 1,
+      "record_of_external_delivery_for_exclusive_order_recovered": false,
+      "second_order_has_three_variants_and_later_structured_output": true,
+      "same_order_dossier_attachment_in_accessible_bubble_metadata": false
+    },
+    "real_technical_preview": {
+      "uses_another_real_order_of_same_workshop_and_type": true,
+      "selected_photos": 7,
+      "source_hashes_verified_in_preview_and_publication": 7,
+      "unselected_photos": 119,
+      "photo_placements_verified": 7,
+      "pages": 2,
+      "preview_sha256": "1abe4b913ad696fe8a568acf60cefcfb1d706b4b404a92a6031d2136190af8b6"
+    },
+    "standard_layout_variant_review": {
+      "exact_page_matches_in_composite_pdfs_of_one_bma_order": 3,
+      "photos_matched_by_decoded_pixels_and_position_on_that_page": 3,
+      "composite_pdf_pages": [[1, 4], [3, 6], [3, 6]],
+      "standalone_legacy_gallery_sha256": "6e7d6c60d3353f8d60b3c79e88c0f20919af91ede4e7087b295cd2bf27c83d36",
+      "composite_pdf_sha256": [
+        "5d6989c116c34c28c816f25cc1697de82dd04ed11782fca19786fbb64058ea28",
+        "6be7c06267db032c82f38f4efd7a9e5186274abe6d1f97c9e6e2fbeb1f0317ea",
+        "87c7445492785ff4ba74ceef92b3bee1fec67b2a2feebb8d1766b4e24053087d"
+      ],
+      "os_number_confirmed_in_all_composites": true,
+      "effective_equipment_type_on_composite_os": null,
+      "bubble_live_exact_project_and_primary_equipment_read_only": true,
+      "bubble_live_exact_project_and_primary_equipment_returned_type": false,
+      "operational_assignment_requires_confirmation": true
+    },
+    "pilot_before_after_archive_limit_recheck": {
+      "read_only": true,
+      "eligible_bma_acbt_orders_screened": 404,
+      "old_photo_source_limit_bytes": 2097152,
+      "current_photo_source_limit_bytes": 4194304,
+      "pilot_gallery_records_with_verified_archives_before": 52,
+      "pilot_gallery_records_with_verified_archives_now": 53,
+      "extra_pilot_photo_stage": "Recebimento",
+      "extra_pilot_photo_has_identifying_title": false,
+      "extra_pilot_photo_selected_for_report": false,
+      "pilot_exact_before_after_gallery_pairs": 0,
+      "pilot_form_before_after_answers": 0
+    },
+    "production_verification": {
+      "railway_deployment": "724b6f9a-82ff-46ca-8c99-e67d28f7c7b4",
+      "portal_health_http": 200,
+      "anonymous_catalog_http": 401,
+      "anonymous_pdf_http": 401,
+      "rolled_back_rehearsal_verified": true,
+      "publication_and_exact_equipment_assignment_verified": true,
+      "postgres_schema_change_required": false,
+      "officially_issued": false,
+      "private_download_verified": false,
+      "dossier_inclusion_verified": false,
+      "engineering_accepted": false
+    },
+    "catalog_progress": {
+      "inventory_items": { "reviewed": 89, "total": 89 },
+      "bubble_word_originals": { "confirmed": 16, "total": 18 },
+      "catalog_total": 24,
+      "unrelated_entries": 2,
+      "reconstructed": 22,
+      "published_and_assigned": 6,
+      "review_drafts": 16,
+      "successful_official_issues": 0,
+      "engineering_accepted": 0,
+      "operational_model_count_confirmed": false,
+      "pilot": { "expected": 3, "published": 1, "officially_issued": 0, "engineering_accepted": 0 }
     }
   },
   "legacy_gallery_grid_release": {
