@@ -3504,6 +3504,83 @@
     "interpretation": "Só a igualdade do arquivo comprova o mesmo original. O catálogo Bubble orienta a migração dos originais confirmados. Versões de mesmo assunto podem mudar fontes e critérios. A contagem de uso operacional depende da seleção real do legado."
   },
   "operational_model_count": null,
+  "bubble_live_template_dispatch_reconciliation": {
+    "date": "2026-12-01",
+    "read_only": true,
+    "app": "rmmi",
+    "version": "live",
+    "catalogue_records": 18,
+    "records_with_word_and_google_id": 5,
+    "records_with_word_only": 11,
+    "records_without_word_or_google_id": 2,
+    "published_and_assigned_in_em_from_the_five_with_both_references": 3,
+    "em_model_destinations_for_google_references": [
+      { "catalogue_title": "Ficha de delineamento", "em_model_id": "78721075-3033-5672-aa6f-02835c067fdf", "status": "draft_pending_order_client" },
+      { "catalogue_title": "Inspeção elétrica Inicial ( Ex-d )", "em_model_id": "becd99e4-8beb-520b-b050-c183f7d27f31", "status": "published_bma_ex_d_weg" },
+      { "catalogue_title": "Teste elétrico Inicial AC-BT", "em_model_id": "776fa9d5-78d6-5553-84f9-958e7e7f1d7f", "status": "published_bma_exact_pilot_occurrence" },
+      { "catalogue_title": "Placa de Identificação", "em_model_id": "07002ae2-d790-5152-8ed1-bb4e58cb3a21", "status": "published_bma_standard" },
+      { "catalogue_title": "Inspeção Inicial Motores (Ex D / Não WEG)", "em_model_id": "091bdaa3-6038-5806-96ad-9af40e7ba978", "status": "draft_pending_approved_ex_d_norma_occurrence" }
+    ],
+    "legacy_app_form_generation": {
+      "selector": { "page": "project_rm", "id": "cohWw1", "type": "Templates", "filters": 0 },
+      "requires_approved_form_occurrence_before_opening": true,
+      "generation_paths": [
+        { "page": "project_rm", "extract_exact_occurrence": "cohaI", "generate_with_google_id": "cohaK", "save_document": "cohaP" },
+        { "page": "projeto", "extract_exact_occurrence": "cojAt", "generate_with_google_id": "cojAu", "save_document": "cojAy" }
+      ],
+      "parameters": ["Google_iD do template selecionado", "Nome do arquivo", "Respostas do envio selecionado"],
+      "filename_expression": "Relatório {número da OS} - {descrição do equipamento}",
+      "persisted_document_identifiers": ["Projeto", "Nome", "PDF"],
+      "persists_selected_template_id_or_occurrence_id": false,
+      "documents_rows_reviewed": 66,
+      "document_titles_matching_filename_expression": 43,
+      "distinct_projects_with_that_title_pattern": 21,
+      "matching_titles_with_pdf_metadata": 34,
+      "matching_titles_with_direct_template_or_occurrence_link": 0,
+      "oldest_matching_document_created_at": "2025-10-07T19:47:09.995Z",
+      "latest_matching_document_created_at": "2026-01-12T18:28:03.680Z"
+    },
+    "catalogue_management": {
+      "page": "rm_gestao",
+      "save_word_attachment_then_send_its_url_for_google_conversion": ["cohCD", "cohDu", "cohDw"],
+      "download_uses_google_id": "cohat0",
+      "legacy_generate_or_create_webhook_invocations_in_this_audit": 0
+    },
+    "records_pending_original_recovery": [
+      { "title": "Inspeção Final Motores Ex- D - Norma", "created_at": "2026-03-24T16:33:30.531Z", "unchanged_since_creation": true },
+      { "title": "Cetificado de balanceamento 2", "created_at": "2026-04-02T18:09:08.498Z", "unchanged_since_creation": true }
+    ],
+    "other_legacy_paths": {
+      "technical_final_workflow_ids": ["coXhO", "coXkm"],
+      "technical_final_fixed_folder": "RM_RELATORIO_FINAL",
+      "processed_events_found": 2,
+      "events_persist_report_or_template_id": false,
+      "desktop_renders_selected_local_word": true
+    },
+    "logs_at_both_creation_dates": "Bubble informou que não disponibiliza logs para as duas janelas.",
+    "interpretation": "Os dois cadastros sem Word e sem Google ID estão incompletos para a geração pelo formulário no Bubble Live. O histórico de documentos com o nome gerado por esse fluxo é anterior à criação desses cadastros e não registra a seleção do modelo. O uso via desktop e a identidade dos dois originais continuam pendentes. Os cinco cadastros com Google ID são candidatos tecnicamente referenciados, ainda sujeitos a comprovação de uso.",
+    "em_production_recheck": {
+      "workshop": "BMA",
+      "known_models": 28,
+      "fully_reconstructed_models": 25,
+      "published_and_assigned": 16,
+      "published_with_verified_real_preview": 15,
+      "officially_issued": 0,
+      "private_pdfs_in_verified_dossiers": 0,
+      "homologated": 0,
+      "pilot_models": 3,
+      "pilot_published": 2,
+      "pilot_homologated": 0,
+      "pilot_os": "2026-06-17019",
+      "pilot_balancing_stage": "pendente",
+      "ex_repair_model": {
+        "published": true,
+        "pending_approval_orders": ["2026-06-16981", "2026-08-17459"],
+        "submitted_answers_per_order": 5,
+        "attributed_approval_events": 0
+      }
+    }
+  },
   "legacy_model_usage_reconciliation": {
     "date": "2026-11-30",
     "missing_word_reference_recheck": {
