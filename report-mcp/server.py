@@ -119,7 +119,8 @@ def document_run(action, os_number, model, number, record):
     try:
         word.render_docx(content, data["spec"], data["values"], docx)
         conversion = subprocess.run([sys.executable, str(Path(word.__file__).resolve()), str(docx), str(pdf)],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, check=False)
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                    timeout=120, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
         if conversion.returncode:
             raise ValueError("O Microsoft Word não conseguiu exportar o PDF. Confira a instalação e o layout do modelo.")
         metadata = {"model": model, **identifier, "pdf_sha256": client.sha(pdf.read_bytes()), "project": selection["project"]}
