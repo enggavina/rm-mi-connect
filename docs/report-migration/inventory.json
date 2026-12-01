@@ -2707,6 +2707,36 @@
         "review": "O percentual fica em uma célula própria. A avaliação Aprovado tem outra origem. O mesmo exemplo admite mais de uma fórmula se houver truncamento. Fórmula e precisão de origem aguardam confirmação técnica."
       }
     },
+    "unbound_fields_source_recheck": {
+      "read_only_exact_pilot_occurrence": true,
+      "submitted_form_occurrences_on_pilot_order_screened": 9,
+      "original_word_separates_nameplate_and_terminal_block_replacement": true,
+      "nameplate_question_approved_answer_available": true,
+      "terminal_block_replacement_confirmed_answer_available": false,
+      "no_exact_pilot_hipot_or_ohmic_percentage_question_found": true,
+      "other_order_legacy_word_variants": {
+        "generated_docs_read": 2,
+        "same_fixed_word_paragraphs_per_doc": 267,
+        "source_docs_sha256": [
+          "28a16c30d11c988d92e9ca6fcef9fd3ab1b51545e8cee38154c54471eb8780de",
+          "9ae975c89bd23bf48268b5af7618d071a82d245bd737400495104884a10cd43a"
+        ],
+        "same_other_order_as_historical_standard_gallery_composites": true,
+        "same_order_as_pilot": false,
+        "all_18_open_fields_blank_in_one_generation": true,
+        "hipot_and_leakage_fields_marked_na_in_other_generation": 10,
+        "hipot_conclusion_execution_author_and_date_populated_in_other_generation": true,
+        "terminal_block_replacement_hipot_calibration_date_reviewer_and_approver_blank_in_both": true,
+        "ohmic_imbalance_from_printed_readings": {
+          "printed_percent": 6.74,
+          "range_over_min_reproduces_value": false,
+          "range_over_mean_reproduces_value": false,
+          "maximum_absolute_deviation_over_mean_reproduces_value": false,
+          "rounding_and_truncation_to_two_decimal_places_checked": true,
+          "interpretation": "A fórmula e a origem das resistências corrigidas ainda exigem confirmação técnica. O percentual de outro documento não serve de fonte para a OS piloto."
+        }
+      }
+    },
     "status": "needs_technical_confirmation"
   },
   "bma_acbt_final_v6_review": {
@@ -2863,6 +2893,70 @@
       "iso_21940_11_rotor_type_and_plane_scope": "https://www.iso.org/standard/54074.html"
     }
   },
+  "bma_report_account_selection_release": {
+    "date": "2026-11-30",
+    "portal_login": "https://em-web-production.up.railway.app/login",
+    "portal_catalog": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "commit": "344fbaad660f6449456013c453462e6093a4d3b0",
+    "railway_deployment": "83c89baa-5e9b-44ea-9436-27a54bd33242",
+    "railway_status": "SUCCESS",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46544523885",
+    "focused_sso_tests_passed": 32,
+    "local_typecheck_passed": true,
+    "native_chromium_login_buttons_verified": 2,
+    "health_http": 200,
+    "anonymous_catalog_http": 401,
+    "anonymous_catalog_page_http": 307,
+    "login_checks": {
+      "login_page": 200,
+      "cross_origin_rejected": 403,
+      "duplicate_account_option_rejected": 400,
+      "get_rejected": 405,
+      "flows": {
+        "normal": {
+          "portal_post": 303,
+          "identity_broker": 302,
+          "microsoft_account_picker_requested": false
+        },
+        "choose_account": {
+          "portal_post": 303,
+          "identity_broker": 302,
+          "microsoft_account_picker_requested": true
+        }
+      },
+      "used_credentials": false
+    },
+    "microsoft_selection_has_no_effect_on_workshop_grants": true,
+    "verified_authorized_em_administrator_bindings_read_only": {
+      "BMA": 1,
+      "BRJ": 1
+    },
+    "bma_authenticated_emission_checked": false,
+    "catalog_progress": {
+      "inventory_items": {
+        "reviewed": 89,
+        "total": 89
+      },
+      "bubble_word_originals": {
+        "confirmed": 16,
+        "total": 18
+      },
+      "catalog_total": 24,
+      "unrelated_entries": 2,
+      "reconstructed": 22,
+      "published_and_assigned": 6,
+      "review_drafts": 16,
+      "successful_official_issues": 0,
+      "engineering_accepted": 0,
+      "operational_model_count_confirmed": false,
+      "pilot": {
+        "expected": 3,
+        "published": 1,
+        "officially_issued": 0,
+        "engineering_accepted": 0
+      }
+    }
+  },
   "bma_modern_gallery_publication": {
     "date": "2026-11-30",
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
@@ -2908,6 +3002,9 @@
       "effective_equipment_type_on_composite_os": null,
       "bubble_live_exact_project_and_primary_equipment_read_only": true,
       "bubble_live_exact_project_and_primary_equipment_returned_type": false,
+      "em_primary_equipment_present_without_type": true,
+      "em_project_type_present": false,
+      "scoped_submitted_forms_for_historical_composite_order": 0,
       "operational_assignment_requires_confirmation": true
     },
     "pilot_before_after_archive_limit_recheck": {
