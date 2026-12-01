@@ -417,4 +417,48 @@ select pg_temp.report_check(not has_function_privilege('anon','public.rm_sso_pro
   and has_function_privilege('service_role','public.rm_sso_project_report_receipt_v1(text,jsonb,uuid,uuid,boolean,boolean)','execute'),
   'only the portal can request persisted receipts from the database');
 select 'catalog report SQL passed' as proof;
+insert into public.rm_respostas (id,bubble_id,registro_formulario_id,questao_id,tag,tipo,resposta,sync_source) values
+  (pg_temp.report_id(230),'legacy-current',pg_temp.report_id(32),null,'{{ohmica_desequilibrio}}','texto_curto','0,41','bubble'),
+  (pg_temp.report_id(231),'legacy-selected',pg_temp.report_id(38),null,' {{OHMICA_DESEQUILIBRIO}} ','texto_curto','0,14','etl'),
+  (pg_temp.report_id(232),'legacy-other-order',pg_temp.report_id(33),null,'{{ohmica_desequilibrio}}','texto_curto','0,71','bubble'),
+  (pg_temp.report_id(233),'legacy-other-version',pg_temp.report_id(34),null,'{{versao_diferente}}','texto_curto','0,34','bubble'),
+  (pg_temp.report_id(234),'legacy-pending',pg_temp.report_id(35),null,'{{pendente}}','texto_curto','0,35','bubble'),
+  (pg_temp.report_id(235),'legacy-not-requested',pg_temp.report_id(38),null,'{{outra_resposta}}','texto_curto','0,38','bubble');
+
+set local role service_role;
+do $historical$
+declare
+  model_id uuid:=pg_temp.report_id(236);
+  draft jsonb;
+  payload jsonb;
+  record_answers jsonb;
+begin
+  draft:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"ensaios"}]]}}'::jsonb,
+    'bindings',jsonb_build_array(jsonb_build_object('field','ensaios','kind','measurements','required',true,
+      'cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22),
+      'formRows','[["legacyTag",{"legacyTag":"ohmica_desequilibrio"}]]'::jsonb)));
+  payload:=jsonb_build_object('id',model_id,'title','Ensaio histórico','category','ensaios','draft',draft);
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''create'',%L)',jsonb_set(payload,
+    '{draft,bindings,0,formRows,0,1,legacyTag}','"versao_diferente"')),'42501');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''create'',%L)',jsonb_set(payload,
+    '{draft,bindings,0,formRows,0,1,legacyTag}','"pendente"')),'42501');
+  perform pg_temp.report_call(1,'create',payload);
+  perform pg_temp.report_call(1,'publish',jsonb_build_object('id',model_id,'revision',1));
+  perform pg_temp.report_call(1,'assign',jsonb_build_object('id',model_id,'typeId',pg_temp.report_id(21),'version',1));
+
+  record_answers:=public.rm_sso_project_report_sources_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),model_id,true,true)
+    ->'records'->0->'answers';
+  perform pg_temp.report_check(jsonb_array_length(record_answers)=2 and record_answers @>
+    '[{"legacy_tag":"ohmica_desequilibrio","answer":"0,41","question_id":null}]','default sources use the latest approved legacy snapshot');
+  record_answers:=pg_temp.report_occurrence(1,30,38,236)->'records'->0->'answers';
+  perform pg_temp.report_check(jsonb_array_length(record_answers)=2 and record_answers @>
+    '[{"legacy_tag":"ohmica_desequilibrio","answer":"0,14","question_id":null}]','selected occurrence uses only its requested legacy snapshot');
+  record_answers:=pg_temp.report_occurrence(1,30,38,40)->'records'->0->'answers';
+  perform pg_temp.report_check(jsonb_array_length(record_answers)=1 and not (record_answers->0 ? 'legacy_tag'),
+    'other templates continue to receive linked answers only');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(2,30,38,236)','PT404');
+end;
+$historical$;
+reset role;
+
 rollback;

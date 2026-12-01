@@ -15,6 +15,7 @@ export function ReportFormTableEditor({ columns, rows, questions, onChange }: {
   const [rowIndex, setRowIndex] = useState(0);
   const cell = rows[rowIndex]?.[columnIndex];
   const calculation = typeof cell === 'object' && 'calculation' in cell ? cell : undefined;
+  const historical = typeof cell === 'object' && 'legacyTag' in cell ? cell : undefined;
 
   function updateCell(value: ReportFormTableCell) {
     onChange(columns, rows.map((row, index) => index === rowIndex
@@ -32,6 +33,7 @@ export function ReportFormTableEditor({ columns, rows, questions, onChange }: {
   function changeOrigin(origin: string) {
     if (origin === 'fixed') return updateCell('');
     if (origin === 'question') return updateCell({ questionId: '' });
+    if (origin === 'historical') return updateCell({ legacyTag: '' });
     if (!Object.hasOwn(reportFormCalculations, origin)) return;
     const kind = origin as ReportCalculatedTableCell['calculation'];
     updateCell({ calculation: kind, questionIds: reportFormCalculations[kind].inputs.map(() => '') });
@@ -60,9 +62,10 @@ export function ReportFormTableEditor({ columns, rows, questions, onChange }: {
           {index + 1}{typeof row[0] === 'string' && row[0] ? `. ${row[0].slice(0, 80)}` : ''}
         </option>)}
       </select></label>
-      <label>Origem da célula<select value={typeof cell === 'string' ? 'fixed' : calculation?.calculation ?? 'question'}
+      <label>Origem da célula<select value={typeof cell === 'string' ? 'fixed' : historical ? 'historical' : calculation?.calculation ?? 'question'}
         onChange={event => changeOrigin(event.target.value)}>
         <option value="fixed">Texto fixo</option><option value="question">Resposta do formulário</option>
+        <option value="historical">Resposta histórica por tag</option>
         {Object.entries(reportFormCalculations).map(([kind, spec]) => <option key={kind} value={kind}>{spec.label}</option>)}
       </select></label>
       {typeof cell === 'string' ? <label>Texto da célula<input value={cell} maxLength={8000}
@@ -73,7 +76,9 @@ export function ReportFormTableEditor({ columns, rows, questions, onChange }: {
             <option value="">Selecione</option>
             {questions.filter(question => question.unit === source.unit && ['numero', 'texto_curto'].includes(question.type))
               .map(question => <option key={question.id} value={question.id}>{question.name}</option>)}
-          </select></label>) :
+          </select></label>) : 'legacyTag' in cell ?
+          <label>Tag da resposta histórica<input value={cell.legacyTag} maxLength={100}
+            onChange={event => updateCell({ ...cell, legacyTag: event.target.value })} /></label> :
           <label>Pergunta da célula<select value={cell.questionId} onChange={event => updateCell({ ...cell, questionId: event.target.value })}>
             <option value="">Selecione</option>
             {questions.map(question => <option key={question.id} value={question.id}>{question.name}</option>)}

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import type { questionDimensions } from '../web/form-template-policy';
-import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportFormCalculations, reportProjectFields,
+import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportFormCalculations, reportLegacyAnswerTag, reportProjectFields,
   type ReportBinding, type ReportCalculatedTableCell, type ReportFormTableCell } from './authoring';
 import { prepareReport } from './pdf';
 import type { ReportValue } from './definition';
@@ -20,9 +20,10 @@ const record = z.object({
   latest: submission.nullable(), approved: submission.nullable(),
   questions: z.array(z.object({ id: uuid, label: nullableText })),
   answers: z.array(z.object({
-    id: uuid, question_id: uuid, label: nullableText, type: nullableText, answer: nullableText, items: z.array(z.string()),
+    id: uuid, question_id: uuid.nullable(), legacy_tag: reportLegacyAnswerTag.optional(),
+    label: nullableText, type: nullableText, answer: nullableText, items: z.array(z.string()),
     date: nullableText, end_date: nullableText, time: nullableText, unit: nullableText, updated_at: z.string(),
-  })),
+  }).refine(answer => (answer.question_id === null) === (answer.legacy_tag !== undefined))),
 });
 const photo = z.object({
   id: uuid, projeto_id: uuid, celula_id: uuid.nullable(), titulo: nullableText, legenda: nullableText,
@@ -140,7 +141,8 @@ function answerValue(answer: Answer): string | number | null {
 
 type SourceRef =
   | { kind: 'project'; key: string; updatedAt: string; equipmentUpdatedAt: string | null; clientUpdatedAt: string | null }
-  | { kind: 'form'; id: string; formId: string; cellId: string; updatedAt: string; reviewedAt: string | null; answers: { id: string; questionId: string; updatedAt: string }[] }
+  | { kind: 'form'; id: string; formId: string; cellId: string; updatedAt: string; reviewedAt: string | null;
+      answers: { id: string; questionId: string | null; updatedAt: string; legacyTag?: string }[] }
   | { kind: 'photo'; id: string; updatedAt: string; sha256: string; renderedSha256?: string };
 
 export type ReportCheck = {
@@ -211,7 +213,8 @@ function calculateTableValue(cell: ReportCalculatedTableCell, inputs: (Answer | 
   return minimum > 0 ? formatCalculation(100 * (Math.max(...corrected) / minimum - 1), 2, '%') : null;
 }
 
-function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap<string, Answer>, includeUnit: boolean) {
+function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap<string, Answer>,
+  historical: ReadonlyMap<string, Answer | null>, includeUnit: boolean) {
   const answers: Answer[] = [];
   const calculationInputs = new Set<string>();
   let missing = 0;
@@ -230,7 +233,7 @@ function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap
       if (value === null && cell.required !== false) missing++;
       return value ?? '';
     }
-    const item = byQuestion.get(cell.questionId);
+    const item = 'legacyTag' in cell ? historical.get(cell.legacyTag) : byQuestion.get(cell.questionId);
     const value = item ? answerValue(item) : null;
     if (!item || value === null) {
       if (cell.required !== false) missing++;
@@ -264,7 +267,8 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
   const reference = (answers: Answer[]): SourceRef => ({
     kind: 'form', id: approved.id, formId: form.form_id, cellId: form.cell_id, updatedAt: approved.updated_at,
     reviewedAt: approved.reviewed_at ?? null,
-    answers: answers.map(item => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at })),
+    answers: answers.map(item => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at,
+      ...(item.legacy_tag ? { legacyTag: item.legacy_tag } : {}) })),
   });
   if (binding.kind === 'answer' && binding.valueFormat === 'ratio' && answer) {
     const value = answerValue(answer);
@@ -274,23 +278,25 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
     }
   }
   const byQuestion = new Map<string, Answer>();
+  const historical = new Map<string, Answer | null>();
   if (questionIds || checklistRows || formRows) {
     for (const item of form.answers) {
-      if (!byQuestion.has(item.question_id)) byQuestion.set(item.question_id, item);
+      if (item.question_id && !byQuestion.has(item.question_id)) byQuestion.set(item.question_id, item);
+      if (item.legacy_tag) historical.set(item.legacy_tag, historical.has(item.legacy_tag) ? null : item);
     }
   }
   const tableRows = formRows ?? checklistRows?.map(row => [
     row.label, { questionId: row.answerQuestionId }, { questionId: row.noteQuestionId, required: false },
   ]);
   if (tableRows) {
-    const grid = resolveFormTable(tableRows, byQuestion, Boolean(checklistRows));
+    const grid = resolveFormTable(tableRows, byQuestion, historical, Boolean(checklistRows));
     const subject = checklistRows ? 'itens do checklist' : 'campos obrigatórios da tabela';
     return { ...base, warning, value: grid.values, references: [reference(grid.answers)],
       notice: grid.missing ? `${grid.missing} de ${grid.required} ${subject} sem resposta no registro aprovado.` : undefined };
   }
   const entries = questionIds
     ? questionIds.flatMap(id => { const item = byQuestion.get(id); return item ? [item] : []; })
-    : answer ? [answer] : binding.kind === 'measurements' ? form.answers : [];
+    : answer ? [answer] : binding.kind === 'measurements' ? form.answers.filter(item => item.question_id !== null) : [];
   const resolved = entries.flatMap(item => {
     const value = answerValue(item);
     return value === null ? [] : [{ item, value }];

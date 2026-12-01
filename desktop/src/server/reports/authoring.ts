@@ -45,8 +45,12 @@ const calculatedCell = z.object({
 }).strict().refine(cell => cell.questionIds.length === reportFormCalculations[cell.calculation].inputs.length);
 export type ReportCalculatedTableCell = z.infer<typeof calculatedCell>;
 
+export const reportLegacyAnswerTag = z.string().trim().toLowerCase().regex(/^[a-z0-9_][a-z0-9_-]{0,99}$/u);
 const formTableCell = z.union([z.string().max(8000), z.object({
   questionId: uuid.toLowerCase(),
+  required: z.boolean().optional(),
+}).strict(), z.object({
+  legacyTag: reportLegacyAnswerTag,
   required: z.boolean().optional(),
 }).strict(), calculatedCell]);
 const formTableRows = z.array(z.array(formTableCell).min(1).max(maxReportTableColumns)).min(1).max(maxReportTableRows)

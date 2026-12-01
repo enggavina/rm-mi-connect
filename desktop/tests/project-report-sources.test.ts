@@ -432,6 +432,35 @@ test('a lista de materiais mantém cada resposta opcional ou obrigatória em sua
   }).success, false);
 });
 
+test('vincula a resposta histórica apenas pela tag dentro do envio aprovado', () => {
+  const definition = starterReport('peritagem');
+  const block = definition.layout.schemas[0].find(item => item.name === 'ensaios')!;
+  block.head = ['Medição', 'Valor', 'Unidade'];
+  const approved = { id: id(31), status: 'aprovado', updated_at: updated };
+  const historical = { id: id(60), question_id: null, legacy_tag: 'ohmica_desequilibrio',
+    label: 'Desequilíbrio encontrado', type: 'texto_curto', answer: '0,14', items: [],
+    date: null, end_date: null, time: null, unit: 'porcentagem', updated_at: updated };
+  const record = { cell_id: id(3), form_id: id(4), cell_name: 'Peritagem', form_name: 'Ensaio inicial',
+    questions: [], latest: approved, approved, answers: [historical] };
+  const binding = { kind: 'measurements', field: 'ensaios', required: true, cellId: id(3), formId: id(4) };
+  const formRows = [['Desequilíbrio encontrado', { legacyTag: historical.legacy_tag }, '%']];
+  const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Peritagem', version: 1, category: 'peritagem' },
+    blueprint: { definition, bindings: [{ ...binding, formRows }] }, records: [record], photos: [] });
+  const result = resolveProjectReport(sources, new Map());
+  assert.deepEqual(result.values.ensaios, [['Desequilíbrio encontrado', '0,14', '%']]);
+  assert.equal(result.checks[0].state, 'ready');
+  const [reference] = result.references.ensaios;
+  assert.ok(reference.kind === 'form');
+  assert.equal(reference.id, approved.id);
+  assert.deepEqual(reference.answers, [{ id: historical.id, questionId: null, legacyTag: historical.legacy_tag, updatedAt: updated }]);
+  const duplicate = resolveProjectReport({ ...sources, records: [{ ...record, answers: [historical, { ...historical, id: id(61) }] }] }, new Map());
+  assert.equal(duplicate.checks[0].state, 'blocked');
+  const pending = resolveProjectReport({ ...sources, records: [{ ...record, approved: null }] }, new Map());
+  assert.equal(pending.checks[0].state, 'blocked');
+  const implicit = projectReportSourcesSchema.parse({ ...sources, blueprint: { definition, bindings: [binding] } });
+  assert.deepEqual(resolveProjectReport(implicit, new Map()).values.ensaios, []);
+});
+
 test('a tabela calcula correções com as medições do envio aprovado e conserva todas as fontes', () => {
   const definition = starterReport('peritagem');
   const block = definition.layout.schemas[0].find(item => item.name === 'ensaios')!;
