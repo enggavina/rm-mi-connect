@@ -39,5 +39,7 @@ test('an unclassified receiving remains editable before its first route while al
   assert.equal(canChangeProjectEquipmentType(receiving, false), true);
   assert.equal(canUseProjectEquipmentBundle(receiving, false), true);
   assert.equal(canChangeProjectEquipmentType(receiving, true), false);
+  assert.equal(canChangeProjectEquipmentType({ ...receiving, has_receiving_entry_allocation: true }, true), true);
+  assert.equal(canChangeProjectEquipmentType({ ...receiving, has_receiving_entry_allocation: true, has_project_route: true }, true), false);
   assert.equal(canChangeProjectEquipmentType({ ...receiving, can_change_type: false }, false), false);
 });

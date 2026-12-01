@@ -1,3 +1,3 @@
-# EM — E-mail — Fase 2
+# E-mail do Recebimento do EM
 
-O worker pode entregar eventos legados em URLs HTTPS explicitamente autorizadas por `SYNC_WEBHOOK_ALLOWLIST`. Implementar SMTP transacional, templates e deduplicação por ID do evento aqui antes de desligar os webhooks n8n.
+O worker existente consome a fila de notificações do Recebimento com configuração própria. Consulte o contrato do anexo, a lista de variáveis e o roteiro de homologação na [documentação de Recebimento](../../../docs/recebimento-notificacao.md).

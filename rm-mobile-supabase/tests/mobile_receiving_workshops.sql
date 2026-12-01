@@ -72,6 +72,8 @@ reset role;
 select pg_temp.rx_reject('select pg_temp.rx_call(pg_temp.rx_id(30),''open'',pg_temp.rx_payload(pg_temp.rx_id(30),''open''),2)','42501');
 select pg_temp.rx_check(not exists(select 1 from rm_private.receiving_openings where client_submission_id=pg_temp.rx_id(30)),'cross-office creates nothing');
 
+\ir receiving_notification_contract.sql
+
 -- The same frozen draft can be submitted after reconnection, before uploads.
 do $case$
 declare

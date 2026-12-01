@@ -8,7 +8,8 @@ export function projectEquipmentType(snapshot?: ProjectEquipmentSnapshot | null)
 }
 
 export function canChangeProjectEquipmentType(snapshot: ProjectEquipmentSnapshot | null | undefined, hasAllocations: boolean): boolean {
-  if (!snapshot || snapshot.project.closed || hasAllocations || !['linked', 'missing'].includes(snapshot.binding_state)) return false;
+  if (!snapshot || snapshot.project.closed || !['linked', 'missing'].includes(snapshot.binding_state)) return false;
+  if (hasAllocations && !(snapshot.has_receiving_entry_allocation && snapshot.can_change_type && snapshot.has_project_route === false)) return false;
   // The server evaluates all operational evidence, including a previously initialized empty route.
   return snapshot.can_change_type ?? (!hasAllocations && !snapshot.has_project_route);
 }

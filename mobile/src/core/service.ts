@@ -119,6 +119,10 @@ class MobileService {
         await storeReceivingOpening(db, row, state);
         if (this.snapshot.sessionUserId !== state.owner) throw new Error('A conta mudou durante a abertura.');
       });
+      if (state.receipt?.opening_created) {
+        if (this.projectCacheEnabled) this.projectServerRevision++;
+        else this.scheduleCatalog();
+      }
       this.update({});
     },
     send: async (owner, row, params) => {
