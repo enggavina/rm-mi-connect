@@ -978,7 +978,7 @@
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 3,
       "disposition": "historical_photo_use_confirmed",
-      "migration_destination": "review_draft_confirm_type_of_historic_composite",
+      "migration_destination": "bma_standard_gallery_published_v1",
       "current_gallery_review": {
         "bma_projects": 2,
         "projects_with_current_marked_photos": 0,
@@ -988,7 +988,10 @@
         "same_historical_project_used_in_preview": false,
         "same_historical_order_composite_pdfs_with_exact_page": 3,
         "type_in_em_missing_for_that_historical_order": true,
-        "bubble_live_project_and_primary_equipment_returned_type": false
+        "bubble_live_project_and_primary_equipment_returned_type": false,
+        "separate_real_standard_order_with_exact_selected_gallery_confirmed": true,
+        "published_version": 1,
+        "assigned_equipment_type": "MOTOR - AC-BT - STANDARD"
       }
     }
   ],
@@ -3809,6 +3812,73 @@
       "engineering_accepted": 0,
       "operational_model_count_confirmed": false,
       "pilot": { "expected": 3, "published": 1, "officially_issued": 0, "engineering_accepted": 0 }
+    }
+  },
+  "bma_standard_gallery_publication": {
+    "date": "2026-12-01",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio/f73331c1-81eb-53ce-a384-f3757dbf17df",
+    "workshop": "BMA",
+    "equipment_type": "MOTOR - AC-BT - STANDARD",
+    "model_id": "f73331c1-81eb-53ce-a384-f3757dbf17df",
+    "version": 1,
+    "existing_draft_revision": 1,
+    "import_sha256": "e17e22d3c17f609af8768051aab59e26cdb55dac423182436a7cd7c160b73bff",
+    "legacy_reference": {
+      "archive_html_sha256": "c1765d816cbd063bcf08ec1314cea75b1f478a49055ad70a3f65b9ac95abc704",
+      "bundled_rm_1_1_0_html_sha256": "c0f9cf9169ab665bd0ed5b3c3b60b53ac95fad6dd666f14173b6589b60d76fdd",
+      "only_line_endings_differ": true,
+      "same_standard_order_legacy_pdf_sha256": "2122166dfb220664e43e9ffb6f851d9b61115c3597e6cd7e5ce6b041d351928b",
+      "legacy_pdf_pages": 5,
+      "source_bubble_photo_records_in_exact_order": 115,
+      "selected_photos_with_available_originals": 17,
+      "pdf_placements_matched_in_selection_creation_order": 17,
+      "distinct_visual_groups": 16,
+      "repeated_photo_placements_preserved": 1,
+      "standalone_gallery_pdfs_on_that_order_across_layouts": 5,
+      "layouts_on_that_order": 3,
+      "bubble_read_only": true
+    },
+    "real_technical_preview": {
+      "uses_another_real_order_of_same_workshop_and_type": true,
+      "selected_photos": 7,
+      "source_hashes_verified": 7,
+      "unselected_photos_excluded": 119,
+      "photo_placements_verified": 7,
+      "photo_placements_by_left_and_right_column_per_page": [[2, 2], [2, 1]],
+      "pages": 2,
+      "pdf_sha256": "005711f865e28a7c6bd3bb90d8a4e8c13c80deb3354db4c6a383344bbcb5a571"
+    },
+    "production_verification": {
+      "railway_deployment": "c50a29f0-973d-442b-829f-4a322539dd14",
+      "railway_status": "SUCCESS",
+      "health_http": 200,
+      "anonymous_model_http": 307,
+      "anonymous_catalog_source_receipt_and_pdf_http": 401,
+      "rolled_back_rehearsal_verified": true,
+      "exact_workshop_and_equipment_assignment_verified": true,
+      "fingerprint_and_version_verified_after_publication": true,
+      "postgres_schema_change_required": false,
+      "valid_session_for_verified_bma_admin_at_check": 0,
+      "officially_issued": false,
+      "private_download_verified": false,
+      "dossier_inclusion_verified": false,
+      "engineering_accepted": false
+    },
+    "catalog_progress": {
+      "inventory_items": { "reviewed": 89, "total": 89 },
+      "bubble_word_originals": { "confirmed": 16, "total": 18 },
+      "bma_catalog_entries": 25,
+      "unrelated_bma_entries": 2,
+      "known_legacy_layouts": 22,
+      "additional_requested_pilot_layouts": 1,
+      "combined_known_layouts": 23,
+      "combined_layouts_in_editor": 23,
+      "published_and_assigned": 12,
+      "review_drafts": 11,
+      "officially_issued": 0,
+      "engineering_accepted": 0,
+      "operational_legacy_total_confirmed": false,
+      "pilot": { "expected": 3, "in_editor": 3, "published": 1, "officially_issued": 0, "engineering_accepted": 0 }
     }
   },
   "legacy_gallery_grid_release": {
