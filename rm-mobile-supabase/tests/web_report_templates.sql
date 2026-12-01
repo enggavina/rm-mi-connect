@@ -740,4 +740,56 @@ begin
 end;
 $technical_draft$;
 
+do $reviewed_historical_occurrence$
+declare
+  model_id uuid:=pg_temp.report_id(247);
+  office uuid:=pg_temp.report_id(1);
+  equipment uuid:=pg_temp.report_id(21);
+  project uuid:=pg_temp.report_id(30);
+  reviewed_record uuid:=pg_temp.report_id(38);
+  import_hash text:=repeat('8',64);
+  preview_hash text:=repeat('a',64);
+  draft jsonb;
+  revised jsonb;
+  envelope text;
+  review_hash text;
+  receipt jsonb;
+  publish_sql text:='select rm_private.report_publish_reviewed_legacy_draft_v1(%L,%L,%L,%L,%L,%L,%L,%L)';
+begin
+  draft:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"teste"}]]}}'::jsonb,
+    'bindings',jsonb_build_array(jsonb_build_object('kind','answer','field','teste','required',false,
+      'cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22),'questionId',pg_temp.report_id(23))));
+  revised:=jsonb_set(draft,'{bindings,0,required}','true');
+  envelope:=jsonb_build_object('id',model_id,'title','Relatório histórico revisado','category','ensaios','workshop','BMA',
+    'formatVersion',1,'draft',revised)::text;
+  review_hash:=encode(sha256(convert_to(envelope,'UTF8')),'hex');
+
+  insert into rm_private.report_catalog_legacy_imports(template_id,workshop_id,equipment_type_id,source_sha256,technical_actor)
+    values(model_id,office,equipment,import_hash,session_user);
+  insert into rm_private.report_templates(id,workshop_id,title,category,draft,legacy_import_id,creation_fingerprint)
+    values(model_id,office,'Relatório histórico revisado','ensaios',draft,model_id,decode(import_hash,'hex'));
+  delete from public.rm_celula_form_tipos_equipamento where id=pg_temp.report_id(238);
+  perform pg_temp.report_deny(format(publish_sql,office,equipment,project,reviewed_record,import_hash,review_hash,preview_hash,envelope),'PT404');
+
+  perform rm_private.report_stage_reviewed_legacy_draft_v1(office,equipment,project,reviewed_record,import_hash,review_hash,preview_hash,envelope);
+  perform pg_temp.report_deny(format(publish_sql,office,equipment,project,reviewed_record,import_hash,review_hash,repeat('b',64),envelope),'PT404');
+  perform pg_temp.report_deny(format(publish_sql,office,equipment,project,pg_temp.report_id(32),import_hash,review_hash,preview_hash,envelope),'PT404');
+  perform pg_temp.report_deny(format(publish_sql,pg_temp.report_id(2),equipment,project,reviewed_record,
+    import_hash,review_hash,preview_hash,envelope),'PT404');
+
+  receipt:=rm_private.report_publish_reviewed_legacy_draft_v1(office,equipment,project,reviewed_record,
+    import_hash,review_hash,preview_hash,envelope);
+  perform pg_temp.report_check(receipt->>'version'='1' and receipt->>'checked_record_id'=reviewed_record::text
+    and receipt->>'checked_project_id'=project::text and receipt->>'preview_sha256'=preview_hash,
+    'the historical publication accepts the exact reviewed source and preview');
+  perform pg_temp.report_check(not exists(select 1 from public.rm_celula_form_tipos_equipamento where id=pg_temp.report_id(238)),
+    'publishing a historical occurrence does not restore its form route');
+  perform pg_temp.report_check(pg_temp.report_occurrence(1,30,38,247)->'blueprint'=revised
+    and pg_temp.report_occurrence(1,30,38,247)->'records'->0->'approved'->>'id'=reviewed_record::text,
+    'the portal still resolves the explicitly approved occurrence of the historical form');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(2,30,38,247)','PT404');
+  perform pg_temp.report_deny('select pg_temp.report_occurrence(1,30,38,247,false)','42501');
+end;
+$reviewed_historical_occurrence$;
+
 rollback;
