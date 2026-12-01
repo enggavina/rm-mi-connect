@@ -63,12 +63,14 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
   useEffect(() => {
     if (!showHistory) return;
     const controller = new AbortController();
-    const url = `${endpoint}/jobs${cursor ? `?${new URLSearchParams(cursor)}` : ''}`;
+    const search = new URLSearchParams(cursor ?? {});
+    if (recordId) search.set('registro', recordId);
+    const url = `${endpoint}/jobs${search.size ? `?${search}` : ''}`;
     void request(url, controller.signal).then(response => response.json()).then((result: History) => {
       if (!controller.signal.aborted) { setHistory(result); setHistoryError(''); }
     }).catch((failure: Error) => { if (!controller.signal.aborted) setHistoryError(failure.message); });
     return () => controller.abort();
-  }, [endpoint, historyRefresh, showHistory, cursor]);
+  }, [endpoint, recordId, historyRefresh, showHistory, cursor]);
 
   useEffect(() => {
     if (!inProgress || historyError) return;
@@ -90,7 +92,7 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
           pendingJob.current = { modelId: check.model.id, digest: check.digest, requestId: crypto.randomUUID() };
         }
       }
-      const body = jobId ? { operation: 'retry', jobId } : { operation: 'issue', ...pendingJob.current, recordId };
+      const body = jobId ? { operation: 'retry', jobId, recordId } : { operation: 'issue', ...pendingJob.current, recordId };
       await request(`${endpoint}/jobs`, controller.signal, body);
       pendingJob.current = null;
       setCursor(null);
@@ -181,7 +183,7 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
         <iframe src={preview} title="Prévia em PDF do relatório da OS" width="100%" height={650} />
       </div>}
       {showHistory && <div>
-        <h3>Histórico de emissões</h3>
+        <h3>{recordId ? 'Histórico deste envio' : 'Histórico de emissões'}</h3>
         {jobNotice && <p role="status" className="notice">{jobNotice}</p>}
         {historyError && <p role="alert" className="notice error">{historyError}</p>}
         <div className="form-actions">
@@ -189,7 +191,7 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
           {cursor && <button type="button" className="button small secondary" onClick={() => setCursor(null)}>Emissões recentes</button>}
         </div>
         {!history && !historyError && <p role="status">Consultando emissões…</p>}
-        {history?.jobs.length === 0 && <p>Nenhum relatório emitido nesta OS.</p>}
+        {history?.jobs.length === 0 && <p>{recordId ? 'Nenhuma emissão para este envio.' : 'Nenhum relatório emitido nesta OS.'}</p>}
         {!!history?.jobs.length && <div className="table-scroll"><table className="data-table">
           <thead><tr><th>Relatório</th><th>Situação</th><th>Arquivo</th></tr></thead>
           <tbody>{history.jobs.map(job => <tr key={job.id}>
@@ -209,7 +211,7 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
       </div>}
     </div>
   </section>
-  {showDossier && canIssue && <ProjectDossierPanel projectId={projectId} onQueued={() => {
+  {!recordId && showDossier && canIssue && <ProjectDossierPanel projectId={projectId} onQueued={() => {
     setCursor(null);
     setHistoryRefresh(version => version + 1);
   }} />}

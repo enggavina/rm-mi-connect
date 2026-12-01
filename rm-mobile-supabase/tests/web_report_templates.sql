@@ -267,9 +267,14 @@ declare
   payload jsonb;job_id uuid;old_lease uuid;operation jsonb;sha text:=repeat('7',64);
   path text;composition jsonb;dossier_payload jsonb;dossier jsonb;dossier_id uuid;old_document uuid;
   first_receipt jsonb;second_receipt jsonb;dossier_receipt jsonb;second_id uuid;second_sha text:=repeat('6',64);
+  history_scope jsonb:=jsonb_build_object('recordId',pg_temp.report_id(32));
+  other_scope jsonb:=jsonb_build_object('recordId',pg_temp.report_id(38));
+  history jsonb;
 begin
   payload:=jsonb_build_object('modelId',model,'requestId',pg_temp.report_id(80),'digest',repeat('d',64),'version',1,
-    'values',jsonb_build_object('medicao',0,'fotos','[]'::jsonb),'sources',jsonb_build_object('medicao',jsonb_build_array(pg_temp.report_id(60))));
+    'values',jsonb_build_object('medicao',0,'fotos','[]'::jsonb),'sources',jsonb_build_object(
+      'medicao',jsonb_build_array(pg_temp.report_id(60)),
+      'envio',jsonb_build_array(jsonb_build_object('kind','form','id',pg_temp.report_id(32)))));
   created:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,payload);
   job_id:=(created->>'id')::uuid;
   perform pg_temp.report_check(created->>'status'='queued','job is persisted for the type of the primary equipment');
@@ -369,7 +374,8 @@ begin
     'dossier receipt identifies the exact older PDF in order with its hash');
 
   payload:=payload||jsonb_build_object('requestId',pg_temp.report_id(82),'digest',repeat('c',64),
-    'sources',jsonb_build_object('medicao',jsonb_build_array(pg_temp.report_id(61))));
+    'sources',jsonb_build_object('medicao',jsonb_build_array(pg_temp.report_id(61)),
+      'envio',jsonb_build_array(jsonb_build_object('kind','form','id',pg_temp.report_id(38)))));
   created:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,payload);
   second_id:=(created->>'id')::uuid;
   claimed:=public.rm_report_job_claim_v1();
@@ -385,6 +391,30 @@ begin
     project,old_document,true,true) and dossier_receipt=public.rm_sso_project_report_receipt_v1(repeat('9',64),
     pg_temp.report_context(1),project,dossier_id,true,true),
     'reissuing leaves the original PDF hash, recorded sources and dossier selection intact');
+  perform pg_temp.report_check(public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,
+    'download',true,true,false,jsonb_build_object('jobId',old_document))->>'object_path'
+     =rm_private.project_report_job_path_v1(project,old_document),'the previous PDF remains available through its original private path');
+  history:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'list',true,true,false,'{}');
+  perform pg_temp.report_check(jsonb_array_length(history)=3,'the OS history retains both revisions and the dossier');
+  history:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'list',true,true,false,history_scope);
+  perform pg_temp.report_check(jsonb_array_length(history)=1 and history->0->>'id'=old_document::text,
+    'occurrence history retains its issued PDF after another occurrence is issued');
+  history:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'list',true,true,false,other_scope);
+  perform pg_temp.report_check(jsonb_array_length(history)=1 and history->0->>'id'=second_id::text,
+    'occurrence history excludes the older PDF and the dossier for the other occurrence');
+  history:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'list',true,true,false,
+    other_scope||jsonb_build_object('before',history->0->>'created_at','beforeId',second_id));
+  perform pg_temp.report_check(history='[]','historical pagination stays within the selected occurrence');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,false,%L)',
+    repeat('9',64),project,'list',jsonb_build_object('recordId',pg_temp.report_id(33))),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(2),%L,%L,true,true,false,%L)',
+    repeat('9',64),project,'list',history_scope),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,false,true,false,%L)',
+    repeat('9',64),project,'list',history_scope),'42501');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,true,%L)',
+    repeat('9',64),project,'retry',other_scope||jsonb_build_object('jobId',old_document)),'PT404');
+  perform pg_temp.report_check(public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'retry',
+    true,true,true,history_scope||jsonb_build_object('jobId',old_document))->>'status'='succeeded','correct occurrence preserves idempotent retry');
 end;
 $reports$;
 do $references$

@@ -7,11 +7,13 @@ import { canIssueProjectReports, projectReportJobOperation, reportJobSchema, rep
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const uuid = z.string().uuid().transform(value => value.toLowerCase());
-const cursorSchema = z.object({ before: z.string().datetime({ offset: true }), beforeId: uuid }).strict();
+const historyQuery = z.object({
+  before: z.string().datetime({ offset: true }).optional(), beforeId: uuid.optional(), registro: uuid.optional(),
+}).strict().refine(query => (query.before === undefined) === (query.beforeId === undefined));
 const command = z.discriminatedUnion('operation', [
   z.object({ operation: z.literal('issue'), modelId: uuid, requestId: uuid, digest: z.string().regex(/^[a-f0-9]{64}$/),
     recordId: uuid.optional() }).strict(),
-  z.object({ operation: z.literal('retry'), jobId: uuid }).strict(),
+  z.object({ operation: z.literal('retry'), jobId: uuid, recordId: uuid.optional() }).strict(),
 ]);
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
 
@@ -27,9 +29,14 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   try {
     const { access, project } = await authorize(context);
     const search = new URL(request.url).searchParams;
-    const cursor = search.size ? cursorSchema.safeParse(Object.fromEntries(search)) : null;
-    if (cursor && (!cursor.success || search.size !== 2)) throw new ReportCatalogError(400, 'Confira a página do histórico solicitada.');
-    const rows = z.array(reportJobSchema).max(51).parse(await projectReportJobOperation(access, project, 'list', cursor?.data ?? {}));
+    const params = Object.fromEntries(search);
+    const query = historyQuery.safeParse(params);
+    if (!query.success || Object.keys(params).length !== search.size) {
+      throw new ReportCatalogError(400, 'Confira a página do histórico solicitada.');
+    }
+    const { registro, ...cursor } = query.data;
+    const rows = z.array(reportJobSchema).max(51).parse(await projectReportJobOperation(access, project, 'list',
+      { ...cursor, ...(registro ? { recordId: registro } : {}) }));
     const jobs = rows.slice(0, 50);
     const last = jobs.at(-1);
     return Response.json({ jobs, next: last && rows.length > 50 ? { before: last.created_at, beforeId: last.id } : null }, { headers });
@@ -43,7 +50,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const parsed = command.safeParse(await readReportJson(request));
     if (!parsed.success) throw new ReportCatalogError(400, 'Confira o pedido de emissão.');
     if (parsed.data.operation === 'retry') {
-      const job = reportJobSchema.parse(await projectReportJobOperation(access, project, 'retry', { jobId: parsed.data.jobId }));
+      const { jobId, recordId } = parsed.data;
+      const job = reportJobSchema.parse(await projectReportJobOperation(access, project, 'retry', { jobId, recordId }));
       return Response.json({ job }, { status: 202, headers });
     }
     const { modelId, requestId, digest, recordId } = parsed.data;
