@@ -26,8 +26,8 @@ async function request(endpoint: string, signal: AbortSignal, body?: object) {
   throw new Error(typeof result.error === 'string' ? result.error : 'Não foi possível consultar os relatórios da OS.');
 }
 
-export function ProjectReportsPanel({ projectId, recordId, canManage, showHistory, canIssue, showDossier }: {
-  projectId: string; recordId?: string; canManage: boolean; showHistory: boolean; canIssue: boolean; showDossier: boolean;
+export function ProjectReportsPanel({ projectId, recordId, canManage, showHistory, canIssue, showDossier, canAccept }: {
+  projectId: string; recordId?: string; canManage: boolean; showHistory: boolean; canIssue: boolean; showDossier: boolean; canAccept: boolean;
 }) {
   const endpoint = `/api/reports/projects/${projectId}`;
   const catalogEndpoint = recordId ? `${endpoint}?${new URLSearchParams({ registro: recordId })}` : endpoint;
@@ -101,6 +101,29 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
       setHistoryRefresh(version => version + 1);
     } catch (failure) {
       if (!controller.signal.aborted) setHistoryError(failure instanceof Error ? failure.message : 'Falha ao registrar a emissão.');
+    } finally {
+      jobRequest.current = null;
+      if (!controller.signal.aborted) setJobBusy('');
+    }
+  }
+
+  async function submitAcceptance(job: ReportJob) {
+    if (!canAccept || !job.sha256 || jobRequest.current) return;
+    const controller = new AbortController();
+    jobRequest.current = controller;
+    setJobBusy(job.id);
+    setJobNotice('');
+    setHistoryError('');
+    try {
+      const response = await request(endpoint + '/jobs/' + job.id + '/aceite', controller.signal, { sha256: job.sha256 });
+      const result = await response.json() as { job: ReportJob };
+      if (!controller.signal.aborted) {
+        setHistory(current => current && { ...current, jobs: current.jobs.map(item => item.id === job.id ? result.job : item) });
+        setHistoryRefresh(version => version + 1);
+        setJobNotice('O aceite técnico desta revisão está registrado.');
+      }
+    } catch (failure) {
+      if (!controller.signal.aborted) setHistoryError(failure instanceof Error ? failure.message : 'Falha ao registrar o aceite técnico.');
     } finally {
       jobRequest.current = null;
       if (!controller.signal.aborted) setJobBusy('');
@@ -196,13 +219,24 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
           <thead><tr><th>Relatório</th><th>Situação</th><th>Arquivo</th></tr></thead>
           <tbody>{history.jobs.map(job => <tr key={job.id}>
             <td><strong>{job.title}</strong><span className="table-subtitle">Revisão {job.revision}{job.model_version && ` · Modelo v${job.model_version}`} · {new Date(job.created_at).toLocaleString('pt-BR')}</span></td>
-            <td>{jobsStatus[job.status]}{job.error && <span className="table-subtitle">{jobsError[job.error]}</span>}</td>
+            <td>{jobsStatus[job.status]}{job.error && <span className="table-subtitle">{jobsError[job.error]}</span>}
+              {job.technical_acceptance && <span className="table-subtitle">
+                Aceite técnico por {job.technical_acceptance.accepted_by_name} · {new Date(job.technical_acceptance.accepted_at).toLocaleString('pt-BR')}
+              </span>}
+            </td>
             <td>{job.document_id && <>
               <a className="text-link" href={`${endpoint}/jobs/${job.id}/pdf`}>Abrir PDF</a>
               <span className="table-subtitle">
                 <a className="text-link" href={`${endpoint}/jobs/${job.id}/fontes`}>Baixar comprovante de fontes</a>
               </span>
             </>}
+              {canAccept && job.status === 'succeeded' && job.category !== 'dossie' && job.sha256 && !job.technical_acceptance &&
+                <details>
+                  <summary>Registrar aceite técnico</summary>
+                  <p>Confirme a conferência do PDF desta revisão e de suas fontes.</p>
+                  <button type="button" className="button small secondary" disabled={!!jobBusy}
+                    onClick={() => void submitAcceptance(job)}>{jobBusy === job.id ? 'Registrando…' : 'Confirmar aceite'}</button>
+                </details>}
               {canIssue && job.status === 'failed' && <button type="button" className="button small secondary" disabled={!!jobBusy}
                 onClick={() => void submitJob(job.id)}>{jobBusy === job.id ? 'Enviando…' : 'Tentar novamente'}</button>}</td>
           </tr>)}</tbody>

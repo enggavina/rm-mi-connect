@@ -17,11 +17,17 @@ const uuid = z.string().uuid();
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const status = z.enum(['queued', 'running', 'failed', 'succeeded']);
 const jobError = z.enum(['access', 'render', 'storage', 'interrupted']);
+const timestamp = z.string().datetime({ offset: true });
+const technicalAcceptance = z.object({
+  accepted_by: uuid, accepted_by_name: z.string().trim().min(1), accepted_at: timestamp,
+  pdf_sha256: digest, source_digest: digest,
+});
 export const reportJobSchema = z.object({
   id: uuid, model_id: uuid.nullable(), title: z.string(), category: z.union([reportCategorySchema, z.literal('dossie')]),
   model_version: z.number().int().positive().nullable(),
   revision: z.number().int().positive(), status, created_at: z.string(), completed_at: z.string().nullable(),
   error: jobError.nullable(), sha256: digest.nullable(), document_id: uuid.nullable(),
+  technical_acceptance: technicalAcceptance.optional(),
 });
 export type ReportJob = z.infer<typeof reportJobSchema>;
 const claimedJob = reportJobSchema.extend({
@@ -29,7 +35,6 @@ const claimedJob = reportJobSchema.extend({
   definition: reportDefinitionSchema.nullable(), values: z.unknown(),
 });
 const reportValues = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.array(z.string())), z.null()]));
-const timestamp = z.string().datetime({ offset: true });
 const sourceReference = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('project'), key: z.string(), updatedAt: timestamp,
     equipmentUpdatedAt: timestamp.nullable(), clientUpdatedAt: timestamp.nullable() }),
@@ -53,6 +58,11 @@ export function serializeProjectReportReceipt(raw: unknown, project: string, job
   if (data.emission.id !== job || data.emission.document_id !== job) {
     throw new ReportCatalogError(404, 'Comprovante indisponível nesta OS.');
   }
+  const acceptance = data.emission.technical_acceptance;
+  if (acceptance && (data.emission.category === 'dossie' || acceptance.pdf_sha256 !== data.emission.sha256
+    || acceptance.source_digest !== data.source_digest)) {
+    throw new ReportCatalogError(409, 'O aceite técnico não corresponde a esta revisão.');
+  }
   const references = data.emission.category === 'dossie'
     ? dossierReferences.parse(data.references)
     : reportReferences.parse(data.references);
@@ -69,6 +79,32 @@ export function projectDossiersEnabled() {
 
 export function canIssueProjectReports(access: Pick<ReportAccess, 'sso' | 'profile'>) {
   return hasWebCapability(access, 'em.projects.manage') && ['administrador', 'padr_o'].includes(access.profile.perfil);
+}
+
+export function canAcceptProjectReport(access: { sso?: ReportAccess['sso']; profile: ReportAccess['profile'] }) {
+  return !!access.sso && hasWebCapability(access, 'em.engineering.read') && hasWebCapability(access, 'em.approvals.decide')
+    && ['administrador', 'padr_o'].includes(access.profile.perfil);
+}
+
+export async function acceptProjectReport(access: ReportAccess, project: string, job: string, sha256: string) {
+  if (!canAcceptProjectReport(access)) throw new ReportCatalogError(403, 'Seu perfil não pode registrar aceite técnico.');
+  const context = await readSsoWorkshopContext(access.sso);
+  const result = await reportDatabase().rpc('rm_sso_project_report_accept_v1', {
+    p_session_hash: access.sso.sessionHash, p_context: context, p_project: project, p_job: job, p_sha256: sha256,
+    p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'), p_can_decide: true,
+  }).abortSignal(AbortSignal.timeout(20_000));
+  switch (result.error?.code) {
+    case 'PT404': throw new ReportCatalogError(404, 'Emissão indisponível nesta OS.');
+    case '42501': throw new ReportCatalogError(403, 'Sem autorização de aceite técnico nesta oficina.');
+    case 'PT409': throw new ReportCatalogError(409, 'O PDF desta revisão não pôde ser confirmado. Atualize o histórico.');
+    case '22023': throw new ReportCatalogError(400, 'Confira a identificação da revisão.');
+  }
+  if (result.error) throw new ReportCatalogError(503, 'Não foi possível registrar o aceite técnico.');
+  const accepted = reportJobSchema.parse(result.data);
+  if (accepted.id !== job || accepted.sha256 !== sha256 || accepted.technical_acceptance?.pdf_sha256 !== sha256) {
+    throw new ReportCatalogError(503, 'Não foi possível confirmar o registro de aceite técnico.');
+  }
+  return accepted;
 }
 
 export async function projectReportJobOperation(access: ReportAccess, project: string,

@@ -36,7 +36,7 @@ import { ProjectLiveUpdates } from '@/components/web/project-live-updates';
 import { projectLiveTab } from '@/shared/project-live';
 import { ProjectReportsPanel } from '@/components/web/reports/project-reports-panel';
 import { projectReportsEnabled } from '@/server/reports/project-report-data';
-import { projectDossiersEnabled, reportJobsEnabled } from '@/server/reports/project-report-jobs';
+import { canAcceptProjectReport, projectDossiersEnabled, reportJobsEnabled } from '@/server/reports/project-report-jobs';
 import s from './project-detail.module.css';
 
 export default async function Projeto({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -166,7 +166,8 @@ export default async function Projeto({ params, searchParams }: { params: Promis
       ? <p className="notice error" role="alert">Registro de formulário inválido. <Link href={`/projetos/${id}?tab=relatorios`}>Ver todos os modelos da OS</Link></p>
       : <ProjectReportsPanel key={reportRecordId ?? id} projectId={id} recordId={reportRecordId}
         canManage={session.profile.perfil === 'administrador' && hasWebCapability(session, 'em.form_templates.manage')}
-        showHistory={reportJobsEnabled()} canIssue={canEdit} showDossier={projectDossiersEnabled()} />)}
+        showHistory={reportJobsEnabled()} canIssue={canEdit} showDossier={projectDossiersEnabled()}
+        canAccept={canAcceptProjectReport(session)} />)}
     {tab === 'historico' && <ProjectAuditPanel projectId={id} kind="operations" data={operationalAudit} names={{ cells: data.cells, users: data.users, forms: data.forms }} />}
     {tab === 'comentarios' && <ProjectCommentsPanel projectId={id} projectVersion={project.updated_at} data={commentPage} filters={commentQuery.filters} error={commentError || undefined} cells={data.cells} allocations={data.allocations} canAdd={canEdit && hasWebCapability(session, 'em.planning.read')} closed={closed} />}
   </>;

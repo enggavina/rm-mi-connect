@@ -270,6 +270,8 @@ declare
   history_scope jsonb:=jsonb_build_object('recordId',pg_temp.report_id(32));
   other_scope jsonb:=jsonb_build_object('recordId',pg_temp.report_id(38));
   history jsonb;
+  acceptance jsonb;
+  accept_sql text:='select public.rm_sso_project_report_accept_v1(%L,pg_temp.report_context(%s),%L,%L,%L,%L,%L,%L)';
 begin
   payload:=jsonb_build_object('modelId',model,'requestId',pg_temp.report_id(80),'digest',repeat('d',64),'version',1,
     'values',jsonb_build_object('medicao',0,'fotos','[]'::jsonb),'sources',jsonb_build_object(
@@ -280,6 +282,7 @@ begin
   perform pg_temp.report_check(created->>'status'='queued','job is persisted for the type of the primary equipment');
   perform pg_temp.report_deny(format('select public.rm_sso_project_report_receipt_v1(%L,pg_temp.report_context(1),%L,%L,true,true)',
     repeat('9',64),project,job_id),'PT404');
+  perform pg_temp.report_deny(format(accept_sql,repeat('9',64),1,project,job_id,sha,true,true,true),'PT404');
   perform pg_temp.report_check(created=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'enqueue',true,true,true,payload),'replay same logical job');
   perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,true,%L)',
     repeat('9',64),project,'enqueue',jsonb_set(payload,'{digest}',to_jsonb(repeat('0',64)))),'PT409');
@@ -328,6 +331,34 @@ begin
     repeat('9',64),project,'download',operation),'PT404');
   perform pg_temp.report_deny(format('select public.rm_sso_project_report_jobs_v1(%L,pg_temp.report_context(1),%L,%L,true,true,false,%L)',
     repeat('9',64),pg_temp.report_id(31),'download',operation),'PT404');
+  perform pg_temp.report_check(not (first_receipt->'emission' ? 'technical_acceptance'),'an issued PDF starts without technical acceptance');
+  perform pg_temp.report_deny(format(accept_sql,repeat('9',64),1,project,job_id,sha,true,true,false),'42501');
+  perform pg_temp.report_deny(format(accept_sql,repeat('0',64),1,project,job_id,sha,true,true,true),'42501');
+  perform pg_temp.report_deny(format(accept_sql,repeat('9',64),2,project,job_id,sha,true,true,true),'PT404');
+  perform pg_temp.report_deny(format(accept_sql,repeat('9',64),1,pg_temp.report_id(31),job_id,sha,true,true,true),'PT404');
+  perform pg_temp.report_deny(format(accept_sql,repeat('9',64),1,project,job_id,sha,false,true,true),'PT404');
+  perform pg_temp.report_deny(format(accept_sql,repeat('9',64),1,project,job_id,sha,true,false,true),'PT404');
+  perform pg_temp.report_deny(format(accept_sql,repeat('9',64),1,project,job_id,second_sha,true,true,true),'PT409');
+  update storage.objects set user_metadata=jsonb_build_object('sha256',second_sha) where name=path and bucket_id='rm-documentos';
+  perform pg_temp.report_deny(format(accept_sql,repeat('9',64),1,project,job_id,sha,true,true,true),'PT409');
+  update storage.objects set user_metadata=jsonb_build_object('sha256',sha) where name=path and bucket_id='rm-documentos';
+  update public.rm_users set perfil='padr_o' where id=pg_temp.report_id(12);
+  perform pg_temp.report_deny(format(accept_sql,repeat('9',64),1,project,job_id,sha,true,true,true),'42501');
+  update public.rm_users set perfil_assinante='{aprovador_supervis_o}' where id=pg_temp.report_id(12);
+  acceptance:=public.rm_sso_project_report_accept_v1(repeat('9',64),pg_temp.report_context(1),project,job_id,sha,true,true,true);
+  update public.rm_users set perfil='administrador',perfil_assinante='{}' where id=pg_temp.report_id(12);
+  perform pg_temp.report_check(acceptance->'technical_acceptance'->>'accepted_by'=pg_temp.report_id(12)::text
+    and acceptance->'technical_acceptance'->>'accepted_by_name'='Admin local'
+    and acceptance->'technical_acceptance'->>'pdf_sha256'=sha
+    and acceptance->'technical_acceptance'->>'source_digest'=first_receipt->>'source_digest'
+    and (acceptance->'technical_acceptance'->>'accepted_at')::timestamptz >= (acceptance->>'completed_at')::timestamptz,
+    'technical acceptance belongs to the signed-in approver and the exact stored PDF and sources');
+  perform pg_temp.report_check(acceptance=public.rm_sso_project_report_accept_v1(repeat('9',64),pg_temp.report_context(1),
+    project,job_id,sha,true,true,true),'repeat confirmation preserves the first acceptance');
+  perform pg_temp.report_deny(format('update rm_private.project_report_acceptances set pdf_sha256=%L where report_id=%L',second_sha,job_id),'42501');
+  first_receipt:=public.rm_sso_project_report_receipt_v1(repeat('9',64),pg_temp.report_context(1),project,job_id,true,true);
+  perform pg_temp.report_check(first_receipt->'emission'->'technical_acceptance'=acceptance->'technical_acceptance',
+    'downloadable source receipt includes the matching technical acceptance');
   perform pg_temp.report_check(jsonb_array_length(public.rm_sso_project_dossier_sources_v1(repeat('9',64),pg_temp.report_context(1),project,true,true)->'sources')=2,
     'dossier lists only the issued document and the photo of this OS');
   composition:=jsonb_build_array(jsonb_build_object('id',job_id,'source','report','updated_at',created->>'completed_at'));
@@ -368,6 +399,7 @@ begin
   perform pg_temp.report_check(jsonb_array_length(public.rm_sso_project_dossier_sources_v1(repeat('9',64),pg_temp.report_context(1),project,true,true)->'sources')=2,
     'compiled dossier does not appear as a recursive source');
   dossier_receipt:=public.rm_sso_project_report_receipt_v1(repeat('9',64),pg_temp.report_context(1),project,dossier_id,true,true);
+  perform pg_temp.report_deny(format(accept_sql,repeat('9',64),1,project,dossier_id,sha,true,true,true),'PT404');
   perform pg_temp.report_check(not ((dossier_receipt->'references')?'cover')
     and dossier_receipt->'references'->'items'->0->>'id'=old_document::text
     and dossier_receipt->'references'->'items'->0->>'sha256'=sha,
@@ -385,20 +417,22 @@ begin
     jsonb_build_object('jobId',second_id,'lease',claimed->>'lease','sha256',second_sha,'bytes',321));
   second_receipt:=public.rm_sso_project_report_receipt_v1(repeat('9',64),pg_temp.report_context(1),project,second_id,true,true);
   perform pg_temp.report_check(second_receipt->'emission'->>'revision'='2' and second_receipt->'emission'->>'sha256'=second_sha
-    and second_receipt->'references'=payload->'sources' and second_receipt->>'source_digest'=repeat('c',64),
-    'new PDF revision has its own source receipt');
+    and second_receipt->'references'=payload->'sources' and second_receipt->>'source_digest'=repeat('c',64)
+    and not (second_receipt->'emission' ? 'technical_acceptance'),
+    'a revised PDF keeps its own source receipt and requires its own acceptance');
   perform pg_temp.report_check(first_receipt=public.rm_sso_project_report_receipt_v1(repeat('9',64),pg_temp.report_context(1),
     project,old_document,true,true) and dossier_receipt=public.rm_sso_project_report_receipt_v1(repeat('9',64),
     pg_temp.report_context(1),project,dossier_id,true,true),
-    'reissuing leaves the original PDF hash, recorded sources and dossier selection intact');
+    'reissuing leaves the original PDF hash, recorded sources, acceptance and dossier selection intact');
   perform pg_temp.report_check(public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,
     'download',true,true,false,jsonb_build_object('jobId',old_document))->>'object_path'
      =rm_private.project_report_job_path_v1(project,old_document),'the previous PDF remains available through its original private path');
   history:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'list',true,true,false,'{}');
   perform pg_temp.report_check(jsonb_array_length(history)=3,'the OS history retains both revisions and the dossier');
   history:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'list',true,true,false,history_scope);
-  perform pg_temp.report_check(jsonb_array_length(history)=1 and history->0->>'id'=old_document::text,
-    'occurrence history retains its issued PDF after another occurrence is issued');
+  perform pg_temp.report_check(jsonb_array_length(history)=1 and history->0->>'id'=old_document::text
+    and history->0->'technical_acceptance'=acceptance->'technical_acceptance',
+    'occurrence history retains its issued PDF and acceptance after another occurrence is issued');
   history:=public.rm_sso_project_report_jobs_v1(repeat('9',64),pg_temp.report_context(1),project,'list',true,true,false,other_scope);
   perform pg_temp.report_check(jsonb_array_length(history)=1 and history->0->>'id'=second_id::text,
     'occurrence history excludes the older PDF and the dossier for the other occurrence');
@@ -447,6 +481,11 @@ select pg_temp.report_check(not has_function_privilege('anon','public.rm_sso_pro
   and has_function_privilege('service_role','public.rm_sso_project_report_receipt_v1(text,jsonb,uuid,uuid,boolean,boolean)','execute'),
   'only the portal can request persisted receipts from the database');
 select 'catalog report SQL passed' as proof;
+select pg_temp.report_check(not has_function_privilege('anon','public.rm_sso_project_report_accept_v1(text,jsonb,uuid,uuid,text,boolean,boolean,boolean)','execute')
+  and not has_function_privilege('authenticated','public.rm_sso_project_report_accept_v1(text,jsonb,uuid,uuid,text,boolean,boolean,boolean)','execute')
+  and has_function_privilege('service_role','public.rm_sso_project_report_accept_v1(text,jsonb,uuid,uuid,text,boolean,boolean,boolean)','execute')
+  and not has_table_privilege('service_role','rm_private.project_report_acceptances','insert'),
+  'only the authenticated portal flow can write acceptance');
 insert into public.rm_respostas (id,bubble_id,registro_formulario_id,questao_id,tag,tipo,resposta,sync_source) values
   (pg_temp.report_id(230),'legacy-current',pg_temp.report_id(32),null,'{{ohmica_desequilibrio}}','texto_curto','0,41','bubble'),
   (pg_temp.report_id(231),'legacy-selected',pg_temp.report_id(38),null,' {{OHMICA_DESEQUILIBRIO}} ','texto_curto','0,14','etl'),

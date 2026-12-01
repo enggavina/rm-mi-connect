@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { serializeProjectReportReceipt } from '@/server/reports/project-report-jobs';
+import { canAcceptProjectReport, serializeProjectReportReceipt } from '@/server/reports/project-report-jobs';
 
 const project = '00000000-0000-4000-8000-000000000001';
 const job = '00000000-0000-4000-8000-000000000002';
@@ -64,4 +64,27 @@ test('receipt keeps the reviewer identity and historical tag without exposing so
   assert.throws(() => serializeProjectReportReceipt({ ...raw, references: { medicao: [{ ...reviewed,
     answers: [{ id: job, questionId: null, updatedAt: stamp }],
   }] } }, project, job));
+});
+
+test('a technical acceptance is exported only for the exact PDF and sources', () => {
+  const acceptance = { accepted_by: model, accepted_by_name: 'Engenharia', accepted_at: stamp,
+    pdf_sha256: pdfHash, source_digest: sourceDigest };
+  const raw = { emission: { ...emission, technical_acceptance: { ...acceptance, session_hash: 'secret' } },
+    source_digest: sourceDigest, references: {} };
+  const receipt = serializeProjectReportReceipt(raw, project, job);
+  assert.deepEqual(receipt.emission.technical_acceptance, acceptance);
+  assert.throws(() => serializeProjectReportReceipt({ ...raw, source_digest: photoHash }, project, job));
+  assert.throws(() => serializeProjectReportReceipt({ ...raw, emission: { ...raw.emission, sha256: photoHash } }, project, job));
+});
+
+test('technical acceptance requires Engineering and approval permissions in the SSO session', () => {
+  const profile = { id: model, nome: 'Engenharia', perfil: 'administrador' };
+  const sso = { sessionHash: pdfHash, bindingId: form, subject: cell };
+  assert.equal(canAcceptProjectReport({ profile }), false);
+  assert.equal(canAcceptProjectReport({ profile, sso: { ...sso, capabilities: ['em.approvals.decide'] } }), false);
+  assert.equal(canAcceptProjectReport({ profile, sso: { ...sso, capabilities: ['em.engineering.read'] } }), false);
+  assert.equal(canAcceptProjectReport({ profile,
+    sso: { ...sso, capabilities: ['em.engineering.read', 'em.approvals.decide'] } }), true);
+  assert.equal(canAcceptProjectReport({ profile: { ...profile, perfil: 'auditor' },
+    sso: { ...sso, capabilities: ['em.engineering.read', 'em.approvals.decide'] } }), false);
 });
