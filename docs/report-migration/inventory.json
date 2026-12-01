@@ -4204,9 +4204,9 @@
     },
     "remaining_approved_occurrences_with_no_answer_rows_after_recovery": 3,
     "remaining_source_cases": {
-      "standard_occurrence_with_one_question_link_shared_by_nine_different_tags": 1,
+      "standard_occurrence_with_nine_historical_rows_without_question_id": 1,
       "standard_occurrence_answer_rows_in_legacy": 139,
-      "shared_question_is_ohmic_imbalance_with_other_eight_tags_marked_na": true,
+      "unlinked_rows_include_one_ohmic_imbalance_and_eight_ia_ip_answers_marked_na": true,
       "attached_legacy_pdf_or_word_for_standard_occurrence": false,
       "occurrences_without_effective_equipment_type_in_em": 2,
       "same_project_primary_equipment_without_type_in_bubble_and_em": 1,
@@ -4284,6 +4284,66 @@
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
     "portal_health_http": 200,
     "bubble_outbox_events_created": 0,
+    "production_bubble_outbound_bridge_enabled": false
+  },
+  "bma_final_remaining_approved_answer_recovery": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "source": "Bubble Live (read only)",
+    "catalogue_models_in_audit": 26,
+    "form_cell_pairs_in_audit": 17,
+    "approved_occurrences_in_audit": 61,
+    "approved_occurrences_with_answers_before": 59,
+    "approved_occurrences_with_answers_after": 61,
+    "approved_occurrences_on_current_equipment_routes": 47,
+    "remaining_empty_occurrences_recovered": 2,
+    "answers_recovered": 275,
+    "answers_per_occurrence": [
+      136,
+      139
+    ],
+    "answers_linked_by_original_question_id": 266,
+    "historical_answers_without_original_question_id": 9,
+    "unlinked_historical_answers": {
+      "numeric_ohmic_imbalance_percentage": 1,
+      "ia_ip_rows_explicitly_na": 8,
+      "original_history_tag_and_unit_preserved": true,
+      "valid_question_ids_duplicated_within_either_occurrence": 0
+    },
+    "legacy_tags_with_independently_verified_question_id_label_and_unit": 16,
+    "late_legacy_voltage_tag_reused_by_two_distinct_questions": true,
+    "historical_heater_rows_na_with_original_ohm_preserved": 4,
+    "legacy_approved_occurrences_rechecked": 2,
+    "previous_project_and_approval_snapshots_preserved": 2,
+    "recovered_occurrences_with_current_route": 1,
+    "unrouted_occurrences_without_type_in_em_and_bubble": 1,
+    "verified_rolled_back_rehearsal_before_apply": true,
+    "verified_production_readback": true,
+    "new_bubble_outbound_events": 0,
+    "source_payload_sha256": "d24c77284d525c3282d734aafbb6250f6f4eedbd8d30af11e61712b4de22f6af",
+    "recovery_script_sha256": "cdcb7ea23c95f3865ebadb89aa838c2461610a114c5e0ee79b68edd38bf15599",
+    "private_previews_with_published_definitions": {
+      "standard_order_with_current_route": "2026-01-15951",
+      "private_technical_previews": 3,
+      "previews_matching_exact_approved_occurrence": 3,
+      "previews_passing_existing_binding_checks": 2,
+      "ia_ip_variant_previews_blocked": 1,
+      "required_ia_ip_entries_missing_in_blocked_preview": 4,
+      "required_ia_ip_entries": 5,
+      "pdf_pages_checked_at_overview_scale": 30,
+      "layout_observation": "As duas vers?es V6 deixam uma linha final da tabela de ensaio din?mico em uma p?gina pr?pria.",
+      "official_issuances": 0,
+      "engineering_acceptances": 0
+    },
+    "supabase_report_source_checks": {
+      "published_standard_definitions_checked": 3,
+      "linked_answers_exposed_per_definition": 130,
+      "unlinked_answers_exposed_by_current_definitions": 0,
+      "one_historical_value_selected_by_its_exact_tag_in_read_only_check": true
+    },
+    "supabase_project": "oficina-em-mi-off",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "portal_health_http": 200,
     "production_bubble_outbound_bridge_enabled": false
   },
   "report_table_calculations_release": {
