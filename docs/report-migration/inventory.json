@@ -1,6 +1,79 @@
 {
   "as_of": "2026-11-30",
   "scope": "Acervo de layouts RM Report Builder e registros Templates do Bubble Live",
+  "bma_pilot_official_issue_evidence": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "pilot_order": "2026-06-17019",
+    "project_id": "c33fd4a8-64e9-4b8f-8d17-0eee5ae11854",
+    "portal_history": "https://em-web-production.up.railway.app/projetos/c33fd4a8-64e9-4b8f-8d17-0eee5ae11854?tab=relatorios",
+    "railway_deployment_verified": "ecfb45f1-eb80-4dbc-9fe6-c54f3bc42a16",
+    "portal_health_http": 200,
+    "supabase_project": "oficina-em-mi-off",
+    "reports": [
+      {
+        "title": "Peritagem inicial AC-BT Ex-D WEG",
+        "issued_report_id": "a2b9f015-c416-48b4-927e-9ac0f9e201ae",
+        "template_version": 1,
+        "report_revision": 1,
+        "exact_approved_occurrence": "314158b5-136b-479f-bdbf-68c83f00063f",
+        "source_digest": "2f9b1f15e9b75ec4d99b30656e52ee0606a7b0db8276be39ae64f66dfb4e6e65",
+        "pdf_sha256": "d571728453cc822d9b1bd77b2ee902cf5ab6d6203ef236d8791e7fc14766bba6",
+        "pdf_pages": 12,
+        "assessment_column_page": 12,
+        "private_download_verified": true,
+        "engineering_acceptance_recorded": false
+      },
+      {
+        "title": "Anexo fotográfico AC-BT Ex-D WEG",
+        "issued_report_id": "9d7ab43a-beb0-4ed8-89e7-86beb2e59475",
+        "template_version": 1,
+        "report_revision": 1,
+        "source_digest": "961d15ec752aa6a5cd7c47dd0ebae2271b02448548ffed5dbe743c9d07c808a1",
+        "pdf_sha256": "e9a67c279a7cc4768692f401dc0cfa461d17680ad66806c44962b8eb390e9806",
+        "pdf_pages": 5,
+        "selected_photos_in_pdf": 19,
+        "gallery_selection_excludes": 61,
+        "private_download_verified": true,
+        "engineering_acceptance_recorded": false
+      }
+    ],
+    "pilot_dossier": {
+      "issued_report_id": "38541ff7-8938-4775-a1ef-dd8450946242",
+      "report_revision": 1,
+      "source_digest": "6dafb6ffa99986c1c1e75fa73357339dee79afe9af7a0d79d30b263490cf520a",
+      "pdf_sha256": "0b81859932cd55b6f5e528c7ebaafa6ea26fed1303c34a00cd18c6fb8c09227c",
+      "pdf_pages": 19,
+      "peritagem_pages": [3, 14],
+      "annex_pages": [15, 19],
+      "original_source_pages_identical_when_rendered": 17,
+      "frozen_source_report_ids_and_hashes_verified": true,
+      "private_download_verified": true,
+      "anonymous_pdf_route_http": 401,
+      "comparison_included": false
+    },
+    "pilot_progress": {
+      "layouts_expected": 3,
+      "published_and_assigned": 2,
+      "officially_issued_with_verified_private_dossier": 2,
+      "engineering_accepted": 0,
+      "before_after_comparison_pending": "Leitura pós-intervenção em mm e foto legível do mesmo ponto de Run Out na OS 2026-06-17019."
+    },
+    "catalog_progress_at_pilot_issue": {
+      "inventory_reviewed": 89,
+      "inventory_total": 89,
+      "bubble_word_originals_verified": 16,
+      "bubble_catalog_records": 18,
+      "known_layouts": 28,
+      "reconstructed_layouts": 25,
+      "published_and_assigned": 18,
+      "published_with_verified_real_preview": 17,
+      "officially_issued": 2,
+      "with_verified_private_dossier": 2,
+      "engineering_accepted": 0,
+      "exact_operational_total_confirmed": false
+    }
+  },
   "archive": [
     {
       "path": "equipments_type/FINAL REBOBINAMENTO.docx",
