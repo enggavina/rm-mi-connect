@@ -1029,7 +1029,7 @@
         "templates_docx/Ficha de delineamento 1.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "review_draft_in_editor_pending_order_client_confirmation",
+      "disposition": "published_bma_standard_pending_official_issue_and_engineering_acceptance",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 108,
         "confirmed_scope": {
@@ -1161,7 +1161,7 @@
           "issued": false,
           "engineering_accepted": false
         },
-        "status": "review_draft_in_editor_pending_order_client_confirmation"
+        "status": "published_with_approved_same_order_nameplate"
       }
     },
     {
@@ -4866,6 +4866,77 @@
     },
     "official_issue_created": false,
     "engineering_accepted": false
+  },
+  "same_order_nameplate_recovery_and_publication": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "bubble_live_read_only_reconciliation": {
+      "candidate_models": 12,
+      "distinct_form_definitions": 11,
+      "approved_occurrences": 118,
+      "occurrences_with_bma_project": 116,
+      "occurrences_without_em_project": 2,
+      "occurrences_matching_form_cell_and_active_equipment_type": 68,
+      "exact_scope_occurrences_missing_before_restoration": 37,
+      "restored_occurrences": 2,
+      "exact_scope_occurrences_still_missing_in_em": 35,
+      "restoration_criterion": "Exigir o envio pai e as respostas originais, a mesma OS e o vínculo vigente da célula, do formulário e da versão. A consulta ao Bubble confirmou o estado de aprovação."
+    },
+    "restoration": {
+      "order": "2026-05-16742",
+      "equipment_type": "MOTOR - AC-BT - STANDARD",
+      "approved_sources": [
+        { "form": "Placa de identificação", "version": 1, "answer_snapshots": 26 },
+        { "form": "FICHA DE DELINEAMENTO (MECÂNICA)", "version": 1, "answer_snapshots": 45 }
+      ],
+      "original_answers_verified": 71,
+      "legacy_answer_with_tag_and_without_question_retained": 1,
+      "same_legacy_parent_and_exact_answer_ids_rechecked_before_apply": true,
+      "approval_state_preserved_from_same_live_occurrence": true,
+      "existing_project_digest_unchanged": true,
+      "rehearsal_rolled_back": true,
+      "outbound_events_created": 0,
+      "restoration_script_sha256": "a7959f86c82e51699ae226e494c844a988f1fb38c50ba741111b3aa483fe6537",
+      "restoration_source_sha256": "92da8a0a0bc7b147fe88829af3a42edcf7e0207c65858d23058ee348990a6850"
+    },
+    "model_publication": {
+      "model": "Ficha de delineamento",
+      "model_id": "78721075-3033-5672-aa6f-02835c067fdf",
+      "editor_url": "https://em-web-production.up.railway.app/modelos-relatorio/78721075-3033-5672-aa6f-02835c067fdf",
+      "validated_order_url": "https://em-web-production.up.railway.app/projetos/d0e805fc-404b-5c87-a507-dfb53b86c613?tab=relatorios&registro=cf82ba14-ba53-4ff4-8697-fcbb006796f3",
+      "editor_revision": 3,
+      "published_and_assigned_version": 1,
+      "earlier_editor_revisions_preserved": true,
+      "nameplate_fields": ["fabricante", "modelo", "potencia_kw", "classificacao_ex", "tensao_v", "grau_ip", "rotacao"],
+      "verified_visible_units": ["rpm", "kW", "V"],
+      "client_source": "Cliente cadastrado na própria OS",
+      "both_original_approved_occurrences_required": true,
+      "preview_pages": 4,
+      "preview_required_source_blockers": 0,
+      "order_number_rendered_in_original_layout": false,
+      "source_digest": "17a6dc722c3b365cabff1c437962390f6c8556fe01c331543881f6aec332655b",
+      "draft_sha256": "342dc3742d29149fd89bdfa27641513d3801bd649c2612a942f10baec21267a0",
+      "preview_sha256": "f450539ee85c51fddd8807d3d103ca165bb37a9f636d160a651adf857b5d263e",
+      "publication_script_sha256": "1b2a9c1878c34c755bab023cf87866b60c47609b9cf4a74733871be6f2102169",
+      "publication_rehearsal_rolled_back": true,
+      "publication_verified_in_separate_read_only_transaction": true,
+      "official_issue_created": false,
+      "engineering_accepted": false
+    },
+    "production": {
+      "supabase_project": "oficina-em-mi-off",
+      "supabase_schema": 167,
+      "railway_deployment": "ecfb45f1-eb80-4dbc-9fe6-c54f3bc42a16",
+      "railway_health_http": 200,
+      "anonymous_private_pdf_http": 401,
+      "bubble_outbound_bridge_enabled": false,
+      "known_models": 28,
+      "published_and_assigned_models": 18,
+      "published_models_with_verified_real_preview": 17,
+      "officially_issued_models": 0,
+      "models_in_verified_dossiers": 0,
+      "homologated_models": 0
+    }
   },
   "bma_current_assigned_version_preflight": {
     "date": "2026-12-01",
