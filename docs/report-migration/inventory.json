@@ -3211,6 +3211,35 @@
       "official_report_jobs": 0,
       "engineering_accepted": false
     },
+    "historical_occurrence_and_current_form": {
+      "date": "2026-12-01",
+      "os": "2026-06-17019",
+      "production_read_only": true,
+      "historical_draft_passed_catalog_source_validation": true,
+      "historical_approved_occurrence_confirmed": true,
+      "historical_form_on_current_equipment_route": false,
+      "current_form": "Testes Elétricos Iniciais v2",
+      "current_form_version_in_em": 1,
+      "current_form_uses_approval": true,
+      "current_form_occurrences_in_pilot_os": 0,
+      "current_form_occurrences_on_same_equipment_type": 4,
+      "current_form_occurrences_awaiting_review_in_type": 4,
+      "current_form_approved_occurrences_in_type": 0,
+      "old_question_links_with_unique_current_tag": 107,
+      "question_definition_equivalences_without_observed_difference": 34,
+      "question_labels_that_changed": 73,
+      "question_units_that_changed": [
+        { "tag": "heat_power3", "historical_unit": "watts", "current_unit": "kilo_ohms" },
+        { "tag": "sensor_la2", "historical_unit": null, "current_unit": "_hmico" },
+        { "tag": "sensor_loa2", "historical_unit": null, "current_unit": "_hmico" }
+      ],
+      "historical_tags_with_exact_current_question": 0,
+      "pending_fields_with_exact_current_tag": [],
+      "isolated_published_template_selected_and_issued_exact_approved_occurrence_outside_active_route": true,
+      "isolated_access_from_another_workshop_denied": true,
+      "technical_import_publication_still_checks_current_equipment_route": true,
+      "decision": "Preservar o envio histórico aprovado e manter a rota atual. Confirmar as fontes dos cinco campos pendentes e revisar as unidades antes de vincular o relatório à versão atual do formulário."
+    },
     "status": "review_draft_in_editor_pending_five_sources_and_engineering_acceptance"
   },
   "historical_answer_reporting_release": {
