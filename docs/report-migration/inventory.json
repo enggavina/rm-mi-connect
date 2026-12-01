@@ -4731,6 +4731,49 @@
       "pilot_homologated": 0
     }
   },
+  "bma_current_assigned_version_preflight": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "source": "Supabase de produção consultado em uma única transação somente leitura. Renderização local com os mesmos arquivos do servidor publicado.",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "railway_commit": "8eae00bbdf795bece3aa10ec19c21fe06d12d9d2",
+    "railway_deployment": "ecfb45f1-eb80-4dbc-9fe6-c54f3bc42a16",
+    "published_and_assigned_models": 16,
+    "known_models": 28,
+    "fully_reconstructed_models": 25,
+    "previews_re_rendered_from_current_production_sources": 15,
+    "previews_with_no_required_source_block": 15,
+    "models_checked_with_exact_approved_occurrence": 11,
+    "selected_photo_galleries": 4,
+    "distinct_private_binaries_verified_by_sha256": 42,
+    "matching_content_and_pagination_after_excluding_technical_banner": 15,
+    "matching_source_digest": 14,
+    "changed_source_metadata": {
+      "order": "2026-05-16812-",
+      "title": "Ficha de Delineamento (mecânica)",
+      "changed_field": "Data de atualização do cadastro do revisor.",
+      "same_reviewer_id_name_and_approval": true,
+      "same_original_answers": true,
+      "same_text_and_page_count": true,
+      "previous_technical_preview_preserved": true,
+      "ready_to_issue_with_refreshed_sources": true
+    },
+    "published_model_awaiting_approved_source": {
+      "title": "Reparo em motores Ex",
+      "candidate_orders": ["2026-06-16981", "2026-08-17459"]
+    },
+    "pilot": {
+      "order": "2026-06-17019",
+      "expected": 3,
+      "published": 2,
+      "previews_reverified": 2,
+      "homologated": 0
+    },
+    "officially_issued_models": 0,
+    "models_in_verified_dossiers": 0,
+    "homologated_models": 0,
+    "operational_legacy_count_confirmed": false
+  },
   "rejuvenation_production_editor_draft": {
     "date": "2026-12-01",
     "workshop": "BMA",
