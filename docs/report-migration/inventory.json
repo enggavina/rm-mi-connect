@@ -2847,6 +2847,47 @@
       "final_iaip10_english_heading_and_ratio_grid_document_found": false,
       "operational_count_confirmed": false
     },
+    "initial_electrical_layout_reconciliation": {
+      "date": "2026-12-01",
+      "read_only": true,
+      "local_legacy_7z_copies_compared": 2,
+      "local_legacy_7z_copies_identical_sha256": true,
+      "distinct_historical_word_and_pdf_outputs_checked": 50,
+      "outputs_previously_fingerprinted": 38,
+      "additional_private_bma_archive_outputs": 12,
+      "additional_local_discovery_pdfs_all_already_in_corpus": true,
+      "sections_with_initial_electrical_heading": 25,
+      "sections_with_final_electrical_heading": 4,
+      "installed_v4": {
+        "verified_bubble_word_sha256": "05af5b611aaacb3d7d219dc6d036ac4898e45138ce24b41e3bcd540cd9b5d762",
+        "generated_words_with_all_188_fixed_table_cells_in_place": 4,
+        "generated_words_with_identical_table_dimensions": 2,
+        "composite_words_containing_the_v4_table_cells": 2,
+        "archived_v6_matching_cells_in_the_same_four_outputs": 153,
+        "archived_v6_fixed_cells": 178,
+        "archived_v6_old_matching_cells_in_the_same_four_outputs": 103,
+        "published_model_evidence": "pilot_initial_historical_publication_release"
+      },
+      "initial_ia_ip": {
+        "legacy_generated_word_sha256": "c31fb7ba7acc35cdb676d170d17dfbf4b93e9900765bb37a306ca88105b7960d",
+        "same_attachment_bytes_in_em_archive_and_bubble": true,
+        "layout_has_initial_test_heading_and_30s_60s_10min_ratio_grid": true,
+        "two_initial_ia_ip_candidates_identical_fixed_cell_layout": true,
+        "common_replacement_expressions": 105,
+        "archived_initial_ia_ip_replacement_expressions": 135,
+        "archived_initial_10_min_replacement_expressions": 133,
+        "same_table_dimensions_as_generated_word": false,
+        "matching_fixed_cells_per_candidate": 13,
+        "fixed_cells_per_candidate": 173,
+        "specific_word_revision_confirmed": false
+      },
+      "current_bma_initial_v2_form_review": {
+        "equipment_routes_excluding_test_route": 7,
+        "populated_submissions": 60,
+        "approved_submissions": 0
+      },
+      "disposition": "O V4 já publicado tem estrutura comprovada nos documentos gerados. Os terminais ampliados aparecem também no V4. As variantes V6 iniciais continuam em comparação até haver vínculo entre o arquivo usado, a rota e uma ocorrência aprovada. O documento IA/IP comprova a família e ainda deixa pendente a revisão exata."
+    },
     "historical_variant_sources_on_the_same_orders": {
       "date": "2026-12-01",
       "generator_archive_path": "src/rm_report_builder/app.py",
