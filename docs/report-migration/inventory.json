@@ -4588,6 +4588,72 @@
       "operational_model_total_confirmed": false
     }
   },
+  "composite_initial_hipot_publication": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "equipment_type": "MOTOR - AC-BT - STANDARD",
+    "model_title": "Relatório inicial AC-BT com delineamento",
+    "editor_url": "https://em-web-production.up.railway.app/modelos-relatorio/13dc6ea1-0b31-5a2c-b3d5-ab645efcba68",
+    "checked_order_url": "https://em-web-production.up.railway.app/projetos/6d85d8cd-c92d-4807-99c2-faffa62990c3?tab=relatorios&registro=4c96fdb6-6960-46ff-b2e4-0aa8c59e6620",
+    "editor_revision": 2,
+    "published_version": 1,
+    "assigned_version": 1,
+    "original_import_and_review_history_preserved": true,
+    "source_answers_and_project_metadata_preserved": true,
+    "outbound_bubble_bridge_enabled": false,
+    "hipot_rule": "A data de calibração pode ficar vazia quando as dez respostas do ensaio e o parecer estão explicitamente como N/A na mesma ocorrência aprovada. Uma resposta ausente, ambígua ou aplicável mantém a exigência da data. A data informada é preservada.",
+    "scope_slots_unlinked_and_empty_in_both_legacy_outputs": 24,
+    "draft_sha256": "d11aa0489c617e01d754b8fa80454f441efe071579f68bc254e86c6b89094ee3",
+    "checked_real_orders": [
+      {
+        "order": "2025-11-15325",
+        "preview_pages": 16,
+        "approved_form_occurrences": 2,
+        "blocked_fields": ["cliente"]
+      },
+      {
+        "order": "2025-11-15388",
+        "preview_pages": 15,
+        "hipot_page": 5,
+        "approved_form_occurrences": 2,
+        "blocked_fields": [],
+        "preview_sha256": "9e117eb29b68261d82909925be7a9124ae99823d530cafc63eb0a1f6ee1a7651",
+        "source_digest": "8bdfc7148e5746917ab4c9c3c235af3aff3354c50fdcac56ea8721f40317112c",
+        "technical_preview_only": true
+      }
+    ],
+    "publication_rehearsal_rolled_back": true,
+    "technical_publication_script_sha256": "1eb0709e188f0d05133c81d6270c315ad6c6548ad57af1b67ddd93814ca34343",
+    "supabase_project": "oficina-em-mi-off",
+    "supabase_migration": "167_rm_report_table_not_applicable.sql",
+    "supabase_migration_sha256": "b53e9a84c76d6ec133ba530c325682fbb74b823391e475a0c770ef16724626ad",
+    "commit": "8eae00bbdf795bece3aa10ec19c21fe06d12d9d2",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46722350429",
+    "local_web_tests_passed": 790,
+    "isolated_postgres_report_suite_passed": true,
+    "railway_deployment": "ecfb45f1-eb80-4dbc-9fe6-c54f3bc42a16",
+    "railway_status": "SUCCESS",
+    "health_http": 200,
+    "anonymous_catalog_and_pdf_http": 401,
+    "counts_after_publication": {
+      "inventory_items_reviewed": 89,
+      "inventory_items_total": 89,
+      "catalogue_word_originals_confirmed": 16,
+      "catalogue_records": 18,
+      "known_layouts_in_editor": 28,
+      "fully_reconstructed_layouts": 25,
+      "partial_layouts": 3,
+      "published_with_assignment": 16,
+      "published_with_real_preview": 15,
+      "officially_issued": 0,
+      "private_pdfs_in_verified_dossiers": 0,
+      "homologated": 0,
+      "operational_model_total_confirmed": false,
+      "pilot_models": 3,
+      "pilot_published": 2,
+      "pilot_homologated": 0
+    }
+  },
   "rejuvenation_production_editor_draft": {
     "date": "2026-12-01",
     "workshop": "BMA",
