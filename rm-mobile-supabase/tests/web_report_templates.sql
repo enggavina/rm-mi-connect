@@ -563,4 +563,77 @@ end;
 $form_reviewer$;
 reset role;
 
+do $technical_draft$
+declare
+  model_id uuid:=pg_temp.report_id(242);
+  office uuid:=pg_temp.report_id(1);
+  equipment uuid:=pg_temp.report_id(21);
+  basis uuid:=pg_temp.report_id(30);
+  approved uuid:=pg_temp.report_id(38);
+  original_hash text:=repeat('5',64);
+  staged_preview_hash text:=repeat('6',64);
+  emission_preview_hash text:=repeat('7',64);
+  editable_draft jsonb;
+  revised_draft jsonb;
+  envelope text;
+  revised_hash text;
+  edited text;
+  receipt jsonb;
+  details jsonb;
+  stage_sql text:='select rm_private.report_stage_reviewed_legacy_draft_v1(%L,%L,%L,%L,%L,%L,%L,%L)';
+  publish_sql text:='select rm_private.report_publish_reviewed_legacy_draft_v1(%L,%L,%L,%L,%L,%L,%L,%L)';
+  signature text:='rm_private.report_stage_reviewed_legacy_draft_v1(uuid,uuid,uuid,uuid,text,text,text,text)';
+begin
+  editable_draft:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"ensaio"}]]}}'::jsonb,
+    'bindings',jsonb_build_array(jsonb_build_object('kind','answer','field','ensaio','required',false,
+      'cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22),'questionId',pg_temp.report_id(23))));
+  revised_draft:=jsonb_set(editable_draft,'{bindings,0,required}','true');
+  envelope:=jsonb_build_object('id',model_id,'title','Modelo legado em revisão','category','ensaios','workshop','BMA',
+    'formatVersion',1,'draft',revised_draft)::text;
+  revised_hash:=encode(sha256(convert_to(envelope,'UTF8')),'hex');
+  insert into rm_private.report_catalog_legacy_imports(template_id,workshop_id,equipment_type_id,source_sha256,technical_actor)
+    values(model_id,office,equipment,original_hash,session_user);
+  insert into rm_private.report_templates(id,workshop_id,title,category,draft,legacy_import_id,creation_fingerprint)
+    values(model_id,office,'Modelo legado em revisão','ensaios',editable_draft,model_id,decode(original_hash,'hex'));
+
+  perform pg_temp.report_check(not has_function_privilege('anon',signature,'execute')
+    and not has_function_privilege('authenticated',signature,'execute') and not has_function_privilege('service_role',signature,'execute')
+    and not has_table_privilege('service_role','rm_private.report_catalog_legacy_draft_reviews','select'),
+    'the revision and its receipt remain private to the database owner');
+  perform pg_temp.report_deny(format(stage_sql,office,equipment,basis,approved,original_hash,revised_hash,staged_preview_hash,envelope||' '),'22023');
+  perform pg_temp.report_deny(format(stage_sql,pg_temp.report_id(2),equipment,basis,approved,original_hash,revised_hash,staged_preview_hash,envelope),'PT404');
+  perform pg_temp.report_deny(format(stage_sql,office,equipment,basis,pg_temp.report_id(35),original_hash,revised_hash,staged_preview_hash,envelope),'PT404');
+
+  delete from public.rm_celula_form_tipos_equipamento where id=pg_temp.report_id(238);
+  receipt:=rm_private.report_stage_reviewed_legacy_draft_v1(office,equipment,basis,approved,original_hash,revised_hash,staged_preview_hash,envelope);
+  perform pg_temp.report_check(receipt->>'replayed'='false' and receipt->>'draft_revision'='2'
+    and receipt->>'technical_actor'=session_user::text and receipt->>'checked_record_id'=approved::text,'the review receipt attributes the revision');
+  perform pg_temp.report_deny(format(publish_sql,office,equipment,basis,approved,original_hash,revised_hash,emission_preview_hash,envelope),'PT404');
+  insert into public.rm_celula_form_tipos_equipamento(id,celula_tipo_equipamento_id,form_id)
+    values(pg_temp.report_id(238),pg_temp.report_id(237),pg_temp.report_id(22));
+  perform pg_temp.report_check((select previous_draft=editable_draft and reviewed_draft=revised_draft
+    from rm_private.report_catalog_legacy_draft_reviews where template_id=model_id),'both blueprints are retained');
+  perform pg_temp.report_deny(format('update rm_private.report_catalog_legacy_draft_reviews set preview_sha256=%L where template_id=%L',
+    emission_preview_hash, model_id),'42501');
+  details:=pg_temp.report_call(1,'detail',jsonb_build_object('id',model_id));
+  perform pg_temp.report_check(details->>'revision'='2' and details->'draft'=revised_draft
+    and details->'versions'='[]'::jsonb and details->'assignments'='[]'::jsonb,'the editor reads the revision without making it selectable for issue');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(2,''detail'',%L)',jsonb_build_object('id',model_id)),'PT404');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',jsonb_build_object('id',model_id,
+    'revision',1,'title','Alteração concorrente','draft',editable_draft)),'PT409');
+  perform pg_temp.report_check(rm_private.report_stage_reviewed_legacy_draft_v1(office,equipment,basis,approved,original_hash,
+    revised_hash,staged_preview_hash,envelope)=receipt||'{"replayed":true}'::jsonb,'a retry keeps the exact revision');
+
+  edited:=jsonb_set(envelope::jsonb,'{draft,bindings,0,required}','false')::text;
+  perform pg_temp.report_deny(format(publish_sql,office,equipment,basis,approved,original_hash,
+    encode(sha256(convert_to(edited,'UTF8')),'hex'),emission_preview_hash,edited),'PT409');
+  receipt:=rm_private.report_publish_reviewed_legacy_draft_v1(office,equipment,basis,approved,original_hash,revised_hash,emission_preview_hash,envelope);
+  perform pg_temp.report_check(receipt->>'draft_revision'='2' and receipt->>'preview_sha256'=emission_preview_hash
+    and (select previous_draft=editable_draft from rm_private.report_catalog_legacy_publications where template_id=model_id),
+    'publication uses a fresh preview and retains the pre-review draft');
+  perform pg_temp.report_check(pg_temp.report_occurrence(1,30,38,242)->'blueprint'=revised_draft,
+    'the official occurrence resolves the same reviewed content after publication');
+end;
+$technical_draft$;
+
 rollback;
