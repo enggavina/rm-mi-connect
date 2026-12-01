@@ -2195,7 +2195,7 @@
       ],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "source_confirmed_mapping_pending",
+      "disposition": "reviewed_checklist_in_editor_pending_signature_sources",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 150,
         "candidates": [
@@ -2258,7 +2258,35 @@
           "engineering_accepted": false
         },
         "metadata_fields_pending": ["ords_approved_by", "ords_tested_by", "ords_tested_date", "ords_verified_by"],
-        "status": "editor_draft_pending_signature_sources"
+        "reviewed_checklist_in_editor": {
+          "date": "2026-12-01",
+          "draft_revision": 2,
+          "workshop": "BMA",
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "form_version": 1,
+          "exact_approved_occurrence_verified": true,
+          "pairs_printed_from_that_occurrence": 72,
+          "original_response_links_and_values_preserved": 146,
+          "form_defined_required_statuses": 0,
+          "form_defined_required_observations": 1,
+          "word_row_with_required_observation": 41,
+          "missing_required_observation_blocks": true,
+          "missing_optional_status_allowed": true,
+          "unapproved_occurrence_blocks": true,
+          "unsigned_original_footer_visible_on_last_page": true,
+          "signature_sources_still_unconfirmed": 4,
+          "original_draft_preserved": true,
+          "review_rehearsal_rolled_back": true,
+          "production_review_receipt_verified": true,
+          "source_fingerprint": "8cd48a2927d1bee02a05bf07fd29539334f09acea7159e3dcd4fe9896ccee176",
+          "candidate_sha256": "6bd82deb70f2bfb8514ebc99d5bd5fc339a35f8ac873b5534c7b1c04e938331d",
+          "real_preview_pdf_sha256": "d733f8ccb8397babd87109349cea458206f7c5ffe993d35f1d076dbd4c16848c",
+          "real_preview_pages": 5,
+          "published": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
+        "status": "reviewed_checklist_in_editor_pending_signature_sources"
       }
     },
     {
@@ -4801,6 +4829,20 @@
       "primary_files": 0,
       "legacy_attachments": 0,
       "pending": "Foto e leitura de Run Out após a intervenção na mesma OS."
+    },
+    "post_intervention_source_recheck": {
+      "date": "2026-12-01",
+      "read_only": true,
+      "project_status": "peritagem",
+      "balancing": { "stage_status": "pendente", "completion_date_present": false, "photos_configured": 2, "physical_files": 0, "form_submissions": 0 },
+      "assembly_and_final_tests_pending": true,
+      "official_mobile_uploads_in_this_os": 0,
+      "mobile_receipts_referencing_this_os": 0,
+      "same_order_private_documents_read": 3,
+      "same_order_private_document_pages_read": 24,
+      "local_initial_report_copies_matched_by_sha256": 2,
+      "documents_with_post_intervention_measurement_confirmed": 0,
+      "peritagem_run_out_form_awaits_review": true
     },
     "annex_selection": {
       "photos_retained": 19,
