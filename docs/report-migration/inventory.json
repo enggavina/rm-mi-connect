@@ -101,7 +101,7 @@
       "generated_outputs_in_workspace": 0,
       "disposition": "archived_layout_with_historical_output_evidence",
       "migration_destination": "bma_scope_draft_pending_nameplate_and_publication_rule",
-      "historical_evidence": "Dossiê Bubble Live 3c4a631788715ef3b787d31cc28e8d35d64f47ca5ecab1b431dbea63f0074060, com 18 trechos extensos exclusivos do escopo de Rebobinamento.",
+      "historical_evidence": "Três dossiês do Bubble Live trazem os mesmos 18 trechos extensos exclusivos do escopo de Rebobinamento. Os dois dossiês adicionais foram verificados no acervo privado da BMA.",
       "em_bma_draft": "1e3a86aa-98cb-59d7-aa79-f6a48c53ebe0",
       "em_draft_evidence": "archive_word_reconciliation.rewinding_and_rejuvenation_production_sources"
     },
@@ -2966,6 +2966,24 @@
       "date": "2026-12-01",
       "workshop": "BMA",
       "production_sources_queried_read_only": true,
+      "additional_bma_rewinding_dossier_evidence": {
+        "source": "Docs do Bubble Live, com arquivos conferidos pelo SHA-256 do acervo privado da BMA",
+        "distinct_dossiers": 2,
+        "page_counts": [28, 33],
+        "same_order_number_found_in_both_pdfs": true,
+        "rendered_covers_and_summaries_verified": 2,
+        "cover_subtitle": "Rebobinamento de motor elétrico / Electric motor rewinding",
+        "distinct_long_rewinding_word_passages_per_dossier": [18, 18],
+        "legacy_unconditional_final_approval_phrase_present_in_both": true,
+        "registered_equipment_type_on_both_orders": "MOTOR - AC-BT - STANDARD",
+        "bubble_form_occurrences_per_order": [14, 16],
+        "bubble_form_occurrences_under_review_per_order": [14, 16],
+        "em_workshop_scoped_form_occurrences_per_order": [14, 2],
+        "em_scoped_approved_form_occurrences": 0,
+        "bubble_approved_rewinding_to_partial_test_with_actor_and_date": 1,
+        "em_scoped_approved_rewinding_to_partial_test_decisions": 0,
+        "source_use": "Confirmam a emissão histórica do layout de Rebobinamento. A emissão no EM depende dos formulários aprovados da mesma OS e da decisão de etapa disponível no escopo de geração."
+      },
       "workshop_owned_orders_checked": 589,
       "orders_with_current_route_approved_final_electrical_tests": 31,
       "orders_with_actor_and_date_on_approved_rewinding_stage": 9,
@@ -3424,7 +3442,27 @@
           "orders_with_all_17_direct_fields_with_retained_source": 0,
           "direct_fields_missing_in_all_orders": ["corrente", "certificado", "forma", "peso"]
         },
+        "legacy_source_crosscheck_for_19_orders": {
+          "candidate_orders_with_approved_form_and_selected_photo_metadata": 19,
+          "bubble_primary_equipment_with_verified_order_backlink": 19,
+          "same_primary_equipment_reference_in_bubble_and_em": 15,
+          "consistent_legacy_order_and_equipment_type_reference": 14,
+          "consistent_registered_type_reference_in_em_and_bubble_order": 14,
+          "populated_source_values": {"corrente": 0, "certificado": 0, "forma": 0, "peso": 0},
+          "orders_with_all_four_values_in_legacy_equipment": 0
+        },
         "historical_output_corpus": {"documents": 50, "pdf_pages_or_word_sections": 194, "matching_cover_signatures": 0},
+        "additional_live_dossier_title_review": {
+          "bubble_documentos_rows_checked": 66,
+          "bubble_docs_rows_checked": 62,
+          "candidate_rows_by_final_report_title_or_key": 8,
+          "rows_with_exact_technical_title": 5,
+          "candidate_pdfs_bound_to_bma_and_checked": 2,
+          "checked_pdfs_with_exact_technical_title": 1,
+          "pdf_pages_added_to_historical_review": 61,
+          "matching_html_cover_signatures": 0,
+          "rewinding_dossiers_confirmed": 2
+        },
         "usage_status": "Fonte e rotas confirmadas. Emissão histórica correspondente ainda em aberto.",
         "migration_destination": "source_recovered_pending_usage_confirmation_and_real_data",
         "included_in_existing_71_archive_files_18_bubble_rows_or_25_em_layouts": false
