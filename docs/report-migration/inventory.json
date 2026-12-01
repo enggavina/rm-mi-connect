@@ -4329,6 +4329,41 @@
       "engineering_accepted": false
     }
   },
+  "rewinding_technical_draft_amendment": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "model": "Escopo de Rebobinamento PT-EN",
+    "editor": "https://em-web-production.up.railway.app/modelos-relatorio/1e3a86aa-98cb-59d7-aa79-f6a48c53ebe0",
+    "order_used_for_technical_preview": "2026-04-16714",
+    "revision_before": 2,
+    "revision_in_production_editor": 3,
+    "electrical_service_rows_bound": 8,
+    "electrical_service_question_ids_verified": 24,
+    "required_stage_transition": {
+      "origin": "Rebobinamento",
+      "destination": "Ensaio Parcial"
+    },
+    "original_import_and_previous_draft_retained_with_immutable_receipts": true,
+    "same_order_project_form_records_and_answers_unchanged": true,
+    "new_legacy_outbound_events": 0,
+    "technical_update_uses_database_actor": true,
+    "published_versions": 0,
+    "assignments": 0,
+    "official_issuances": 0,
+    "engineering_acceptances": 0,
+    "plate_and_electrical_scope_still_under_review": true,
+    "model_pending_customer_logo_source_and_equipment_classification_review": true,
+    "draft_sha256": "c655577165978529ebc6e55659a818032590e0f58b3ed672983c17b0e624af97",
+    "technical_preview_pdf_sha256": "5971776eb506fde362aac73982b6e299986f2dd1c318bc8c088ac813cffc731d",
+    "rollback_rehearsal_confirmed": true,
+    "previous_publication_function_permissions_preserved": true,
+    "supabase_project": "oficina-em-mi-off",
+    "supabase_migration": "166_rm_report_legacy_draft_amendments.sql",
+    "supabase_migration_sha256": "1d647676a27fee9a6b867588725884727be118d6808b8e2a72282a035784b589",
+    "ci_run": "https://github.com/enggavina/rm-mi-connect/actions/runs/46714034830",
+    "railway_deployment": "f52cb80a-1c89-4876-96ff-7b7296e81cf4",
+    "portal_health_http": 200
+  },
   "bma_final_remaining_approved_answer_recovery": {
     "date": "2026-12-01",
     "workshop": "BMA",
