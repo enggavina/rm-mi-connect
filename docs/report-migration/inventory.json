@@ -2996,6 +2996,28 @@
         "officially_issued": false,
         "engineering_accepted": false
       },
+      "rewinding_stage_evidence_crosscheck": {
+        "date": "2026-12-01",
+        "workshop": "BMA",
+        "read_only": true,
+        "owned_orders_checked": 590,
+        "orders_with_current_route_approved_final_electrical_form": 31,
+        "orders_with_approved_rewinding_stage_and_final_form": 4,
+        "matching_order_numbers": ["2026-04-16714", "2026-08-17579", "2026-09-17759", "2026-10-17998"],
+        "transition": { "source": "Rebobinamento", "destination": "Ensaio Parcial" },
+        "active_approved_stage_rows_matched_in_bubble_and_em": 4,
+        "stage_approver_and_approval_timestamp_matched_in_bubble_and_em": 4,
+        "legacy_logs_corroborating_same_order_cell_actor_status_and_timestamp": 4,
+        "decisions_with_direct_project_allocation_id": 0,
+        "decisions_with_one_nonretired_allocation_matching_project_and_source_cell": 4,
+        "existing_workshop_stage_detail_projections_confirming_decision_and_allocation": 4,
+        "matching_web_decision_history_rows": 0,
+        "active_stage_rules_configured_to_block_advance_without_approval": 1,
+        "orders_also_with_populated_approved_component_and_service_records": 1,
+        "order_still_closest_to_publication": "2026-04-16714",
+        "stage_evidence_scope": "A decisão documenta a passagem de Rebobinamento para Ensaio Parcial. Os logs legados corroboram a decisão e continuam no histórico da célula. O parecer do ensaio final e o aceite do PDF têm registros próprios.",
+        "remaining_before_publication": "Validar a placa e o delineamento elétrico da OS 2026-04-16714, resolver as fontes de serviços elétricos e marca do cliente quando aplicáveis e vincular a decisão de etapa ao modelo."
+      },
       "catalog_audit_after_partial_draft": {
         "legacy_layout_entries": 25,
         "previously_reconstructed_layouts": 24,
