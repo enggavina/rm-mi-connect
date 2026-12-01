@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import logging
 import os
 import re
 import secrets
@@ -12,14 +13,23 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 
+# Authorized storage links contain short-lived credentials in their query strings.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
 PRODUCTION = "https://em-web-production.up.railway.app"
 ORIGIN = os.environ.get("EM_REPORTS_URL", PRODUCTION).rstrip("/")
 LOCAL = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "EM" / "Relatorios"
-TOKEN_FILE = LOCAL / "sessao.bin"
-API = ORIGIN + "/api/reports/mcp"
 # Loopback HTTP is reserved for the isolated integration tests.
-if ORIGIN != PRODUCTION and not re.fullmatch(r"http://127\.0\.0\.1:\d{4,5}", ORIGIN):
-    raise RuntimeError("O endereço precisa ser o portal EM ou o ambiente isolado no loopback.")
+if ORIGIN != PRODUCTION:
+    isolated = re.fullmatch(r"http://127\.0\.0\.1:(\d{4,5})", ORIGIN)
+    directory = os.environ.get("EM_REPORTS_TEST_HOME")
+    if not isolated or not directory:
+        raise RuntimeError("O endereço precisa ser o portal EM ou o ambiente isolado no loopback.")
+    LOCAL = Path(directory).resolve()
+    TOKEN_FILE = LOCAL / f"sessao-teste-{isolated.group(1)}.bin"
+else:
+    TOKEN_FILE = LOCAL / "sessao.bin"
+API = ORIGIN + "/api/reports/mcp"
 
 
 def sha(content: bytes) -> str:
