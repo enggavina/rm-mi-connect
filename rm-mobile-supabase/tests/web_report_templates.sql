@@ -890,4 +890,86 @@ begin
 end;
 $stage_sources$;
 
+do $draft_amendments$
+declare
+  model uuid:=pg_temp.report_id(320);
+  office uuid:=pg_temp.report_id(1);
+  equipment uuid:=pg_temp.report_id(21);
+  project uuid:=pg_temp.report_id(30);
+  approved uuid:=pg_temp.report_id(38);
+  pending uuid:=pg_temp.report_id(35);
+  original_hash text:=repeat('4',64);
+  preview_hash text:=repeat('5',64);
+  initial jsonb;
+  first_review jsonb;
+  second_review jsonb;
+  third_review jsonb;
+  envelope jsonb;
+  source text;
+  first_hash text;
+  second_hash text;
+  third_hash text;
+  publication jsonb;
+  receipt jsonb;
+  amend_sql constant text:='select rm_private.report_amend_reviewed_legacy_draft_v1(%L,%L,%L,%L,%L,%L,%L,%L,%L)';
+begin
+  initial:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"medicao"}]]}}'::jsonb,
+    'bindings',jsonb_build_array(jsonb_build_object('kind','answer','field','medicao','required',false,
+      'cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22),'questionId',pg_temp.report_id(23))));
+  first_review:=jsonb_set(initial,'{bindings,0,required}','true');
+  second_review:=jsonb_set(first_review,'{definition,layout,schemas,0,0,content}','"Texto revisto"',true);
+  third_review:=jsonb_set(second_review,'{definition,layout,schemas,0,0,content}','"Texto conferido"',true);
+  envelope:=jsonb_build_object('id',model,'title','Rascunho local com revisões','category','ensaios','workshop','BMA','formatVersion',1);
+
+  insert into rm_private.report_catalog_legacy_imports(template_id,workshop_id,equipment_type_id,source_sha256,technical_actor)
+    values(model,office,equipment,original_hash,session_user);
+  insert into rm_private.report_templates(id,workshop_id,title,category,draft,legacy_import_id,creation_fingerprint)
+    values(model,office,envelope->>'title','ensaios',initial,model,decode(original_hash,'hex'));
+  source:=(envelope||jsonb_build_object('draft',first_review))::text;
+  first_hash:=encode(sha256(convert_to(source,'UTF8')),'hex');
+  perform rm_private.report_stage_reviewed_legacy_draft_v1(office,equipment,project,approved,original_hash,first_hash,preview_hash,source);
+  source:=(envelope||jsonb_build_object('draft',second_review))::text;
+  second_hash:=encode(sha256(convert_to(source,'UTF8')),'hex');
+  perform pg_temp.report_deny(format(amend_sql,pg_temp.report_id(2),equipment,project,approved,2,
+    first_hash,second_hash,preview_hash,source),'PT404');
+  perform pg_temp.report_deny(format(amend_sql,office,equipment,project,pending,2,first_hash,second_hash,preview_hash,source),'PT404');
+  perform pg_temp.report_deny(format(amend_sql,office,equipment,project,approved,2,repeat('6',64),second_hash,preview_hash,source),'PT409');
+  receipt:=rm_private.report_amend_reviewed_legacy_draft_v1(office,equipment,project,approved,2,first_hash,second_hash,preview_hash,source);
+  perform pg_temp.report_check(receipt->>'revision'='3' and receipt->>'technical_actor'=session_user::text and receipt->>'replayed'='false',
+    'the saved correction is attributed to the technical operation');
+  perform pg_temp.report_check(rm_private.report_amend_reviewed_legacy_draft_v1(office,equipment,project,approved,2,
+    first_hash,second_hash,preview_hash,source)=receipt||'{"replayed":true}','the same draft review can be retried');
+  perform pg_temp.report_deny(format('update rm_private.report_catalog_legacy_draft_amendments set preview_sha256=%L where template_id=%L',
+    repeat('8',64),model),'42501');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',jsonb_build_object('id',model,
+    'revision',2,'title','Alteração concorrente','draft',first_review)),'PT409');
+
+  source:=(envelope||jsonb_build_object('draft',third_review))::text;
+  third_hash:=encode(sha256(convert_to(source,'UTF8')),'hex');
+  perform rm_private.report_amend_reviewed_legacy_draft_v1(office,equipment,project,approved,3,second_hash,third_hash,preview_hash,source);
+  perform pg_temp.report_check(pg_temp.report_call(1,'detail',jsonb_build_object('id',model))->'draft'=third_review,
+    'the normal workshop editor reads the latest staged revision');
+  perform pg_temp.report_check((select revision=4 and legacy_draft_amendment_revision=4 and updated_by is null
+    from rm_private.report_templates where id=model),'successive reviews do not invent a user actor');
+  perform pg_temp.report_check((select count(*)=2 and bool_and(
+    (revision=3 and previous_draft=first_review and reviewed_draft=second_review) or
+    (revision=4 and previous_draft=second_review and reviewed_draft=third_review))
+    from rm_private.report_catalog_legacy_draft_amendments where template_id=model),'every prior editor layout remains in immutable history');
+  perform pg_temp.report_check(not exists(select 1 from rm_private.report_template_versions where template_id=model)
+    and not exists(select 1 from rm_private.report_template_assignments where template_id=model),'staging does not publish or assign the model');
+
+  perform pg_temp.report_deny(format('select rm_private.report_publish_reviewed_legacy_draft_v1(%L,%L,%L,%L,%L,%L,%L,%L)',
+    office,equipment,project,approved,original_hash,third_hash,repeat('7',64),source),'PT404');
+  publication:=rm_private.report_publish_reviewed_legacy_draft_v1(office,equipment,project,approved,original_hash,third_hash,preview_hash,source);
+  perform pg_temp.report_check(publication->>'draft_revision'='4' and publication->>'version'='1'
+    and (select definition=third_review and draft_revision=4 from rm_private.report_template_versions
+         where workshop_id=office and template_id=model and version=1),'approved publication promotes the exact amended revision');
+  perform pg_temp.report_check(rm_private.report_publish_reviewed_legacy_draft_v1(office,equipment,project,approved,
+    original_hash,third_hash,preview_hash,source)=publication||'{"replayed":true}','technical publish replay returns the original draft revision');
+  perform pg_temp.report_check(not has_function_privilege('service_role',
+    'rm_private.report_amend_reviewed_legacy_draft_v1(uuid,uuid,uuid,uuid,bigint,text,text,text,text)','execute'),
+    'only the database owner can perform a technical amendment');
+end;
+$draft_amendments$;
+
 rollback;
