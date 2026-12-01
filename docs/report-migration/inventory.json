@@ -4151,6 +4151,53 @@
       "engineering_accepted": false
     }
   },
+  "report_technical_acceptance_release": {
+    "date": "2026-12-01",
+    "portal": "https://em-web-production.up.railway.app/projetos",
+    "entry": "Relatórios da OS → Histórico de emissões → Registrar aceite técnico",
+    "commit": "949d912de3d00a9ab2f4d17f78ec77da09f79f8d",
+    "railway_deployment": "4460f034-6bae-46bc-9121-687bc6dd897b",
+    "supabase_migration": "162_rm_project_report_acceptance.sql",
+    "schema_sha256": "6d75c2b61660bec9f306936b9f639a9bf8248149e3cc50a84b9258438f3e59b5",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46582484137",
+    "web_tests_passed_in_ci": 787,
+    "acceptance_scope": {
+      "requires_existing_engineering_and_approval_permissions": true,
+      "requires_em_admin_or_eligible_signer": true,
+      "uses_exact_workshop_os_and_issued_report_revision": true,
+      "stores_actual_sso_identity_date_pdf_sha256_and_source_digest": true,
+      "included_in_private_downloadable_source_receipt": true,
+      "duplicate_confirmation_preserves_first_acceptance": true
+    },
+    "isolated_validation": {
+      "postgres_and_browser_passed": true,
+      "denies_wrong_workshop_os_source_permission_pending_job_and_changed_pdf": true,
+      "reissue_preserves_prior_acceptance_and_dossier_source": true,
+      "new_revision_starts_pending_acceptance": true
+    },
+    "production": {
+      "railway_status": "SUCCESS",
+      "portal_health_http": 200,
+      "anonymous_acceptance_and_private_pdf_http": 401,
+      "migration_rehearsal_rolled_back_before_apply": true,
+      "business_data_counts_preserved": true,
+      "bubble_outbound_bridge_enabled": false,
+      "official_reports_confirmed": 0,
+      "engineering_acceptances_confirmed": 0,
+      "active_sso_sessions_for_bma_admin": 0
+    },
+    "bma_draft_source_recheck": {
+      "unpublished_known_layouts": 11,
+      "form_layouts_with_only_pending_approvals_on_assigned_route": 7,
+      "historical_approved_only_outside_active_route": 1,
+      "form_layouts_with_all_linked_forms_approved_on_same_os": 2,
+      "pilot_comparison_missing_post_intervention_photo_and_measurement": 1,
+      "form_layouts_with_approved_sources": [
+        { "title": "Ficha de delineamento", "orders": 1, "missing": "Confirmação do cliente na OS com os dois formulários aprovados" },
+        { "title": "Ordem de Serviço", "orders": 3, "missing": "Identidades do teste, verificação e aprovação e data de execução no rodapé" }
+      ]
+    }
+  },
   "report_occurrence_history_release": {
     "date": "2026-12-01",
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
