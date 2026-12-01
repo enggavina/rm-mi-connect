@@ -1562,6 +1562,21 @@
           "officially_issued": false,
           "restoration_script_sha256": "690be26deee482c16572db20aada24ff2611fa3214a8195f8ddb64195667b10f",
           "restoration_source_sha256": "552e6f9df904f7c6cf7174a33fa04519dedd36e167c6fe7d95e6d6d06c66ad90",
+          "real_technical_preview": {
+            "order": "2025-09-14894",
+            "pdf_sha256": "3e8459a212fec1bff855d269d7d07825ecdd84bffcb035aaa51245c98fd8117f",
+            "source_digest": "27cea1eae18c20e91aff9be6dedfdc5f0a670f746af5e0a7c43196bfeacb44cf",
+            "pages_rendered_and_visually_reviewed": 2,
+            "eligible_exact_approved_answer_snapshots": 17,
+            "approved_record_removed_blocks_render_sources": true,
+            "necessary_replacement_answer_shown": "Não",
+            "replacement_carried_out_and_new_rotor_data_blank": true,
+            "clearance_and_insulation_grid_values_in_source": 0,
+            "visible_clearance_and_insulation_units": ["V", "mm"],
+            "gland_thread_and_assessment_displayed_in_distinct_columns": true,
+            "existing_renderer_required_field_blocks": 0,
+            "remaining_technical_validation": "Confirmar com a Engenharia a aplicabilidade do quadro de escoamento e isolação e a origem das informações de substituição do rotor. O resolutor aceitou a prévia com as respostas disponíveis e o modelo continua em rascunho."
+          },
           "pending": "Confirmar se houve substituição na OS 2025-09-14894 e obter a identificação do novo rotor quando houver. A Engenharia deve validar a apresentação do campo quando a substituição não ocorreu."
         },
         "editor_review": {
@@ -3547,6 +3562,38 @@
     "interpretation": "Só a igualdade do arquivo comprova o mesmo original. O catálogo Bubble orienta a migração dos originais confirmados. Versões de mesmo assunto podem mudar fontes e critérios. A contagem de uso operacional depende da seleção real do legado."
   },
   "operational_model_count": null,
+  "live_readiness_of_unpublished_models_and_repair": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "owned_orders_checked": 590,
+    "unpublished_known_models_checked": 10,
+    "published_models_without_an_approved_test_case_checked": 1,
+    "bubble_live_form_definitions_rechecked": 11,
+    "bubble_live_approved_filled_occurrences": 118,
+    "new_approved_filled_occurrences_since_previous_index": 0,
+    "bubble_catalogue_records_reread_without_attachment_or_google_reference": ["Inspeção Final Motores Ex- D - Norma", "Cetificado de balanceamento 2"],
+    "paired_native_form_approvals": [
+      { "models": ["Certificado de balanceamento", "Certificado de balanceamento vertical v2"], "shared_form": "[v2] Balanceamento",
+        "expected_type_submissions": 12, "approved": 0,
+        "older_balance_form_submissions_in_bma": 28, "older_balance_form_approved": 0 },
+      { "model": "Embuchamento de tampas de motor e gerador", "expected_type_submissions": 3, "approved": 0, "form": "Recuperação de Eixo e Tampas" },
+      { "models": ["Escopo de Rebobinamento PT-EN", "Escopo de Rejuvenescimento PT-EN"],
+        "approved_standard_nameplate_submissions": 3, "approved_standard_final_electrical_submissions": 18,
+        "orders_with_both_required_forms_approved": 0 },
+      { "model": "Inspeção elétrica Ex DE - E - N - T", "expected_type_submissions": 6, "approved": 1, "complete_approved_cases": 0,
+        "pending_order": "2025-09-14894", "pending": "Informações do rotor e aplicabilidade do quadro de escoamento e isolação" },
+      { "model": "Inspecao final em Motores Ex de não WEG", "expected_type_submissions": 1, "approved": 0, "form": "[v3] INSPEÇÃO MECÂNICA FINAL EX -DE NORMA" },
+      { "model": "Inspeção Inicial Motores (Ex D / Não WEG)", "expected_type_submissions": 2, "approved": 0, "form": "Inspeção Inicial Motores Ex- D - Norma" },
+      { "model": "Inspeção Inicial Motores Ex- De - Norma", "expected_type_submissions": 5, "approved": 0, "form": "INSPEÇÃO INICIAL DE MOTORES  Ex- De - NORMA" },
+      { "model": "Reparo em motores Ex", "expected_type_submissions": 2, "approved": 0, "form": "CLASSIFICAÇÃO DE REPARO EM MOTORES Ex" }
+    ],
+    "run_out_comparison_has_after_measurement_and_readable_photo": false,
+    "pilot_order": "2026-06-17019",
+    "published_models_with_actual_validated_previews": 17,
+    "models_with_official_issue": 0,
+    "models_in_verified_dossiers": 0,
+    "models_with_engineering_acceptance": 0
+  },
   "embedded_legacy_template_history_reconciliation": {
     "date": "2026-12-01",
     "nested_archive": "rm-report-builder-main.7z",
