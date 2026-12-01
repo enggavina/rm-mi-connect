@@ -179,7 +179,7 @@ function decimalInUnit(answer: Answer | undefined, unit: string) {
 }
 
 function isNotApplicable(value: string | number | null) {
-  return typeof value === 'string' && /^(?:n\s*[/.-]?\s*a\.?|n[aã]o se aplica)$/iu.test(value);
+  return typeof value === 'string' && /^(?:n\s*[/.-]?\s*a\.?(?:\s*-\s*n[aã]o se aplica)?|n[aã]o se aplica)$/iu.test(value);
 }
 
 function isDimensionlessRatio(value: string | number, unit: string | null) {
@@ -251,7 +251,11 @@ function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap
   let required = 0;
   const values = rows.map(row => row.map(cell => {
     if (typeof cell === 'string') return cell;
-    if (cell.required !== false) required++;
+    const requiredHere = cell.required !== false && !('legacyTag' in cell && cell.optionalWhenAllNotApplicable?.every(tag => {
+      const source = historical.get(tag);
+      return source != null && isNotApplicable(answerValue(source));
+    }));
+    if (requiredHere) required++;
     if ('calculation' in cell) {
       const inputs = cell.questionIds.map(id => byQuestion.get(id));
       for (const answer of inputs) {
@@ -260,13 +264,13 @@ function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap
         answers.push(answer);
       }
       const value = calculateTableValue(cell, inputs);
-      if (value === null && cell.required !== false) missing++;
+      if (value === null && requiredHere) missing++;
       return value ?? '';
     }
     const item = 'legacyTag' in cell ? historical.get(cell.legacyTag) : byQuestion.get(cell.questionId);
     const value = item ? answerValue(item) : null;
     if (!item || value === null) {
-      if (cell.required !== false) missing++;
+      if (requiredHere) missing++;
       return '';
     }
     answers.push(item);

@@ -972,4 +972,27 @@ begin
 end;
 $draft_amendments$;
 
+do $table_applicability$
+declare
+  office uuid:=pg_temp.report_id(1);
+  draft jsonb:=jsonb_build_object('definition','{"version":1,"layout":{"schemas":[[{"name":"ensaios"}]]}}'::jsonb,
+    'bindings',jsonb_build_array(jsonb_build_object('field','ensaios','kind','measurements','required',true,
+      'cellId',pg_temp.report_id(20),'formId',pg_temp.report_id(22),'formRows',
+      '[["Data",{"legacyTag":"ohmica_desequilibrio","optionalWhenAllNotApplicable":["outra_resposta"]}],["Resultado",{"legacyTag":"outra_resposta"}]]'::jsonb)));
+  rule_path text[]:='{bindings,0,formRows,0,1,optionalWhenAllNotApplicable}';
+begin
+  perform rm_private.report_template_sources_check_v1(office,draft);
+  perform pg_temp.report_deny(format('select rm_private.report_template_sources_check_v1(%L,%L)',
+    office,draft #- '{bindings,0,formRows,1}'),'22023');
+  perform pg_temp.report_deny(format('select rm_private.report_template_sources_check_v1(%L,%L)',
+    office,jsonb_set(draft,rule_path,'["outra_resposta","outra_resposta"]')),'22023');
+  perform pg_temp.report_deny(format('select rm_private.report_template_sources_check_v1(%L,%L)',
+    office,jsonb_set(draft,rule_path,'["ohmica_desequilibrio"]')),'22023');
+  perform pg_temp.report_deny(format('select rm_private.report_template_sources_check_v1(%L,%L)',
+    office,jsonb_set(draft,rule_path,'"outra_resposta"')),'22023');
+  perform pg_temp.report_deny(format('select rm_private.report_template_sources_check_v1(%L,%L)',
+    office,jsonb_set(draft,'{bindings,0,formRows,0,1,required}','false')),'22023');
+end;
+$table_applicability$;
+
 rollback;

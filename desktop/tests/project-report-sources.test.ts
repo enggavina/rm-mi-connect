@@ -499,6 +499,56 @@ test('vincula a resposta histórica apenas pela tag dentro do envio aprovado', (
   assert.deepEqual(resolveProjectReport(implicit, new Map()).values.ensaios, []);
 });
 
+test('a calibração só deixa de ser exigida com todas as respostas históricas explicitamente N/A', () => {
+  const definition = starterReport('peritagem');
+  const block = definition.layout.schemas[0].find(item => item.name === 'ensaios')!;
+  block.head = ['Medição', 'Valor'];
+  block.headWidthPercentages = [60, 40];
+  const approved = { id: id(31), status: 'aprovado', updated_at: updated };
+  const answer = (key: string, index: number, value: string) => ({
+    id: id(index), question_id: null, legacy_tag: key, label: key, type: 'texto_curto',
+    answer: value, items: [], date: null, end_date: null, time: null, unit: null, updated_at: updated,
+  });
+  const reading = answer('hipot_u1', 62, 'N/A');
+  const outcome = answer('conclusion_volt_hipot', 63, 'N/A - Não se aplica');
+  const calibration = answer('hipot_data', 64, '01/10/2025');
+  const record = { cell_id: id(3), form_id: id(4), cell_name: 'Peritagem', form_name: 'Ensaio inicial',
+    questions: [], latest: approved, approved, answers: [reading, outcome] };
+  const conditionalDate = { legacyTag: calibration.legacy_tag,
+    optionalWhenAllNotApplicable: [reading.legacy_tag, outcome.legacy_tag] };
+  const formRows = [
+    ['Hipot U1', { legacyTag: reading.legacy_tag }],
+    ['Avaliação registrada', { legacyTag: outcome.legacy_tag }],
+    ['Data de calibração', conditionalDate],
+  ];
+  const binding = { kind: 'measurements', field: 'ensaios', required: true, cellId: id(3), formId: id(4), formRows };
+  const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Peritagem', version: 1, category: 'peritagem' },
+    blueprint: { definition, bindings: [binding] }, records: [record], photos: [] });
+  const result = resolveProjectReport(sources, new Map());
+  assert.equal(result.checks[0].state, 'ready');
+  assert.deepEqual(result.values.ensaios, [
+    ['Hipot U1', 'N/A'], ['Avaliação registrada', 'N/A - Não se aplica'], ['Data de calibração', ''],
+  ]);
+  const [used] = result.references.ensaios;
+  assert.ok(used.kind === 'form');
+  assert.deepEqual(used.answers.map(a => a.id), [reading.id, outcome.id]);
+
+  const resolve = (answers: (typeof record.answers)[number][]) =>
+    resolveProjectReport({ ...sources, records: [{ ...record, answers }] }, new Map());
+  assert.equal(resolve([{ ...reading, answer: '1000' }, outcome]).checks[0].state, 'blocked');
+  assert.equal(resolve([{ ...reading, answer: '' }, outcome]).checks[0].state, 'blocked');
+  assert.equal(resolve([reading]).checks[0].state, 'blocked');
+  assert.equal(resolve([reading, { ...outcome, answer: 'Aprovado' }]).checks[0].state, 'blocked');
+  assert.equal(resolve([reading, outcome, { ...outcome, id: id(65) }]).checks[0].state, 'blocked');
+  assert.equal(resolve([{ ...reading, answer: '1000' }, { ...outcome, answer: 'Aprovado' }, calibration]).checks[0].state, 'ready');
+  const pending = resolveProjectReport({ ...sources, records: [{ ...record, approved: null }] }, new Map());
+  assert.equal(pending.checks[0].state, 'blocked');
+
+  const unsupported = [...formRows.slice(0, 2), ['Data de calibração', { ...conditionalDate, optionalWhenAllNotApplicable: ['outro_envio'] }]];
+  assert.equal(projectReportSourcesSchema.safeParse({ ...sources,
+    blueprint: { definition, bindings: [{ ...binding, formRows: unsupported }] } }).success, false);
+});
+
 test('o nome do revisor vem do envio aprovado indicado e a referência preserva a identidade', () => {
   const approved = { id: id(31), status: 'aprovado', updated_at: updated, reviewed_at: updated,
     reviewer: { id: id(32), name: 'Revisor do envio', updated_at: updated } };

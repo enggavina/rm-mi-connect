@@ -50,16 +50,27 @@ const calculatedCell = z.object({
 export type ReportCalculatedTableCell = z.infer<typeof calculatedCell>;
 
 export const reportLegacyAnswerTag = z.string().trim().toLowerCase().regex(/^[a-z0-9_][a-z0-9_-]{0,99}$/u);
+export const maxReportApplicabilityTags = 20;
+const reportApplicabilityTags = z.array(reportLegacyAnswerTag).min(1).max(maxReportApplicabilityTags)
+  .refine(tags => new Set(tags).size === tags.length);
+const historicalTableCell = z.object({
+  legacyTag: reportLegacyAnswerTag,
+  required: z.boolean().optional(),
+  optionalWhenAllNotApplicable: reportApplicabilityTags.optional(),
+}).strict().refine(cell => !cell.optionalWhenAllNotApplicable
+  || (cell.required !== false && !cell.optionalWhenAllNotApplicable.includes(cell.legacyTag)));
 const formTableCell = z.union([z.string().max(8000), z.object({
   questionId: uuid.toLowerCase(),
   required: z.boolean().optional(),
-}).strict(), z.object({
-  legacyTag: reportLegacyAnswerTag,
-  required: z.boolean().optional(),
-}).strict(), calculatedCell]);
+}).strict(), historicalTableCell, calculatedCell]);
 const formTableRows = z.array(z.array(formTableCell).min(1).max(maxReportTableColumns)).min(1).max(maxReportTableRows)
   .refine(rows => rows.every(row => row.length === rows[0].length)
-    && rows.some(row => row.some(cell => typeof cell !== 'string')));
+    && rows.some(row => row.some(cell => typeof cell !== 'string')))
+  .refine(rows => {
+    const historical = rows.flat().filter(cell => typeof cell === 'object' && 'legacyTag' in cell);
+    const tags = new Set(historical.map(cell => cell.legacyTag));
+    return historical.every(cell => cell.optionalWhenAllNotApplicable?.every(tag => tags.has(tag)) ?? true);
+  }, 'A condição N/A deve usar respostas históricas vinculadas à mesma tabela.');
 export type ReportFormTableCell = z.infer<typeof formTableCell>;
 
 export function isReportAnswerType(type: string | null) {

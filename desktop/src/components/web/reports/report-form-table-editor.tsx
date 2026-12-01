@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { reportFormCalculations, type ReportCalculatedTableCell, type ReportFormTableCell, type ReportQuestions } from '@/server/reports/authoring';
+import { maxReportApplicabilityTags, reportFormCalculations, type ReportCalculatedTableCell, type ReportFormTableCell, type ReportQuestions } from '@/server/reports/authoring';
 import { maxReportTableColumns, maxReportTableRows } from '@/server/reports/definition';
 import s from './report-designer.module.css';
 
@@ -16,6 +16,10 @@ export function ReportFormTableEditor({ columns, rows, questions, onChange }: {
   const cell = rows[rowIndex]?.[columnIndex];
   const calculation = typeof cell === 'object' && 'calculation' in cell ? cell : undefined;
   const historical = typeof cell === 'object' && 'legacyTag' in cell ? cell : undefined;
+  const historicalTags = new Set(rows.flatMap(row => row.flatMap(item =>
+    typeof item === 'object' && 'legacyTag' in item && item.legacyTag && item.legacyTag !== historical?.legacyTag ? [item.legacyTag] : [])));
+  const applicabilityTags = historical?.optionalWhenAllNotApplicable ?? [];
+  for (const tag of applicabilityTags) historicalTags.add(tag);
 
   function updateCell(value: ReportFormTableCell) {
     onChange(columns, rows.map((row, index) => index === rowIndex
@@ -84,8 +88,22 @@ export function ReportFormTableEditor({ columns, rows, questions, onChange }: {
             {questions.map(question => <option key={question.id} value={question.id}>{question.name}</option>)}
           </select></label>}
         <label className={s.checkbox}><input type="checkbox" checked={cell.required !== false}
-          onChange={event => updateCell({ ...cell, required: event.target.checked })} />
+          onChange={event => updateCell(historical && !event.target.checked
+            ? { legacyTag: historical.legacyTag, required: false }
+            : { ...cell, required: event.target.checked })} />
           {calculation ? 'Resultado obrigatório nesta célula' : 'Resposta obrigatória nesta célula'}</label>
+        {historical && historical.required !== false && historicalTags.size > 0 && <details open={applicabilityTags.length > 0}>
+          <summary>Dispensar quando as respostas selecionadas forem N/A</summary>
+          {Array.from(historicalTags).map(tag => <label key={tag} className={s.checkbox}>
+            <input type="checkbox" checked={applicabilityTags.includes(tag)}
+              disabled={applicabilityTags.length >= maxReportApplicabilityTags && !applicabilityTags.includes(tag)}
+              onChange={event => {
+                const selected = event.target.checked ? [...applicabilityTags, tag] : applicabilityTags.filter(item => item !== tag);
+                updateCell({ ...historical, optionalWhenAllNotApplicable: selected.length ? selected : undefined });
+              }} />
+            {tag}
+          </label>)}
+        </details>}
       </>}
       <div className={s.checklistActions}>
         <button type="button" className="button small secondary" disabled={rowIndex === 0} onClick={() => moveRow(-1)}>Subir linha</button>
