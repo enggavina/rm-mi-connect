@@ -2644,6 +2644,39 @@
           "private_download_verified": false,
           "dossier_inclusion_verified": false,
           "engineering_accepted": false
+        },
+        "current_weg_real_order_preview_gate": {
+          "date": "2026-12-01",
+          "source_queries_read_only": true,
+          "immutable_published_definition_v1_and_assignment_verified": true,
+          "real_orders_with_exact_bound_form_checked": 2,
+          "required_question_ids_with_submitted_answers_per_order": 5,
+          "form_occurrences_under_review_in_em_and_bubble": 2,
+          "form_occurrences_with_approval_event_in_em": 0,
+          "technical_previews_using_current_resolver": 2,
+          "one_page_previews_visually_reviewed": 2,
+          "previews_blocked_by_missing_approval": 2,
+          "unapproved_report_answer_references": 0,
+          "unapproved_answers_printed": 0,
+          "same_order_legacy_archive_pdf_count": 1,
+          "verified_bubble_pdf_bytes_match_em_archive": true,
+          "legacy_archive_pdf_has_direct_link_to_repair_form": false,
+          "legacy_archive_pdf_contains_repair_conclusion_layout": false,
+          "legacy_archive_pdf_is_instrument_surge_test": true,
+          "instrument_pdf_reference_matches_order": true,
+          "separate_initial_surge_form_review": {
+            "same_order_form_version": 1,
+            "same_answer_values_confirmed_in_bubble_and_em": 4,
+            "recorded_voltage_readings_matching_instrument_pdf": 3,
+            "instrument_outcome_differs_from_recorded_form_conclusion": true,
+            "instrument_document_is_later_than_form_save": true,
+            "surge_execution_date_in_form_confirmed": false,
+            "form_under_review": true,
+            "pending": "Identificar se houve repetição do ensaio e qual resultado a Engenharia deve usar para cada registro. A decisão de reparo deverá constar na ocorrência de Montagem."
+          },
+          "complete_approved_real_previews": 0,
+          "official_issues": 0,
+          "engineering_acceptances": 0
         }
       }
     },
