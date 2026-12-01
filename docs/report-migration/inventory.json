@@ -3038,6 +3038,65 @@
       "total_explicit_na_pdf_outputs_verified": 12,
       "recorded_and_corrected_ohmic_values_shown_separately": true
     },
+    "exact_legacy_final_answers_recovery": {
+      "date": "2026-11-30",
+      "destination": "oficina-em-mi-off",
+      "workshop": "BMA",
+      "cell": "Testes Finais",
+      "form_version": 1,
+      "source": "Respostas originais das duas ocorrências aprovadas de Testes Elétricos Finais no Bubble Live",
+      "source_sha256": "5608f12a19508ed7d4dfa92c91c21418825b2611e94243661c6d4f16a5e31761",
+      "restoration_script_sha256": "09808419436642c4e0662d55595484059f476af92df4f3cd861c2e69f4a60317",
+      "rollback_rehearsal": {
+        "exact_answers_inside_transaction": 272,
+        "answers_after_rollback": 0
+      },
+      "production_verification": {
+        "approved_form_records_preserved": 2,
+        "exact_answers_restored_by_occurrence": [136, 136],
+        "exact_source_answers": 272,
+        "answers_overwritten": 0,
+        "outbound_events_created": 0,
+        "legacy_answer_units_preserved_with_current_question_difference": 4
+      },
+      "historical_unit_difference": "As respostas tef_ra1_rohm e tef_ra2_rohm registraram Ω. As perguntas do formulário atual indicam kΩ. As quatro respostas originais eram N/A. A recuperação preservou Ω e não alterou as perguntas. Estas ocorrências não validam conversões de valores numéricos dos aquecedores.",
+      "comparison_rule": "As nove leituras de isolamento de 60 segundos coincidem com a correção para 40 °C nos dois dossiês das mesmas OS. Um dossiê apresenta três leituras ôhmicas corrigidas a 25 °C com duas casas decimais. O outro apresenta seis leituras ôhmicas conforme registradas. A revisão V6 expõe valores registrados e corrigidos em colunas distintas e usa a precisão do gerador V6 arquivado.",
+      "v6_review": {
+        "review_candidate_sha256": "ad09b2fe9b5aeb2b352c324bb9dd69c1310c6d95cfe696ac5f8574abe5ae3cd6",
+        "model_id": "321a36a5-7518-5dc3-8e38-20becb1b578f",
+        "calculations": ["insulationAt40C", "copperAt25C", "copperImbalanceAt25C"],
+        "read_only_production_source_policy_check": true,
+        "registered_units_visible": true,
+        "changed_table_pages_visually_checked_in_each_preview": 3,
+        "stored_draft_revision": 1,
+        "active_assignments": 0,
+        "published_versions": 0,
+        "officially_issued": false,
+        "engineering_accepted": false,
+        "cases": [
+          {
+            "legacy_pdf_sha256": "9962ee61aaaf1a6dbb35877b5c50956fe5448ced553458f83a21cdcf884c7d35",
+            "legacy_pdf_page": 25,
+            "preview_pdf_sha256": "3aca92d241c9c789aea21b1778bff8b034cccb7c254f891846f48313f63e730a",
+            "insulation_matches_at_40_c": 1,
+            "ohmic_matches_as_recorded": 0,
+            "ohmic_matches_at_25_c": 3,
+            "verified_numeric_preview_outputs": 5,
+            "verified_explicit_na_preview_outputs": 11
+          },
+          {
+            "legacy_pdf_sha256": "3c4a631788715ef3b787d31cc28e8d35d64f47ca5ecab1b431dbea63f0074060",
+            "legacy_pdf_page": 28,
+            "preview_pdf_sha256": "cc1a76082900c6b608bbf261aea1fd92b5b22881710153fc66525a9eac358a86",
+            "insulation_matches_at_40_c": 8,
+            "ohmic_matches_as_recorded": 6,
+            "ohmic_matches_at_25_c": 0,
+            "verified_numeric_preview_outputs": 16,
+            "verified_explicit_na_preview_outputs": 0
+          }
+        ]
+      }
+    },
     "catalog_progress": {
       "inventory_items": {
         "reviewed": 89,
