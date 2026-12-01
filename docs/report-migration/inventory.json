@@ -1917,7 +1917,7 @@
         "templates_docx/Inspecao inicial em Motores Ex d não WEG.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "editor_draft_pending_exact_measurement_and_real_approval",
+      "disposition": "review_draft_pending_approved_ex_d_norma_occurrence",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 119,
         "candidates": [
@@ -1946,7 +1946,7 @@
         "word_questions_bound": 118,
         "normalized_legacy_fields": ["la_inter_inst2", "ola_tc_ins2_dt", "recomendacoes"],
         "fields_without_confirmed_source": ["loa_ft_j", "loa_ft"],
-        "field_source_review": "No lado oposto ao acoplamento, o tag da medição está em uma pergunta rotulada como comprimento da junta. O outro rótulo não especifica a medição. Ambos os espaços aguardam confirmação técnica.",
+        "field_source_review": "A revisão 1 do editor deixou os dois campos em branco porque os tags legados divergem dos rótulos. A revisão LOA registra a fonte conferida de cada campo e aguarda um envio aprovado na rota Ex-D - Norma para a publicação técnica.",
         "question_units_to_review": ["cl_cc_ins1", "cl_cc_ins2", "rug_aftd_r"],
         "real_submission_question_and_unit_recheck": {
           "date": "2026-12-01",
@@ -1963,6 +1963,36 @@
           "layout_keeps_instrument_ids_and_assessment_choices_without_measurement_units": true,
           "source_form_metadata_preserved": true
         },
+        "loa_mapping_review": {
+          "date": "2026-12-01",
+          "word_sha256": "0b44ca728895ee5aa19fd79ad886295aa4f165a931a6753c27da3d0cbe180df4",
+          "form_version": 1,
+          "same_exact_form_submissions_checked_in_bma": 4,
+          "same_exact_form_submissions_with_distinct_loa_readings": 1,
+          "distinguishing_submission_equipment_type": "MOTOR - AC-BT - STANDARD",
+          "distinguishing_submission_status": "em_an_lise",
+          "distinguishing_submission_usage": "Conferência do significado das perguntas. A emissão requer um envio aprovado na rota Ex-D - Norma.",
+          "question_definitions_matched_between_bubble_live_and_em": 5,
+          "exact_answer_values_tags_and_label_snapshots_matched_between_bubble_live_and_em": 5,
+          "joint_length_and_initial_reading_corroborated_by_same_submission_la_side": true,
+          "layout_rows": [
+            { "field": "loa_ft_j", "row": "Comprimento da junta (mm)", "source_question_index": 46, "source_tag": "{{loa_ft_i}}" },
+            { "field": "loa_ft", "row": "Medição inicial (mm)", "source_question_index": 45, "source_tag": "{{loa_ft_j_i}}" }
+          ],
+          "source_questions_changed": false,
+          "revised_draft_bindings_changed": 2,
+          "revised_draft_word_bindings_verified": 120,
+          "revised_draft_sha256": "286bf6e7e758194f415fb12bb17a0cf7fee072c25b55c9560ae0d05e1c8285ff",
+          "isolated_fixture_pdf_pages": 5,
+          "isolated_fixture_rows_verified_by_pdf_position": 2,
+          "isolated_fixture_changed_page_visually_reviewed": true,
+          "blocked_without_approved_occurrence": true,
+          "real_submissions_pending_review_on_correct_route": 2,
+          "real_approved_occurrences_on_correct_route": 0,
+          "reviewed_draft_uploaded_to_editor": false,
+          "published": false,
+          "engineering_accepted": false
+        },
         "editor_review": {
           "model_id": "091bdaa3-6038-5806-96ad-9af40e7ba978",
           "revision": 1,
@@ -1977,7 +2007,7 @@
           "issued": false,
           "engineering_accepted": false
         },
-        "status": "editor_draft_pending_exact_measurement_and_real_approval"
+        "status": "review_draft_pending_approved_ex_d_norma_occurrence"
       }
     },
     {
