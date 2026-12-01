@@ -1008,7 +1008,7 @@
         "templates_docx/Ficha de delineamento 1.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "editor_draft_pending_ex_protection_and_complete_sample",
+      "disposition": "review_candidate_verified_pending_order_client_confirmation",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 108,
         "confirmed_scope": {
@@ -1025,8 +1025,8 @@
           { "row": 25, "original_tag": "mecanica_item25_descrição", "confirmed_question_tag_for_material_code": "m_i25_c" }
         ],
         "confirmed_header_bindings": ["cliente", "fabricante", "modelo", "rotacao", "grau_ip", "potencia_kw", "tensao_v"],
-        "pending_header_field": "Classificação Ex / Tipo de proteção",
-        "ex_protection_review": "A pergunta localizada na Placa de identificação registra classificação de área Standard ou Ex. A confirmação do tipo de proteção exigido no Word segue pendente e a OS usada não tem resposta aprovada para essa pergunta.",
+        "initial_review_pending_header_field": "Classificação Ex / Tipo de proteção",
+        "initial_ex_protection_review": "A pergunta localizada na Placa de identificação registra a classificação. A primeira amostra não tinha resposta aprovada para essa pergunta.",
         "manual_rows_preserved": { "electrical_items": 20, "rewinding_items": 11, "electrical_services": 8 },
         "review_draft": {
           "model_id": "78721075-3033-5672-aa6f-02835c067fdf",
@@ -1046,7 +1046,40 @@
           "issued": false,
           "engineering_accepted": false
         },
-        "status": "editor_draft_pending_ex_protection_and_complete_sample"
+        "same_order_nameplate_review": {
+          "date": "2026-12-01",
+          "workshop": "BMA",
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "standard_mechanical_approved_occurrences_checked": 4,
+          "primary_equipment_compared_with_exact_bubble_record_and_revision": 4,
+          "primary_equipment_records_with_rpm_ip_and_voltage_in_structured_inventory": 0,
+          "approved_occurrences_in_selected_os": 2,
+          "form_versions": { "delineamento_mecanico": 1, "placa_de_identificacao": 1 },
+          "mechanical_answers_printed": 23,
+          "nameplate_answer_links": { "classificacao_ex": "classification", "grau_ip": "protection_index", "rotacao": "rotation", "tensao_v": "voltage" },
+          "classification_source_text": "N/A",
+          "nameplate_values_and_units_verified_in_preview": true,
+          "either_form_without_approval_blocks_official_issue": true,
+          "unresolved_required_fields": ["cliente"],
+          "client_source_check": {
+            "project_client_missing_in_live_rm_and_em": true,
+            "explicit_client_in_same_order_active_allocations": 0,
+            "legacy_receipt_number_and_attachment_match_em": true,
+            "receipt_image_verified_in_private_archive": true,
+            "tax_document_identifies_sender_for_repair": true,
+            "workshop_directory_trade_name_candidates": 1,
+            "exact_client_registration_identifier_confirmed": false
+          },
+          "source_fingerprint": "aa6bed78c01c73b29a18187325d057adaa43c67de7b5ffc4325b645b3ad5beb7",
+          "candidate_sha256": "1adfef96cb82ec80d25ca86b757a731aaca0a6bcf588b2e1d23c541d60cfa50c",
+          "preview_pages": 4,
+          "preview_pdf_sha256": "43ca6a826f0c634c7330594100e307c5bdda40c48414b861b2d8a840236dc564",
+          "production_draft_revision": 1,
+          "published": false,
+          "issued": false,
+          "engineering_accepted": false
+        },
+        "status": "review_candidate_verified_pending_order_client_confirmation"
       }
     },
     {
