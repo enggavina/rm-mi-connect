@@ -4023,6 +4023,93 @@
     "shared_source_accounting": "Os dois certificados usam os mesmos onze envios. A peritagem piloto tem um envio histórico aprovado de uma rota anterior.",
     "approval_or_project_data_changed": false
   },
+  "bma_published_real_report_preflight": {
+    "date": "2026-12-01",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "workshop": "BMA",
+    "railway_deployment": "9a8f9cc1-59ea-46ee-8e98-225cb771621a",
+    "local_report_rendering_source_matches_production_commit": true,
+    "production_data_read_only": true,
+    "published_models_in_scope": 12,
+    "published_models_with_verified_real_previews": 11,
+    "form_models_with_verified_real_previews": 7,
+    "gallery_models_with_verified_real_previews": 4,
+    "model_order_pairs_checked_for_published_form_models": 48,
+    "model_order_pairs_rejected_for_required_fields": 5,
+    "selected_photo_placements_validated": 49,
+    "distinct_private_originals_verified_by_sha256": 42,
+    "form_model_results": [
+      {
+        "title": "Ficha de Delineamento (elétrica e rebobinamento)",
+        "candidate_orders": 3, "orders_without_blocking_fields": 1,
+        "required_fields_blocking_other_orders": ["numero_projeto"],
+        "preview_pages": 3, "pdf_sha256": "5c690614cc9e3620fe5f7ad45e1c337f5b9119374c1c1d75df06c347b8f5f4e6"
+      },
+      {
+        "title": "Ficha de Delineamento (mecânica)",
+        "candidate_orders": 4, "orders_without_blocking_fields": 2,
+        "required_fields_blocking_other_orders": ["numero_projeto"],
+        "preview_pages": 2, "pdf_sha256": "531b2a2a9b4b85e9f949fc4769e293b42a874f25de118835ad9bd83460ad4d65"
+      },
+      {
+        "title": "Inspeção elétrica inicial em motores Ex-d",
+        "candidate_orders": 1, "orders_without_blocking_fields": 1,
+        "preview_pages": 1, "pdf_sha256": "dbed3a0b0ff2a3910a8f3379653d3bdd0b0e385929db65ad1a9e86dce943312c"
+      },
+      {
+        "title": "Inspeção Run Out - Peritagem Mecânica",
+        "candidate_orders": 2, "orders_without_blocking_fields": 2,
+        "preview_pages": 1, "pdf_sha256": "5a46896c9d061bcf9d1b645ad0d4282eee0adab0e2ccadbe5b062b7a68c3bf45"
+      },
+      {
+        "title": "Placa de Identificação",
+        "candidate_orders": 2, "orders_without_blocking_fields": 1,
+        "required_fields_blocking_other_orders": ["client"],
+        "number_field_in_legacy_layout_is_optional_and_blank_in_selected_preview": true,
+        "current_order_preserved_in_scope_and_exact_occurrence": true,
+        "current_order_number_visible_in_preview_pdf": false,
+        "preview_pages": 1, "pdf_sha256": "d2992c2ea344ce6c2e82eb97cacbc54160eab02e0fee5ce325ecbe1e5c3bc64e"
+      },
+      {
+        "title": "Reparo em motores Ex",
+        "candidate_orders": 0, "orders_without_blocking_fields": 0,
+        "pending_form_reviews_in_assigned_scope": 2
+      },
+      {
+        "title": "Teste elétrico final AC-BT",
+        "candidate_orders": 18, "orders_without_blocking_fields": 18,
+        "preview_pages": 5, "pdf_sha256": "c713ade1c303d78cc94fbbd1df8f43ed97030c93b454225118f40e9b965c1e3d"
+      },
+      {
+        "title": "Testes elétricos finais para motores AC-BT V6",
+        "candidate_orders": 18, "orders_without_blocking_fields": 18,
+        "preview_pages": 12, "pdf_sha256": "cda5d5ffa7a9a9e5d2956058eb2a7fd5f8371a694369b3d344aa672961bed8e9"
+      }
+    ],
+    "gallery_model_results": [
+      {
+        "title": "Anexo fotográfico AC-BT Ex-D WEG", "selected": 19, "unselected": 61,
+        "published_legacy_order_used": true, "preview_pages": 5,
+        "pdf_sha256": "3414a7fce9d25930c79bf7cfe5f3db9f985cd1e1ba2adfd8d2874ebeff554708"
+      },
+      {
+        "title": "Anexo fotográfico MI estruturado", "selected": 16, "unselected": 129,
+        "published_legacy_order_used": true, "preview_pages": 4,
+        "pdf_sha256": "bdf3d1df219745b42707d02d1d5d1941f192bfb5585d54146af645cc75515a1e"
+      },
+      {
+        "title": "Anexo fotográfico moderno", "selected": 7, "unselected": 119, "preview_pages": 2,
+        "pdf_sha256": "b264c8c84f2c8ab6229e801c78d029d88f254c39cfac8a09b98f2d3cb1b67947"
+      },
+      {
+        "title": "Anexo fotográfico padrão", "selected": 7, "unselected": 119, "preview_pages": 2,
+        "pdf_sha256": "0fbec4f3a4e48c84179a89947d82943e7630622b77336543d0bcc31feb4cee3b"
+      }
+    ],
+    "session_valid_for_bma_issuance_at_check": 0,
+    "officially_issued": 0,
+    "engineering_accepted": 0
+  },
   "report_occurrence_history_release": {
     "date": "2026-12-01",
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
