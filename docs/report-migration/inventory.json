@@ -4107,6 +4107,66 @@
     },
     "status": "published_bma_standard_waiting_for_official_issue_and_engineering_acceptance"
   },
+  "bma_final_acbt_additional_type_source_recovery": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "source": "Bubble Live em somente leitura",
+    "cell": "Testes Finais",
+    "form": "Testes Elétricos Finais Para Motores AC-BT",
+    "form_version": 1,
+    "published_models_with_current_standard_assignment_checked": 3,
+    "approved_occurrences_on_other_current_types": 13,
+    "occurrences_with_zero_existing_answers_before_recovery": 5,
+    "recovered_occurrences_by_equipment_type": {
+      "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t": 1,
+      "MOTOR - AC-BT - EX-D - NORMA": 1,
+      "MOTOR - AC-BT - EX-DE - NORMA": 2,
+      "MOTOR FAST - AC-BT - STANDARD": 1
+    },
+    "legacy_attachments_found_for_other_approved_routes": {
+      "project_scoped_rows_reviewed": 3,
+      "pdfs_visually_reviewed": 2,
+      "instrument_surge_test_pdfs": 2,
+      "initial_electrical_test_word_outputs": 1,
+      "final_technical_legacy_report_layouts_for_these_routes_confirmed": 0
+    },
+    "answer_recovery": {
+      "restored_answers": 682,
+      "answers_per_occurrence": [136, 136, 136, 136, 138],
+      "exact_bubble_project_form_and_occurrence_revision_matches": 5,
+      "exact_question_tag_and_answer_type_matches": 682,
+      "exact_units_or_absent_answer_unit": 672,
+      "answers_with_preserved_historical_heater_unit": 10,
+      "historical_heater_fields": ["tef_ra1_rohm", "tef_ra2_rohm"],
+      "historical_heater_unit_rule": "As dez respostas registram N/A e conservam Ω, como no Bubble. As perguntas atuais registram kΩ. Não houve conversão.",
+      "deleted_answer_question_or_occurrence_references": 0,
+      "conflicts_with_existing_answers": 0,
+      "approved_occurrence_hashes_preserved": 5,
+      "bubble_outbox_events_created": 0,
+      "transaction_rehearsal_rolled_back_and_verified": true,
+      "separate_production_read_matches_exact_source": 682,
+      "source_payload_sha256": "5c206b99fc59c69dd76ed32aa16c5b5282fdaf06941d0569630ee1b84d8e85be",
+      "recovery_script_sha256": "a20855827a9d755729e732b6a85202179b920eca379db8be353057a37ab6c995"
+    },
+    "private_previews_using_published_versions_and_exact_approved_occurrences": {
+      "official_issuances": 0,
+      "previews": 15,
+      "visually_sampled_previews": 3,
+      "previews_passing_existing_binding_checks": 11,
+      "previews_blocked_at_ia_ip_table": 4,
+      "missing_required_quantities_per_blocked_ia_ip_table": 4,
+      "total_ia_ip_required_fields_in_each_case": 5,
+      "orders_with_confirmed_manufacturer_model_serial_voltage_or_power_from_primary_equipment": 0,
+      "orders_with_approved_nameplate_form_occurrence": 0,
+      "orders_with_available_nameplate_photo_metadata_in_gallery": 0,
+      "additional_equipment_assignments_applied": 0,
+      "interpretation": "As prévias técnicas usaram os vínculos dos PDFs publicados e o envio aprovado escolhido. A atribuição das variantes aos outros tipos, a emissão no portal, o download privado e o aceite continuam pendentes."
+    },
+    "supabase_project": "oficina-em-mi-off",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "portal_health_http": 200,
+    "production_bubble_outbound_bridge_enabled": false
+  },
   "report_table_calculations_release": {
     "date": "2026-11-30",
     "web_commit": "561e05beb8a3f6c6c341275296d360b259fc0374",
