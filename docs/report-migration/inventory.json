@@ -4772,6 +4772,74 @@
     ],
     "interpretation": "A distribuição comprova quais arquivos o instalador oferecia. O registro de geração ou o documento vinculado é necessário para comprovar uso e origem do modelo. A identidade dos dois originais e o total operacional definitivo seguem pendentes."
   },
+  "pilot_run_out_comparison_draft_and_photo_recovery": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "equipment_type": "MOTOR -  AC-BT - EX-D WEG",
+    "os": "2026-06-17019",
+    "editor": "https://em-web-production.up.railway.app/modelos-relatorio/922d3aac-6a05-5932-b703-e53f192155ad",
+    "draft_revision": 1,
+    "blueprint_sha256": "3f8c4b98baac31b8d8af287bca60efa0e67f784fde7734e39de155fd7ef1be1d",
+    "production_draft_receipt_verified": true,
+    "import_rehearsal_rolled_back": true,
+    "exact_gallery_records_matched_against_bubble_live": 2,
+    "legacy_gallery_record_revisions_matched": 2,
+    "before": {
+      "cell": "Peritagem Mecânica",
+      "legacy_attachments": 1,
+      "location_confirmed_by_indicator_on_shaft_and_visible_os_marker": true,
+      "restored_as_primary_source_in_existing_em_photo_row": true,
+      "private_archive_original_byte_size": 1662586,
+      "private_archive_sha256": "0c1c06616bd64bc332fa0d41abde610c3e500d49435c08f3939979d6ceebb4df",
+      "verified_private_archive_download": true,
+      "anonymous_archive_http": 400,
+      "photo_metadata_and_legacy_attachment_list_preserved": true,
+      "private_archive_source_returned_by_existing_report_media_resolver": true
+    },
+    "after": {
+      "cell": "Balanceamento",
+      "primary_files": 0,
+      "legacy_attachments": 0,
+      "pending": "Foto e leitura de Run Out após a intervenção na mesma OS."
+    },
+    "annex_selection": {
+      "photos_retained": 19,
+      "entire_selected_photo_rows_hash_preserved": true
+    },
+    "project_and_form_responses_hashes_preserved": true,
+    "bubble_outbound_events": 0,
+    "preview": {
+      "pages": 1,
+      "photos_in_before_column": 1,
+      "photos_in_after_column": 0,
+      "required_source_blocks_issue": true,
+      "sha256": "3d459219d1d6e537ea7695384cab60e25949c86c47842a33678f0caf92669265"
+    },
+    "publish_and_assignment_count_for_comparison": 0,
+    "official_issues_for_comparison": 0,
+    "accepted_by_engineering": false,
+    "health_http": 200,
+    "anonymous_editor_http": 307,
+    "anonymous_catalog_api_http": 401,
+    "pilot_models_present_in_editor": 3,
+    "pilot_models_expected": 3,
+    "pilot_models_published": 1,
+    "pilot_models_accepted_by_engineering": 0,
+    "library_reconstructed_layouts": 22,
+    "separately_requested_pilot_layouts": 1,
+    "combined_known_layouts": 23,
+    "combined_known_layouts_in_editor": 23,
+    "combined_published_and_assigned_layouts": 11,
+    "combined_models_officially_issued": 0,
+    "combined_models_accepted_by_engineering": 0,
+    "legacy_workshop_scope_read_only": {
+      "workshops_checked": 3,
+      "legacy_projects_by_workshop": { "BMA": 576, "BRJ": 0, "BBH": 0 },
+      "active_legacy_forms_by_workshop": { "BMA": 60, "BRJ": 0, "BBH": 0 },
+      "approved_legacy_form_submissions_by_workshop": { "BMA": 63, "BRJ": 0, "BBH": 0 }
+    },
+    "operational_legacy_total_confirmed": false
+  },
   "legacy_review_drafts_release": {
     "date": "2026-12-01",
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
