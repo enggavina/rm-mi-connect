@@ -4023,6 +4023,51 @@
     "shared_source_accounting": "Os dois certificados usam os mesmos onze envios. A peritagem piloto tem um envio histórico aprovado de uma rota anterior.",
     "approval_or_project_data_changed": false
   },
+  "report_occurrence_history_release": {
+    "date": "2026-12-01",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "commit": "179f592f38c57e1b0e9184010d8d65008f599d6f",
+    "railway_deployment": "9a8f9cc1-59ea-46ee-8e98-225cb771621a",
+    "railway_status": "SUCCESS",
+    "supabase_migration": "160_rm_report_occurrence_history.sql",
+    "supabase_migration_sha256": "76c62ca21dc8decaff1364242896f4288960ea1483aeac5adcc001e53fb42ee9",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46578362126",
+    "web_tests_passed_in_ci": 785,
+    "local_focused_report_tests_passed": 24,
+    "isolated_postgres": {
+      "two_successful_revisions_using_distinct_form_occurrences": 2,
+      "os_history_contains_both_revisions_and_dossier": true,
+      "exact_occurrence_history_and_cursor": true,
+      "retry_for_other_occurrence_denied": true,
+      "another_project_another_workshop_and_missing_form_permission_denied": true,
+      "previous_private_pdf_path_hash_sources_and_dossier_selection_preserved": true
+    },
+    "production": {
+      "schema_rehearsal_rolled_back": true,
+      "existing_rpc_identity_and_permissions_preserved": true,
+      "projects_checked": 592,
+      "form_records_checked": 1222,
+      "documents_checked": 17,
+      "business_records_changed_by_migration": 0,
+      "portal_health_http": 200,
+      "anonymous_filtered_history_catalog_sources_and_pdf_http": 401,
+      "bubble_outbound_bridge_enabled": false,
+      "valid_sessions_for_bma_profiles_with_issuing_role": 0
+    },
+    "catalog_progress": {
+      "inventory_reviewed": 89,
+      "inventory_total": 89,
+      "confirmed_word_originals": 16,
+      "bubble_catalog_total": 18,
+      "known_layouts": 23,
+      "layouts_in_editor": 23,
+      "published_and_assigned": 12,
+      "published_with_real_order_candidates": 11,
+      "officially_issued": 0,
+      "engineering_accepted": 0,
+      "pilot": { "expected": 3, "published": 1, "officially_issued": 0, "engineering_accepted": 0 }
+    }
+  },
   "required_report_project_values_release": {
     "date": "2026-12-01",
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
