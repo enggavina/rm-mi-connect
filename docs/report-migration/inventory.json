@@ -1500,6 +1500,19 @@
         "additional_links_recovered_from_spaces": 11,
         "remaining_word_cells_without_source": 24,
         "remaining_word_rows_without_source": ["Itens elétricos 16 a 20", "Rebobinamento, item 11"],
+        "legacy_output_row_comparison": {
+          "local_original_sha256": "0b13a9ba2f58723dd2f88986610c872ac0db86bc3c9d751f8418cb1fd555df64",
+          "distinct_historical_orders": 2,
+          "word_outputs_sha256": [
+            "aaedc5bd30ac5359fab8c986741103fd652f272e06932f3aac36306df04619e8",
+            "dae730772e9915efc39e26c272be3b71ed1adb31f30ac0dd4eaa9b5705cc62ba"
+          ],
+          "fixed_paragraphs_verified_per_output": 61,
+          "equivalent_open_cells_in_local_and_bubble_originals": 24,
+          "open_cells_blank_in_each_historical_word_output": 24,
+          "other_material_cells_populated_per_output": [7, 85],
+          "interpretation": "Preservar as seis linhas no leiaute. As duas amostras históricas não fornecem fontes para preencher as linhas. O número do projeto e os campos de autoria ainda precisam ser confirmados na ocorrência usada no EM."
+        },
         "approval_metadata_without_confirmed_source": ["delin_approved_by", "delin_tested_by", "delin_verified_by", "tested_date"],
         "equipment_types_explicitly_linked_to_cell_and_form_in_bma": 7,
         "standard_acbt_motor_explicitly_linked": true,
@@ -2891,6 +2904,183 @@
         "Identificação e assinatura do certificado"
       ],
       "iso_21940_11_rotor_type_and_plane_scope": "https://www.iso.org/standard/54074.html"
+    }
+  },
+  "comparison_photo_integrity_release": {
+    "date": "2026-11-30",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "web_commit": "2b3e63d62fc02371a71dd436ae1f50d4274b1247",
+    "railway_deployment": "0af4dfd9-43f2-4f08-9d9e-bf0d9d985c0a",
+    "railway_status": "SUCCESS",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46546574165",
+    "checks": {
+      "health_http": 200,
+      "anonymous_catalog_http": 401,
+      "anonymous_pdf_http": 401,
+      "focused_pdf_and_sources_tests_passed": 18,
+      "local_typecheck_passed": true,
+      "postgres_schema_change_required": false
+    },
+    "comparison_validation": {
+      "matching_stages_and_title_required": true,
+      "more_than_one_photo_on_either_side_requires_resolution": true,
+      "identical_original_or_rendered_sha256_not_accepted_as_a_pair": true,
+      "confirmed_rows_remain_in_preview": true,
+      "excluded_photos_are_absent_from_pdf_and_receipt": true,
+      "required_pair_issue_blocks_emission": true,
+      "optional_pair_issue_warns_and_omits_invalid_pair": true
+    },
+    "gallery_pair_consistency_read_only": {
+      "read_only": true,
+      "acbt_projects": 404,
+      "partial_final_pair_groups": 17,
+      "partial_final_pair_ambiguous_groups": 0,
+      "partial_final_pair_same_source_content_groups": 0,
+      "partial_final_pair_exact_unique_distinct_hash_groups": 17,
+      "partial_final_pair_same_source_content_and_unique_number_of_records": 0
+    },
+    "real_technical_pair_preview": {
+      "workshop": "BMA",
+      "equipment_type": "MOTOR - AC-BT - STANDARD",
+      "same_order_photos": 2,
+      "marked_photos": 2,
+      "archived_source_hashes_verified": 2,
+      "original_hashes_distinct": true,
+      "stages": [
+        "Ensaio Parcial",
+        "Testes Finais"
+      ],
+      "caption_and_sources_verified": true,
+      "sha256": "b72f568b69f228705d601b0d1333aec86f3d5d57a39b9ce55e5a4eb073e48025",
+      "pilot_order": false,
+      "physical_post_repair_evidence_for_pilot": false,
+      "issued": false,
+      "engineering_accepted": false,
+      "distinct_photo_placements_in_local_pdf": 2
+    },
+    "pilot": {
+      "os": "2026-06-17019",
+      "photos_with_verified_archives_and_identified_stages": 53,
+      "complete_pair_with_distinct_originals_and_equal_title": 0,
+      "form_answers_with_before_after_pair": 0,
+      "pending": "Foto e medição após a recuperação na mesma junta ou registro correspondente do Run Out na OS piloto."
+    },
+    "published_bma_model_source_check": {
+      "models": [
+        {
+          "type": "MOTOR -  AC-BT - EX-D WEG",
+          "title": "Anexo fotográfico AC-BT Ex-D WEG",
+          "gallery": {
+            "projects_with_marked": 3,
+            "projects_all_selected_in_private_archive": 2
+          },
+          "form_links": null,
+          "assigned_orders": 17,
+          "published_version": 1
+        },
+        {
+          "type": "MOTOR - AC-BT - EX-D - NORMA",
+          "title": "Anexo fotográfico MI estruturado",
+          "gallery": {
+            "projects_with_marked": 3,
+            "projects_all_selected_in_private_archive": 3
+          },
+          "form_links": null,
+          "assigned_orders": 19,
+          "published_version": 1
+        },
+        {
+          "type": "MOTOR - AC-BT - STANDARD",
+          "title": "Anexo fotográfico moderno",
+          "gallery": {
+            "projects_with_marked": 34,
+            "projects_all_selected_in_private_archive": 17
+          },
+          "form_links": null,
+          "assigned_orders": 279,
+          "published_version": 1
+        },
+        {
+          "type": "MOTOR -  AC-BT - EX-D WEG",
+          "title": "Inspeção elétrica inicial em motores Ex-d",
+          "gallery": null,
+          "form_links": {
+            "approved": 1,
+            "submissions": 7,
+            "mapped_pairs": 1,
+            "awaiting_review": 6,
+            "configured_pairs": 1,
+            "projects_with_approved": 1
+          },
+          "assigned_orders": 17,
+          "published_version": 1
+        },
+        {
+          "type": "MOTOR - AC-BT - STANDARD",
+          "title": "Inspeção Run Out - Peritagem Mecânica",
+          "gallery": null,
+          "form_links": {
+            "approved": 2,
+            "submissions": 61,
+            "mapped_pairs": 1,
+            "awaiting_review": 59,
+            "configured_pairs": 1,
+            "projects_with_approved": 2
+          },
+          "assigned_orders": 279,
+          "published_version": 1
+        },
+        {
+          "type": "MOTOR -  AC-BT - EX-D WEG",
+          "title": "Reparo em motores Ex",
+          "gallery": null,
+          "form_links": {
+            "approved": 0,
+            "submissions": 2,
+            "mapped_pairs": 1,
+            "awaiting_review": 2,
+            "configured_pairs": 1,
+            "projects_with_approved": 0
+          },
+          "assigned_orders": 17,
+          "published_version": 1
+        }
+      ],
+      "read_only": true,
+      "models_with_an_archived_gallery_or_approved_form_occurrence": 5,
+      "models_published_and_assigned": 6
+    },
+    "production_session_check": {
+      "read_only": true,
+      "bma_issued_reports": 0,
+      "configured_identity_bindings": 1,
+      "bma_queued_or_running_reports": 0,
+      "active_admin_identity_bindings": 1,
+      "valid_em_sessions_for_bma_admin": 0
+    },
+    "catalog_progress": {
+      "inventory_items": {
+        "reviewed": 89,
+        "total": 89
+      },
+      "bubble_word_originals": {
+        "confirmed": 16,
+        "total": 18
+      },
+      "catalog_total": 24,
+      "unrelated_entries": 2,
+      "reconstructed": 22,
+      "published_and_assigned": 6,
+      "review_drafts": 16,
+      "successful_official_issues": 0,
+      "engineering_accepted": 0,
+      "operational_model_count_confirmed": false,
+      "pilot": {
+        "expected": 3,
+        "published": 1,
+        "officially_issued": 0,
+        "engineering_accepted": 0
+      }
     }
   },
   "bma_report_account_selection_release": {
