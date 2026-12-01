@@ -39,8 +39,8 @@ function reportAccess(access: Awaited<ReturnType<typeof readSsoWebAccessByHash>>
 }
 
 function html(content: string, port?: number) {
-  return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Conectar Codex ao EM</title><main><h1>Conectar Codex ao EM</h1>${content}</main></html>`, {
-    headers: { ...mcpHeaders, 'Content-Type': 'text/html; charset=utf-8',
+  return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="referrer" content="same-origin"><title>Conectar Codex ao EM</title><main><h1>Conectar Codex ao EM</h1>${content}</main></html>`, {
+    headers: { ...mcpHeaders, 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'same-origin',
       'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         + (port ? ` http://127.0.0.1:${port}` : '') },
   });
@@ -49,6 +49,9 @@ function html(content: string, port?: number) {
 export async function pairPage(request: Request) {
   const config = corporateSettings();
   if (!config) throw reject();
+  if (request.method === 'POST' && !fixedOriginPost(request, config.publicOrigin)) {
+    throw new ReportCatalogError(403, 'Origem não autorizada.');
+  }
   const parameters = new URL(request.url).searchParams;
   if (parameters.size !== 3) throw new ReportCatalogError(400, 'Pedido de conexão inválido.');
   const parsed = pairParameters.safeParse(Object.fromEntries(parameters));
@@ -64,7 +67,6 @@ export async function pairPage(request: Request) {
       + `<form method="post" action="/api/reports/mcp?challenge=${challenge}&amp;state=${state}&amp;port=${port}">`
       + '<button type="submit">Autorizar relatórios no Codex</button></form>', port);
   }
-  if (!fixedOriginPost(request, config.publicOrigin)) throw new ReportCatalogError(403, 'Origem não autorizada.');
   const context = await readSsoWorkshopContext(user.sso);
   const code = opaqueToken();
   const expires = Date.now() + 90_000;

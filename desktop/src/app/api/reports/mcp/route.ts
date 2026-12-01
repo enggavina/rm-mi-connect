@@ -17,12 +17,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     requireMcpEnabled();
-    const query = new URL(request.url).search;
-    if (query === '?exchange') {
+    const parameters = new URL(request.url).searchParams;
+    if (parameters.size === 1 && parameters.get('exchange') === '') {
       if (request.headers.has('origin')) throw new ReportCatalogError(403, 'Origem não autorizada.');
       return Response.json(await exchangeMcpGrant(await mcpBody(request, 2048)), { headers: mcpHeaders });
     }
-    if (query) return await pairPage(request);
+    if (parameters.size) return await pairPage(request);
     const session = await readMcpAccess(request);
     const result = await reportMcpCommand(session, await mcpBody(request, reportMcpBodyLimit), request.signal);
     return result instanceof Response ? result : Response.json(result, { headers: mcpHeaders });
