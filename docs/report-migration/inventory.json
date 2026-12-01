@@ -1522,7 +1522,7 @@
           "matched_new_rotor_identification_from_other_forms_on_target_orders": 0,
           "pending": "Validar com a Engenharia como exibir Dados do novo rotor quando a substituição não ocorreu, indicar a fonte quando ocorreu e aprovar um envio na rota correta."
         },
-        "approved_occurrence_missing_from_em": {
+        "restored_approved_electrical_inspection_occurrence": {
           "date": "2026-12-01",
           "workshop": "BMA",
           "order": "2025-09-14894",
@@ -1537,7 +1537,31 @@
           "needs_replacement_answer": "Não",
           "actual_replacement_answer_found": false,
           "new_rotor_data_found": false,
-          "em_restore_applied": false,
+          "em_restore_applied": true,
+          "restored_approved_occurrences": 1,
+          "restored_legacy_answer_snapshots": 47,
+          "snapshots_with_original_question_link": 17,
+          "snapshots_without_original_question_link_preserved": 30,
+          "blank_snapshots_preserved": 29,
+          "historical_answer_type_preserved_after_question_type_change": 1,
+          "date_answer_preserved": 1,
+          "form_fields_with_values_on_this_occurrence": 17,
+          "form_fields_bound_to_questions_in_draft": 34,
+          "approved_bubble_parent_and_answer_values_rechecked_before_apply": true,
+          "legacy_approval_status_preserved_without_new_reviewer_attribution": true,
+          "project_row_digest_unchanged": true,
+          "rehearsal_rolled_back": true,
+          "restoration_verified_in_separate_transaction": true,
+          "outbound_events_created": 0,
+          "remaining_missing_in_the_37_scoped_candidates": 34,
+          "supabase_project": "oficina-em-mi-off",
+          "supabase_schema": 167,
+          "railway_health_http": 200,
+          "editor_revision": 1,
+          "published": false,
+          "officially_issued": false,
+          "restoration_script_sha256": "690be26deee482c16572db20aada24ff2611fa3214a8195f8ddb64195667b10f",
+          "restoration_source_sha256": "552e6f9df904f7c6cf7174a33fa04519dedd36e167c6fe7d95e6d6d06c66ad90",
           "pending": "Confirmar se houve substituição na OS 2025-09-14894 e obter a identificação do novo rotor quando houver. A Engenharia deve validar a apresentação do campo quando a substituição não ocorreu."
         },
         "editor_review": {
@@ -3522,6 +3546,34 @@
     "interpretation": "Só a igualdade do arquivo comprova o mesmo original. O catálogo Bubble orienta a migração dos originais confirmados. Versões de mesmo assunto podem mudar fontes e critérios. A contagem de uso operacional depende da seleção real do legado."
   },
   "operational_model_count": null,
+  "historical_use_evidence_by_em_destination": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "method": "Cruzamento de saídas legadas verificadas com o original ou a estrutura do leiaute e com o ID e a versão atribuída no catálogo de produção. Cada destino aparece uma vez. O mesmo dossiê pode conter seções de modelos diferentes.",
+    "scope": "Treze destinos têm evidência de geração histórica. O uso atual de cada variante e o total operacional exigem evidência de seleção ou confirmação da Engenharia.",
+    "known_em_layouts": 28,
+    "destinations_with_historical_output_evidence": 13,
+    "published_and_assigned_among_those_destinations": 9,
+    "current_real_previews_verified_among_published": 9,
+    "drafts_among_those_destinations": 4,
+    "officially_issued_and_homologated_among_those_destinations": 0,
+    "operational_model_total_confirmed": false,
+    "destinations": [
+      { "em_model_id": "becd99e4-8beb-520b-b050-c183f7d27f31", "published_version": 1, "legacy_source": "ELÉTRICA Ex D inicial.docx", "evidence": "Uma saída Word local com sete rótulos fixos, a mesma estrutura de tabelas e imagem em comum. O original local tem o mesmo SHA-256 do anexo Bubble Live." },
+      { "em_model_id": "776fa9d5-78d6-5553-84f9-958e7e7f1d7f", "published_version": 1, "legacy_source": "Teste Eletrico Inicial AC-BT V4.docx", "evidence": "Duas saídas Word locais com 162 rótulos fixos, a mesma estrutura de tabelas e duas imagens em comum. O original local tem o mesmo SHA-256 do anexo Bubble Live." },
+      { "em_model_id": "56ae2e28-7220-5d50-8d84-a3cefeb5af05", "published_version": 1, "legacy_source": "Ficha de delineamento - elétrica.docx", "evidence": "Duas saídas do original local em OS distintas. O modelo EM deriva do Word Bubble da mesma família. As 24 células complementares vazias nas duas saídas têm equivalentes nas duas revisões Word." },
+      { "em_model_id": "13dc6ea1-0b31-5a2c-b3d5-ab645efcba68", "published_version": 2, "legacy_source": "Relatório Inicial.docx", "evidence": "Duas saídas Word locais com 177 rótulos fixos, a mesma estrutura de tabelas e três imagens em comum." },
+      { "em_model_id": "d7711011-cdfd-5bc9-ae36-12810af6c24b", "published_version": 1, "legacy_source": "templates_html/relatorio_fotos_mi_estruturado.html", "evidence": "Cinco PDFs, com 25 páginas contendo blocos de fotos e correspondência de cabeçalho, rodapé e posicionamento com o HTML." },
+      { "em_model_id": "b1172003-deed-5df7-8b17-5025ee73fbcb", "published_version": 1, "legacy_source": "templates_html/relatorio_fotos_moderno.html", "evidence": "Nove PDFs, com 36 páginas contendo blocos de fotos e correspondência de cabeçalho, rodapé e posicionamento com o HTML." },
+      { "em_model_id": "f73331c1-81eb-53ce-a384-f3757dbf17df", "published_version": 1, "legacy_source": "templates_html/relatorio_fotos_padrao.html", "evidence": "Três PDFs, com 20 páginas contendo blocos de fotos e correspondência de cabeçalho, rodapé e posicionamento com o HTML." },
+      { "em_model_id": "1e3a86aa-98cb-59d7-aa79-f6a48c53ebe0", "published_version": null, "legacy_source": "templates_docx/2 - ESCOPO/REBOBINAMENTO-PT-EN.docx", "evidence": "Três dossiês com 18 trechos exclusivos recorrentes do escopo.", "remaining": "Placa e delineamento elétrico aprovados, classificação do equipamento e marca do cliente na OS 2026-04-16714." },
+      { "em_model_id": "eb07cd6d-dd65-535a-8fe5-e0a464b598a7", "published_version": null, "legacy_source": "templates_docx/2 - ESCOPO/REJUVENESCIMENTO-PT-EN.docx", "evidence": "Oito trechos exclusivos no dossiê 9962ee61aaaf1a6dbb35877b5c50956fe5448ced553458f83a21cdcf884c7d35.", "remaining": "OS elegível com placa, ensaio final e decisão de etapa aprovados e fontes confirmadas para inspeção inicial, rotor e marca quando aplicáveis." },
+      { "em_model_id": "321a36a5-7518-5dc3-8e38-20becb1b578f", "published_version": 1, "legacy_source": "templates_docx/3 - FM/1 - Teste Eletrico Final AC-BT V6.docx", "evidence": "Página 28 do dossiê 3c4a631788715ef3b787d31cc28e8d35d64f47ca5ecab1b431dbea63f0074060 com os grupos ampliados de terminais do V6 padrão." },
+      { "em_model_id": "ba9c1c60-ee52-5e6d-85e3-14d13b500e11", "published_version": 1, "legacy_source": "templates_docx/3 - FM/1 - [IA-IP] Teste Eletrico Final AC-BT V6.docx", "evidence": "Página 25 do dossiê 9962ee61aaaf1a6dbb35877b5c50956fe5448ced553458f83a21cdcf884c7d35 com subtítulo bilíngue e grade IA-IP de 30 s, 60 s e 10 min." },
+      { "em_model_id": "e53831a1-e9da-53ed-a303-9c7c579eb3fe", "published_version": null, "legacy_source": "templates_docx/3 - FM/Embuchamento de tampas Motor - Gerador.docx", "evidence": "Seções de dois dossiês com a estrutura dimensional do Word. Cinco leituras de uma seção reproduzem o formulário da mesma OS.", "remaining": "Aprovação de Recuperação de Eixo e Tampas em uma OS elegível, incluindo a avaliação do envio da OS 2026-06-17019." },
+      { "em_model_id": "eb7723c2-862b-5fa0-94dd-a3b334bac68d", "published_version": null, "legacy_source": "templates_docx/5 - RM v2/[v2] Balanceamento (Vertical).docx", "evidence": "Cinco PDFs com os 27 rótulos do leiaute vertical v2. O arquivo de nome alternativo com o mesmo SHA-256 aponta para este mesmo destino.", "remaining": "Confirmar critérios, unidades, equipamento e uma ocorrência aprovada. Continua pendente a identidade do original ligado ao cadastro Cetificado de balanceamento 2." }
+    ]
+  },
   "bubble_live_template_dispatch_reconciliation": {
     "date": "2026-12-01",
     "read_only": true,
@@ -3531,9 +3583,9 @@
     "records_with_word_and_google_id": 5,
     "records_with_word_only": 11,
     "records_without_word_or_google_id": 2,
-    "published_and_assigned_in_em_from_the_five_with_both_references": 3,
+    "published_and_assigned_in_em_from_the_five_with_both_references": 4,
     "em_model_destinations_for_google_references": [
-      { "catalogue_title": "Ficha de delineamento", "em_model_id": "78721075-3033-5672-aa6f-02835c067fdf", "status": "draft_pending_order_client" },
+      { "catalogue_title": "Ficha de delineamento", "em_model_id": "78721075-3033-5672-aa6f-02835c067fdf", "status": "published_bma_standard_from_approved_same_order_occurrences" },
       { "catalogue_title": "Inspeção elétrica Inicial ( Ex-d )", "em_model_id": "becd99e4-8beb-520b-b050-c183f7d27f31", "status": "published_bma_ex_d_weg" },
       { "catalogue_title": "Teste elétrico Inicial AC-BT", "em_model_id": "776fa9d5-78d6-5553-84f9-958e7e7f1d7f", "status": "published_bma_exact_pilot_occurrence" },
       { "catalogue_title": "Placa de Identificação", "em_model_id": "07002ae2-d790-5152-8ed1-bb4e58cb3a21", "status": "published_bma_standard" },
@@ -4897,7 +4949,7 @@
       "occurrences_matching_form_cell_and_active_equipment_type": 68,
       "exact_scope_occurrences_missing_before_restoration": 37,
       "restored_occurrences": 2,
-      "exact_scope_occurrences_still_missing_in_em": 35,
+      "exact_scope_occurrences_still_missing_after_nameplate_restoration": 35,
       "restoration_criterion": "Exigir o envio pai e as respostas originais, a mesma OS e o vínculo vigente da célula, do formulário e da versão. A consulta ao Bubble confirmou o estado de aprovação."
     },
     "restoration": {
