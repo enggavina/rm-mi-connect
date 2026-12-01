@@ -1463,6 +1463,14 @@
         "approved_occurrences_with_classified_equipment": 0,
         "approved_occurrences_on_primary_equipment_route": 4,
         "real_preview_review": "Os 68 valores presentes foram reproduzidos. A ocorrência escolhida não tem autor, aprovador ou data de conclusão registrados e o número no formulário difere do número da OS.",
+        "approved_number_recheck": {
+          "approved_occurrences_on_current_route": 4,
+          "with_number_answer": 2,
+          "matching_current_os_exactly": 0,
+          "matching_current_os_after_format_normalization": 2,
+          "matching_another_bma_os": 0,
+          "unlinked_snapshots_without_template_tag": 5
+        },
         "equipment_types_explicitly_linked_to_cell_and_form_in_bma": 8,
         "standard_acbt_motor_explicitly_linked": true,
         "approval_metadata_without_confirmed_source": ["dm_m_approved_by", "dm_m_tested_by", "dm_m_verified_by", "dm_tested_date"],
@@ -1549,6 +1557,14 @@
           "review_date_present": true,
           "completion_date_present": false
         },
+        "approved_number_recheck": {
+          "approved_occurrences_on_current_route": 3,
+          "with_number_answer": 1,
+          "matching_current_os_after_format_normalization": 0,
+          "matching_original_submission_project_number_exactly": 1,
+          "matching_another_bma_os": 0,
+          "unlinked_snapshots_without_template_tag": 5
+        },
         "status": "needs_technical_confirmation"
       }
     },
@@ -1569,7 +1585,7 @@
         "templates_docx/dados de placa geral.docx"
       ],
       "legacy_workspace_names_to_review": [],
-      "disposition": "editor_draft_pending_unit_confirmation",
+      "disposition": "published_and_assigned_in_em_bma_standard_pending_official_issue_and_engineering_acceptance",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 24,
         "candidates": [
@@ -1629,7 +1645,64 @@
           },
           "interpretation": "Ip/In é a razão entre corrente de partida e corrente nominal. As duas placas fotografadas não indicam essa razão e as ocorrências aprovadas têm N/A. A dimensão configurada é amperes. Os valores não aprovados exigem conferência individual da placa ou da ficha do fabricante antes de serem usados como razão."
         },
-        "status": "editor_draft_pending_unit_confirmation"
+        "technical_publication": {
+          "date": "2026-11-30",
+          "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+          "workshop": "BMA",
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "model_id": "07002ae2-d790-5152-8ed1-bb4e58cb3a21",
+          "published_version": 1,
+          "published_draft_revision": 2,
+          "original_draft_revision_archived": 1,
+          "original_import_sha256": "d99f43c9cac24f7bb00da78aea2c98d59151e73d068b9a42e337db98edfd0323",
+          "published_candidate_sha256": "108a783318b0b3b80f21b70a83df5d5a22f3b3dbc9545fd39132ad242b7704d7",
+          "real_review": {
+            "approved_exact_occurrences_reviewed": 2,
+            "occurrences_without_blocking_fields": 1,
+            "fields_in_model": 24,
+            "fields_rendered_in_eligible_preview": 23,
+            "optional_field_without_value": "Número anterior do projeto",
+            "other_occurrence_blocked_by_missing_client": true,
+            "ratio_na_preserved": true,
+            "ambiguous_ampere_values_blocked_in_isolated_test": true,
+            "eligible_preview_sha256": "bb721ad7f42751caaa780c34954c6421a56b0b08552990363f78a90f31480c84"
+          },
+          "production_verification": {
+            "only_assigned_equipment_type_confirmed": true,
+            "reviewed_definition_matches_published_version": true,
+            "original_draft_and_technical_actor_preserved": true,
+            "technical_operation_private_to_database_owner": true,
+            "officially_issued": false,
+            "engineering_accepted": false
+          },
+          "database_release": {
+            "migration": "157_rm_report_reviewed_legacy_publication.sql",
+            "sha256": "1f7f93ab0c04fc393c4ab59c691f460547083236b498e0a8d867b65e07ba2a4b",
+            "commit": "7898172b58d5b54411af9d10b8c4b583a42c46ac",
+            "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46555536872",
+            "isolated_catalog_and_exact_occurrence_regressions_passed": true,
+            "production_rehearsal_rolled_back": true,
+            "production_verification_read_only": true,
+            "railway_deployment": "59da8fcc-b1ba-461b-a0b6-39ca9b4f1f21",
+            "railway_status": "SUCCESS",
+            "portal_health_http": 200,
+            "anonymous_catalog_and_private_pdf_api_http": 401
+          },
+          "catalog_progress": {
+            "inventory_reviewed": 89,
+            "inventory_total": 89,
+            "bubble_word_originals_confirmed": 16,
+            "bubble_catalog_records": 18,
+            "reconstructed": 22,
+            "published_and_assigned": 7,
+            "review_drafts": 15,
+            "officially_issued": 0,
+            "engineering_accepted": 0,
+            "total_operational_count_confirmed": false,
+            "pilot": { "expected": 3, "published": 1, "officially_issued": 0, "engineering_accepted": 0 }
+          }
+        },
+        "status": "published_bma_standard_waiting_for_authorized_issue_and_engineering_acceptance"
       }
     },
     {
