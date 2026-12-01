@@ -152,25 +152,29 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm",
+      "disposition": "source_of_published_em_model",
       "binding_evidence_bma": {
         "form": "Testes Elétricos Finais Para Motores AC-BT",
         "matching_tags": 130,
         "legacy_scalar_fields": 133,
         "approved_records_on_classified_equipment": 23,
-        "status": "needs_technical_confirmation",
-        "field_review": {
+        "status": "published_bma_standard_waiting_for_official_issue_and_engineering_acceptance",
+        "initial_field_review": {
           "source_needed": 3,
           "unique_direct_tag": 115,
           "calculation_or_raw_value_to_review": 15
         },
-        "unresolved_fields": [
+        "initial_unresolved_fields": [
           "equipament_situation",
           "imbalance_02_ohm_1",
           "imbalance_02_ohm_2"
-        ]
+        ],
+        "model_id": "321a36a5-7518-5dc3-8e38-20becb1b578f",
+        "published_version": 1,
+        "assigned_equipment_type": "MOTOR - AC-BT - STANDARD",
+        "publication_evidence": "bma_acbt_final_v6_review.technical_publication"
       },
-      "migration_destination": "retain_until_usage_evidence"
+      "migration_destination": "published_and_assigned_in_em_bma_standard"
     },
     {
       "path": "templates_docx/3 - FM/1 - [IA-IP] Teste Eletrico Final AC-BT V6.docx",
@@ -252,8 +256,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_until_usage_evidence"
+      "disposition": "distinct_layout_variant_usage_unconfirmed",
+      "migration_destination": "retain_confirmed_variant_pending_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/2 - [IA-IP, old] Teste Eletrico Inicial AC-BT V6.docx",
@@ -277,8 +281,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_until_usage_evidence"
+      "disposition": "distinct_layout_variant_usage_unconfirmed",
+      "migration_destination": "retain_confirmed_variant_pending_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/2 - [old] Teste Eletrico Inicial AC-BT V6.docx",
@@ -552,8 +556,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_until_usage_evidence"
+      "disposition": "distinct_layout_variant_usage_unconfirmed",
+      "migration_destination": "retain_confirmed_variant_pending_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/Elétrica AC-BT 10min/Teste Eletrico Inicial AC-BT V6 IA-IP.docx",
@@ -564,8 +568,8 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_until_usage_evidence"
+      "disposition": "distinct_layout_variant_usage_unconfirmed",
+      "migration_destination": "retain_confirmed_variant_pending_usage_evidence"
     },
     {
       "path": "templates_docx/3 - FM/Embuchamento de tampas Motor - Gerador.docx",
@@ -2637,16 +2641,68 @@
     "word_pairs_compared": 1072,
     "method": "SHA-256, texto dos parágrafos, conjunto de expressões e rótulos fixos no corpo Word. A contagem exclui cabeçalhos e rodapés.",
     "counts_by_destination": {
+      "bma_review_draft_pending_unit_criteria_and_approval": 1,
+      "bma_standard_gallery_published_v1": 1,
       "catalog_source": 1,
       "compare_with_confirmed_bubble_original": 10,
       "consolidate_identical_copy": 3,
       "exclude_word_lock": 1,
+      "published_and_assigned_in_em_bma": 1,
+      "published_and_assigned_in_em_bma_standard": 2,
+      "retain_confirmed_variant_pending_usage_evidence": 4,
       "retain_marked_variant_for_comparison": 5,
       "retain_photo_variant_for_comparison": 3,
-      "review_for_migration_against_bma_photo_annex": 3,
       "retain_test_until_usage_evidence": 3,
-      "retain_until_usage_evidence": 41,
-      "review_as_operational_migration_candidate": 1
+      "retain_to_verify_bindings_of_catalog_variant": 1,
+      "retain_until_usage_evidence": 35
+    },
+    "archive_and_bma_current_form_crosscheck": {
+      "date": "2026-12-01",
+      "production_queries_read_only": true,
+      "archive_word_packages_verified_by_sha256": 67,
+      "active_bma_forms_checked": 64,
+      "active_bma_forms_with_cell_link": 39,
+      "archive_files_previously_waiting_for_usage_evidence": 40,
+      "archive_files_with_at_least_eight_unique_tags_and_80_percent_coverage_on_one_form": 18,
+      "file_form_candidate_pairs": 20,
+      "file_form_equipment_routes_checked": 56,
+      "candidate_files_with_submitted_occurrences_on_routes": 16,
+      "candidate_files_with_approved_occurrences_on_routes": 3,
+      "approved_occurrence_examples": [
+        {
+          "archive_file": "templates_docx/3 - FM/1 - Teste Eletrico Final AC-BT V6.docx",
+          "model_id": "321a36a5-7518-5dc3-8e38-20becb1b578f",
+          "published_version": 1,
+          "assigned_equipment_type": "MOTOR - AC-BT - STANDARD",
+          "approved_occurrences_on_assigned_route": 18,
+          "maximum_populated_matched_direct_tags_in_one_approved_occurrence": 129,
+          "archive_role": "Fonte confirmada do modelo publicado em BMA, com o SHA-256 do original registrado na evidência de publicação."
+        },
+        {
+          "archive_file": "templates_docx/3 - FM/Elétrica AC-BT 10min/Teste Eletrico Final AC-BT V6 IA-IP.docx",
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "approved_occurrences_on_route": 18,
+          "maximum_populated_matched_direct_tags_in_one_approved_occurrence": 122,
+          "archive_role": "Variante do ensaio final com campos próprios. A ocorrência do formulário comprova disponibilidade de respostas. O uso deste layout exige um documento, registro de geração ou confirmação da Engenharia."
+        },
+        {
+          "archive_file": "templates_docx/2 - ESCOPO/INICIAL-PT-EN.docx",
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "approved_occurrences_on_route": 2,
+          "maximum_populated_matched_direct_tags_in_one_approved_occurrence": 9,
+          "matched_direct_tags": 11,
+          "archive_role": "Layout de escopo com compatibilidade parcial de dados e uso legado por confirmar."
+        }
+      ],
+      "distinct_variant_pairs_checked": 6,
+      "distinct_archive_variants_classified_in_this_recheck": 4,
+      "comparison_examples": [
+        { "family": "Final V6 padrão e IA-IP 10 min", "shared_word_fields": 115, "standard_only": 18, "variant_only": 28 },
+        { "family": "Final V6 IA-IP e IA-IP 10 min", "shared_word_fields": 116, "first_only": 28, "second_only": 27 },
+        { "family": "Inicial V6 IA-IP e IA-IP 10 min", "shared_word_fields": 105, "first_only": 30, "second_only": 28, "same_fixed_word_labels": true }
+      ],
+      "two_bubble_records_without_original_reference_confirmed_by_id": true,
+      "operational_count_confirmed": false
     },
     "manual_pairs": [
       {
