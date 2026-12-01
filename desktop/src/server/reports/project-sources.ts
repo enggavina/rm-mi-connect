@@ -330,17 +330,35 @@ function readPhotoBinding(sources: Sources, binding: PhotoBinding, assets: Reado
     titles.set(title, pair);
   }
   const rows: string[][] = [];
+  const included = new Set<string>();
   let incomplete = !titles.size;
+  let ambiguous = false;
+  let repeatedImage = false;
   for (const { before, after } of titles.values()) {
-    for (let index = 0; index < Math.max(before.length, after.length); index++) {
-      const early = before[index];
-      const late = after[index];
-      incomplete ||= !image(early) || !image(late);
-      rows.push([`Antes: ${caption(early)}\nDepois: ${caption(late)}`.slice(0, valueLength), image(early), image(late)]);
+    if (before.length > 1 || after.length > 1) {
+      ambiguous = true;
+      continue;
     }
+    const [early] = before;
+    const [late] = after;
+    const earlyAsset = early && assets.get(early.id);
+    const lateAsset = late && assets.get(late.id);
+    if (earlyAsset && lateAsset && (earlyAsset.sha256 === lateAsset.sha256
+      || (earlyAsset.renderedSha256 ?? earlyAsset.sha256) === (lateAsset.renderedSha256 ?? lateAsset.sha256))) {
+      repeatedImage = true;
+      continue;
+    }
+    incomplete ||= !earlyAsset || !lateAsset;
+    if (early && earlyAsset) included.add(early.id);
+    if (late && lateAsset) included.add(late.id);
+    rows.push([`Antes: ${caption(early)}\nDepois: ${caption(late)}`.slice(0, valueLength), earlyAsset?.image ?? '', lateAsset?.image ?? '']);
   }
-  return { ...base, value: rows, references: photos.map(reference),
-    notice: incomplete ? 'Há pares antes e depois com uma imagem ausente ou indisponível. Confira o título e as etapas.' : undefined };
+  const notice = [
+    incomplete && 'Há pares antes e depois com uma imagem ausente ou indisponível. Confira o título e as etapas.',
+    ambiguous && 'Há mais de uma foto com o mesmo título na mesma etapa. Identifique o ponto de inspeção em cada foto.',
+    repeatedImage && 'Há pares com a mesma imagem nas duas etapas. Confira as fotos originais.',
+  ].filter(Boolean).join(' ');
+  return { ...base, value: rows, references: photos.filter(item => included.has(item.id)).map(reference), notice: notice || undefined };
 }
 
 export function resolveProjectReport(sources: Sources, assets: ReadonlyMap<string, ReportPhotoContent>) {

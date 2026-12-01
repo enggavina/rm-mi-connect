@@ -91,6 +91,36 @@ test('o comparativo usa pares distintos e recusa completar pares com fotos de ou
   assert.ok(pdf.getPageCount() >= 1);
 });
 
+test('o comparativo deixa de fora fotos repetidas e títulos ambíguos sem ocultar os pares confirmados', async () => {
+  const definition = starterReport('comparativo');
+  const binding = { kind: 'comparison', field: 'comparativo', required: true, beforeStage: 'Recebimento', afterStage: 'Expedição' } as const;
+  const sources = projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Antes e depois', version: 2, category: 'comparativo' },
+    blueprint: { definition, bindings: [binding] }, records: [], photos: [
+      photo(20, 'Vista frontal', 'Recebimento'), photo(21, 'Vista frontal', 'Expedição'),
+      photo(22, 'Vista traseira', 'Recebimento'), photo(23, 'Vista traseira', 'Expedição'),
+      photo(24, 'Carcaça', 'Recebimento'), photo(25, 'Carcaça', 'Expedição'),
+      photo(26, 'Tampa', 'Recebimento'), photo(27, 'Tampa', 'Recebimento'), photo(28, 'Tampa', 'Expedição'),
+    ] });
+  const original = await photoAssets(sources.photos);
+  const assets = new Map<string, { image: string; sha256: string; renderedSha256?: string }>(original);
+  assets.set(id(23), original.get(id(22))!);
+  const shell = original.get(id(24))!;
+  assets.set(id(25), { ...original.get(id(25))!, image: shell.image, renderedSha256: shell.sha256 });
+
+  const report = resolveProjectReport(sources, assets);
+  assert.equal(report.checks[0].state, 'blocked');
+  assert.match(report.checks[0].message, /mesma imagem/);
+  assert.match(report.checks[0].message, /mais de uma foto/);
+  const rows = report.values.comparativo;
+  assert.ok(Array.isArray(rows));
+  assert.deepEqual(rows.map(row => row.slice(1)), [[original.get(id(20))!.image, original.get(id(21))!.image]]);
+  assert.deepEqual(report.references.comparativo.map(ref => 'id' in ref && ref.id), [id(20), id(21)]);
+
+  const optional = resolveProjectReport({ ...sources, blueprint: { definition, bindings: [{ ...binding, required: false }] } }, assets);
+  assert.equal(optional.checks[0].state, 'warning');
+  assert.deepEqual(optional.values.comparativo, rows);
+});
+
 test('a peritagem usa as respostas aprovadas da versão exata e omite pendência de bloco oculto', () => {
   const definition = starterReport('peritagem');
   const answer = (index: number, question: number, value: string, type: string, unit: string | null = null) => ({
