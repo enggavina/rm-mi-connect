@@ -3656,6 +3656,134 @@
     "portal_health_http_status": 200,
     "anonymous_project_report_http_status": 401
   },
+  "legacy_distribution_and_usage_crosscheck": {
+    "date": "2026-12-01",
+    "legacy_app": "rmmi",
+    "read_only": true,
+    "alternate_zip_releases_checked": 7,
+    "archive_word_files_compared": 67,
+    "live_word_attachments_compared": 16,
+    "archive_exact_files_in_refactored_package_count": 33,
+    "archive_exact_files_in_refactored_package": [
+      "templates_docx/3 - FM/1 - ELÉTRICA Ex D inicial.docx",
+      "templates_docx/3 - FM/1 - ELÉTRICA Ex DE e  Ex -e -n -t inicial.docx",
+      "templates_docx/3 - FM/10 - Ficha de delineamento - elétrica.docx",
+      "templates_docx/3 - FM/10 - [old] Ficha de delineamento - elétrica.docx",
+      "templates_docx/3 - FM/2 - [old] Teste Eletrico Inicial AC-BT V6.docx",
+      "templates_docx/3 - FM/3 - Inspecao inicial Motores Ex- e -n -t.docx",
+      "templates_docx/3 - FM/3 - Inspeção Mecânica Inicial Standard.docx",
+      "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex d  WEG.docx",
+      "templates_docx/3 - FM/3 - Inspeção inicial em Motores Ex de WEG.docx",
+      "templates_docx/3 - FM/4 - Inspecao final em Motores Ex d não WEG.docx",
+      "templates_docx/3 - FM/4 - Inspecao final em Motores Ex de não WEG.docx",
+      "templates_docx/3 - FM/4 - Inspecao final em Motores Ex- e(eb) -n(ec) -t__.docx",
+      "templates_docx/3 - FM/4 - Inspeção final Standard.docx",
+      "templates_docx/3 - FM/4 - Inspeção final em Motores Ex d WEG.docx",
+      "templates_docx/3 - FM/4 - Inspeção final em Motores Ex de WEG.docx",
+      "templates_docx/3 - FM/5 - BALANCEAMENTO.docx",
+      "templates_docx/3 - FM/5 - balanceamento do impelidor (1).docx",
+      "templates_docx/3 - FM/5 - balanceamento impelidor 2.docx",
+      "templates_docx/3 - FM/Conclusão-ex.docx",
+      "templates_docx/3 - FM/Elétrica AC-BT 10min/Teste Eletrico Final AC-BT V6 IA-IP.docx",
+      "templates_docx/3 - FM/Elétrica AC-BT 10min/Teste Eletrico Inicial AC-BT V6 IA-IP.docx",
+      "templates_docx/3 - FM/Inspecao final em Motores Ex d não WEG.docx",
+      "templates_docx/3 - FM/Ordem de serviço.docx",
+      "templates_docx/3 - FM/Orçamentos.docx",
+      "templates_docx/3 - FM/VERIFICAÇÃO DA CAMADA SECA.docx",
+      "templates_docx/3 - FM/dados de placa geral.docx",
+      "templates_docx/4 - FINAL/Final MOTOR - AC-BT - EX-DE - NORMA.docx",
+      "templates_docx/4 - FINAL/Final Motores Ex d WEG.docx",
+      "templates_docx/4 - FINAL/Final Motores Ex d não WEG.docx",
+      "templates_docx/4 - FINAL/Final em Motores Ex de WEG.docx",
+      "templates_docx/4 - FINAL/Final motores AC_BT Ex e.docx",
+      "templates_docx/4 - FINAL/Final motores AC_BT STANDARD.docx",
+      "templates_docx/5 - RM v2/[v2] Balanceamento.docx"
+    ],
+    "local_word_package_entries": 12,
+    "release_v1_1_0_word_package_entries": 14,
+    "local_and_release_v1_1_0_with_the_same_exact_catalogue_matches": [
+      "Ficha de delineamento",
+      "Inspeção Inicial Motores (Ex D / Não WEG)",
+      "Inspeção elétrica Ex DE - E - N - T",
+      "Inspeção elétrica Inicial ( Ex-d )",
+      "Mecânica Inicial Standard",
+      "Placa de Identificação",
+      "Teste elétrico Inicial AC-BT"
+    ],
+    "other_catalogue_attachments_confirmed_in_packaged_releases": {
+      "reparo em motores ex": [
+        "rm-report-builder-refac"
+      ]
+    },
+    "catalogue_attachments_confirmed_in_any_reviewed_package": 8,
+    "strong_render_payload_duplicate_groups_with_different_bytes": 0,
+    "word_equivalence_rule": "Comparação de todos os componentes OOXML. Metadados de propriedades ficam fora apenas quando o documento não contém campos Word que possam usá-los.",
+    "local_desktop_template_folder": {
+      "available": true,
+      "uses_default_bundled_word_directory": true,
+      "readable_docx_names_checked": 12
+    },
+    "legacy_desktop_selector_loads_templates_from_the_configured_directory": true,
+    "legacy_schema_types_checked": 98,
+    "legacy_data_schema_direct_links_to_template_catalogue": 0,
+    "legacy_report_usage_log_window": {
+      "start": "2026-12-01T05:35:11.000Z",
+      "end": "2026-12-01T18:34:39.000Z",
+      "row_count": 2696,
+      "group_count": 97,
+      "actions": {
+        "cojAt": 0,
+        "cojAu": 0,
+        "cojAy": 0,
+        "cojAc": 0
+      },
+      "truncated": false
+    },
+    "legacy_log_messages_with_report_generation_keywords": 0,
+    "legacy_report_catalogue_originals_still_missing": [
+      {
+        "title": "Inspeção Final Motores Ex- D - Norma",
+        "has_word": false,
+        "has_google_id": false,
+        "record_unmodified_since_creation": true,
+        "description_present": false
+      },
+      {
+        "title": "Cetificado de balanceamento 2",
+        "has_word": false,
+        "has_google_id": false,
+        "record_unmodified_since_creation": true,
+        "description_present": false
+      }
+    ],
+    "additional_review_sources": {
+      "service_order_approved_occurrences_checked": 3,
+      "service_order_rows_in_older_approval_data_type": 0,
+      "service_order_historical_log_windows_with_rows_available": 0,
+      "available_current_approval_data_type_rows_for_positive_control": 588,
+      "ex_repair_candidates_in_review": [
+        {
+          "order": "2026-06-16981",
+          "legacy_status": "Em analise",
+          "filled": true,
+          "legacy_designation_rows_on_scope": 0,
+          "linked_bubble_approval_rows": 0,
+          "reviewer_present": false,
+          "review_date_present": false
+        },
+        {
+          "order": "2026-08-17459",
+          "legacy_status": "Em analise",
+          "filled": true,
+          "legacy_designation_rows_on_scope": 0,
+          "linked_bubble_approval_rows": 0,
+          "reviewer_present": false,
+          "review_date_present": false
+        }
+      ]
+    },
+    "interpretation": "Os pacotes comprovam a distribuição das versões. As evidências de geração ficam vinculadas aos PDFs de cada OS e aos registros de execução disponíveis. O total operacional segue sem confirmação."
+  },
   "legacy_dossier_reconciliation": {
     "date": "2026-11-30",
     "lookup_mode": "Bubble Live data and attachment reads",
