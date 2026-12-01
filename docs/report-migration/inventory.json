@@ -1522,6 +1522,24 @@
           "matched_new_rotor_identification_from_other_forms_on_target_orders": 0,
           "pending": "Validar com a Engenharia como exibir Dados do novo rotor quando a substituição não ocorreu, indicar a fonte quando ocorreu e aprovar um envio na rota correta."
         },
+        "approved_occurrence_missing_from_em": {
+          "date": "2026-12-01",
+          "workshop": "BMA",
+          "order": "2025-09-14894",
+          "equipment_type": "MOTOR - AC-BT - EX-DE - NORMA",
+          "bubble_live_read_only": true,
+          "approved_occurrences_in_exact_route": 1,
+          "exact_approved_answer_snapshots": 47,
+          "same_order_occurrences_checked": 9,
+          "same_order_answer_snapshots_checked": 541,
+          "all_answer_ids_reconciled_with_parent_lists": true,
+          "same_order_dossier_documents_in_bubble_or_em": 0,
+          "needs_replacement_answer": "Não",
+          "actual_replacement_answer_found": false,
+          "new_rotor_data_found": false,
+          "em_restore_applied": false,
+          "pending": "Confirmar se houve substituição na OS 2025-09-14894 e obter a identificação do novo rotor quando houver. A Engenharia deve validar a apresentação do campo quando a substituição não ocorreu."
+        },
         "editor_review": {
           "model_id": "2da78963-7bbf-59ee-9cdb-df0b00a60e24",
           "revision": 1,
