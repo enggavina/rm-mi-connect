@@ -1475,6 +1475,27 @@
           "approved_occurrences": 0,
           "status": "A Engenharia precisa validar a regra de aplicabilidade do campo e sua origem quando a substituição for registrada, além de aprovar um envio real."
         },
+        "historical_electrical_source_coverage": {
+          "date": "2026-12-01",
+          "workshop": "BMA",
+          "read_only": true,
+          "electrical_or_rotor_form_definitions_examined": 12,
+          "target_equipment_types_examined": 3,
+          "distinct_tags_in_confirmed_template_bindings": 30,
+          "other_electrical_form_with_approved_target_equipment_records": "Testes Elétricos Finais Para Motores AC-BT",
+          "other_electrical_form_approved_records": 8,
+          "exact_template_tag_matches_in_approved_records": 0,
+          "compatible_approved_occurrences_found": 0,
+          "exact_current_form_submissions_confirmed_in_bubble_live_and_em": 26,
+          "current_form_pending_submissions_in_ex_de_or_e_n_t_routes": 20,
+          "additional_pending_submissions_with_standard_equipment_type": 6,
+          "exact_form_project_and_cell_matches_for_additional_submissions": 6,
+          "additional_rotor_answers_confirmed_by_question_and_occurrence": 12,
+          "submissions_with_both_replacement_questions_answered_no": 26,
+          "matched_new_rotor_identification_questions_in_bma": 0,
+          "matched_new_rotor_identification_from_other_forms_on_target_orders": 0,
+          "pending": "Validar com a Engenharia como exibir Dados do novo rotor quando a substituição não ocorreu, indicar a fonte quando ocorreu e aprovar um envio na rota correta."
+        },
         "editor_review": {
           "model_id": "2da78963-7bbf-59ee-9cdb-df0b00a60e24",
           "revision": 1,
