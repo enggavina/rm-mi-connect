@@ -10,6 +10,8 @@ const config: NextConfig = {
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+    ] }, { source: '/api/reports/mcp', headers: [
+      { key: 'Referrer-Policy', value: 'same-origin' },
     ] }, { source: '/operacao/celulas/:cellId', headers: [
       { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
     ] }, { source: '/operacao/celulas/:cellId/projetos/:projectId/registro-fotos', headers: [
