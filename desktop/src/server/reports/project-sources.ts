@@ -164,9 +164,13 @@ function decimalInUnit(answer: Answer | undefined, unit: string) {
   return Number.isFinite(number) ? number : null;
 }
 
+function isNotApplicable(value: string | number | null) {
+  return typeof value === 'string' && /^(?:n\s*[/.-]?\s*a\.?|n[aã]o se aplica)$/iu.test(value);
+}
+
 function isDimensionlessRatio(value: string | number, unit: string | null) {
+  if (isNotApplicable(value)) return true;
   const text = String(value);
-  if (/^(?:n\s*[/.-]?\s*a\.?|n[aã]o se aplica)$/iu.test(text)) return true;
   const match = /^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(x|×|:\s*1)?$/iu.exec(text);
   if (!match || (!match[2] && unit?.trim())) return false;
   const ratio = Number(match[1].replace(',', '.'));
@@ -185,6 +189,10 @@ function formatCalculation(value: number, digits: number, unit: string) {
 
 function calculateTableValue(cell: ReportCalculatedTableCell, inputs: (Answer | undefined)[]) {
   const { inputs: expected } = reportFormCalculations[cell.calculation];
+  // An optional measurement can be explicitly inapplicable. A partial group
+  // remains unresolved unless each of its readings was recorded as N/A.
+  if (cell.required === false && inputs.slice(1).every((answer, index) => answer?.unit === expected[index + 1].unit
+    && ['numero', 'texto_curto'].includes(answer.type ?? '') && isNotApplicable(answerValue(answer)))) return 'N/A';
   const values = expected.map(({ unit }, index) => decimalInUnit(inputs[index], unit));
   if (values.some(value => value === null)) return null;
   const [temperature, ...readings] = values as number[];

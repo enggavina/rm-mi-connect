@@ -466,6 +466,24 @@ test('a tabela calcula correções com as medições do envio aprovado e conserv
   assert.equal(invalidInputs.checks[0].state, 'blocked');
   assert.match(invalidInputs.checks[0].message, /2 de 3 campos/);
 
+  const optional = projectReportSourcesSchema.parse({ ...payload, blueprint: { definition, bindings: [{ ...binding,
+    formRows: [formRows[0].map(cell => ({ ...cell, required: false }))] }] } });
+  const explicitlyInapplicable = [entry(52, 'N/A', 'mega_ohms'), entry(53, 'Não se aplica', 'mili_ohms'),
+    entry(54, 'N/A', 'mili_ohms'), entry(55, 'N/A', 'mili_ohms')];
+  const inapplicable = resolveProjectReport({ ...optional, records: [{ ...record, answers: explicitlyInapplicable }] }, new Map());
+  assert.deepEqual(inapplicable.values.ensaios, [['N/A', 'N/A', 'N/A']]);
+  assert.equal(inapplicable.checks[0].state, 'ready');
+  const [inapplicableSource] = inapplicable.references.ensaios;
+  assert.ok(inapplicableSource.kind === 'form' && inapplicableSource.id === approved.id);
+  assert.deepEqual(inapplicableSource.answers.map(answer => answer.id), explicitlyInapplicable.map(answer => answer.id));
+
+  const partial = resolveProjectReport({ ...optional, records: [{ ...record, answers: [answers[0],
+    entry(52, 'N/A', 'mili_ohms'), explicitlyInapplicable[1], answers[3]] }] }, new Map());
+  assert.deepEqual(partial.values.ensaios, [['', 'N/A', '']]);
+  const mandatory = resolveProjectReport({ ...sources, records: [{ ...record, answers: explicitlyInapplicable }] }, new Map());
+  assert.deepEqual(mandatory.values.ensaios, [['', '', '']]);
+  assert.equal(mandatory.checks[0].state, 'blocked');
+
   const equal = resolveProjectReport({ ...sources, records: [{ ...record, answers: [entry(51, '25', 'ceusus'), answers[1],
     ...[53, 54, 55].map(index => entry(index, '2.25', 'mili_ohms'))] }] }, new Map());
   assert.deepEqual(equal.values.ensaios, [['70.71 MΩ', '2.2 mΩ', '0.00 %']]);
