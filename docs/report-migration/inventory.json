@@ -1419,7 +1419,7 @@
       "legacy_workspace_names_to_review": [
         "templates_docx/Ficha de delineamento - mecanica.docx"
       ],
-      "disposition": "editor_draft_pending_source_and_signature_confirmation",
+      "disposition": "published_and_assigned_in_em_bma_standard_pending_official_issue_and_engineering_acceptance",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 149,
         "candidates": [
@@ -1473,8 +1473,22 @@
         },
         "equipment_types_explicitly_linked_to_cell_and_form_in_bma": 8,
         "standard_acbt_motor_explicitly_linked": true,
-        "approval_metadata_without_confirmed_source": ["dm_m_approved_by", "dm_m_tested_by", "dm_m_verified_by", "dm_tested_date"],
-        "status": "needs_technical_confirmation"
+        "approval_metadata_without_confirmed_source": ["dm_m_approved_by", "dm_m_tested_by", "dm_tested_date"],
+        "published_revision": {
+          "revision": 2,
+          "workshop": "BMA",
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "sha256": "e6b1f5067ceb9f1c36f28e33375a64d46d6887ffd295524289a888966a08673c",
+          "approved_occurrence_preview_sha256": "7a7b542e6122103e4207112c6e128560febdd70bc1cb25a2cd2987e962689ef1",
+          "preview_pages": 2,
+          "linked_answers_printed": 68,
+          "legacy_number_matches_current_os_after_format_normalization": true,
+          "verified_by_uses_exact_occurrence_reviewer": true,
+          "original_draft_receipt_preserved": true,
+          "officially_issued": false,
+          "engineering_accepted": false
+        },
+        "status": "published_pending_official_emission_and_engineering_acceptance"
       }
     },
     {
@@ -1492,7 +1506,7 @@
       "legacy_workspace_names_to_review": [
         "templates_docx/Ficha de delineamento - elétrica.docx"
       ],
-      "disposition": "editor_draft_pending_source_and_signature_confirmation",
+      "disposition": "published_and_assigned_in_em_bma_standard_pending_official_issue_and_engineering_acceptance",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 139,
         "candidates": [
@@ -1521,7 +1535,7 @@
           "other_material_cells_populated_per_output": [7, 85],
           "interpretation": "Preservar as seis linhas no leiaute. As duas amostras históricas não fornecem fontes para preencher as linhas. O número do projeto e os campos de autoria ainda precisam ser confirmados na ocorrência usada no EM."
         },
-        "approval_metadata_without_confirmed_source": ["delin_approved_by", "delin_tested_by", "delin_verified_by", "tested_date"],
+        "approval_metadata_without_confirmed_source": ["delin_approved_by", "delin_tested_by", "tested_date"],
         "equipment_types_explicitly_linked_to_cell_and_form_in_bma": 7,
         "standard_acbt_motor_explicitly_linked": true,
         "review_draft": {
@@ -1565,7 +1579,21 @@
           "matching_another_bma_os": 0,
           "unlinked_snapshots_without_template_tag": 5
         },
-        "status": "needs_technical_confirmation"
+        "published_revision": {
+          "revision": 2,
+          "workshop": "BMA",
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "sha256": "4dd40a5e25a0b0f4e9dbff5aa5caaeefc6313f37443dae0d5a6e9c5cbcfa34fc",
+          "approved_occurrence_preview_sha256": "88402e7c67d99c67c79c70d789fd6dd69303de4606b1a3868185af68bde44382",
+          "preview_pages": 3,
+          "linked_answers_printed": 127,
+          "original_submission_number_verified_and_distinct_from_current_os": true,
+          "verified_by_uses_exact_occurrence_reviewer": true,
+          "original_draft_receipt_preserved": true,
+          "officially_issued": false,
+          "engineering_accepted": false
+        },
+        "status": "published_pending_official_emission_and_engineering_acceptance"
       }
     },
     {
@@ -4366,6 +4394,40 @@
     "pilot_models_expected": 3,
     "pilot_models_in_production": 0,
     "pilot_models_published": 0,
+    "pilot_models_accepted_by_engineering": 0
+  },
+  "delineamento_report_reviewer_release": {
+    "date": "2026-11-30",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "railway_deployment": "c50a29f0-973d-442b-829f-4a322539dd14",
+    "railway_status": "SUCCESS",
+    "commit": "8e1659a03c7e32b4c52fc1c8e968107f1d65a665",
+    "supabase_migration": "158_rm_report_form_reviewer_source.sql",
+    "supabase_migration_sha256": "44668defab103b7e010fb19e1c479524b359d968ca8b53807d07bd9a92eaf18f",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46560948224",
+    "targeted_web_tests_passed": 21,
+    "web_typecheck_passed": true,
+    "isolated_postgres_tests_passed": true,
+    "health_http": 200,
+    "anonymous_catalog_http": 307,
+    "anonymous_templates_source_receipt_and_pdf_api_http": 401,
+    "confirmed_legacy_reviewer_links_restored": 2,
+    "exact_review_dates_matched": 2,
+    "actual_reviewer_distinct_from_assignee": 1,
+    "other_submission_fields_and_answer_sets_preserved": 2,
+    "outbound_events_after_reviewer_recovery": 0,
+    "source_history_supports_historical_answer_without_current_question": true,
+    "inventory_reviewed": 89,
+    "inventory_total": 89,
+    "bubble_word_originals_verified": 16,
+    "bubble_catalog_records": 18,
+    "known_layouts": 22,
+    "reconstructed_layouts": 22,
+    "published_and_assigned_layouts": 11,
+    "officially_issued_models": 0,
+    "engineering_accepted_models": 0,
+    "pilot_models_expected": 3,
+    "pilot_models_published": 1,
     "pilot_models_accepted_by_engineering": 0
   },
   "report_photo_budget_and_workshop_release": {
