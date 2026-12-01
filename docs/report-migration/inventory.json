@@ -21,6 +21,14 @@
         "pdf_sha256": "d571728453cc822d9b1bd77b2ee902cf5ab6d6203ef236d8791e7fc14766bba6",
         "pdf_pages": 12,
         "assessment_column_page": 12,
+        "legacy_comparison": {
+          "legacy_same_order_pdf_sha256": "f460bf698c1e39fbbef564ecd6696e5fc43186a5cac1523722c3bfc05d0e7a83",
+          "verified_reference_preview_sha256": "ed2712ba749e4c7fa12f092c4f20af19093b284e186498bc93324771a96862c6",
+          "issued_pages_with_text_matching_reference_preview": 12,
+          "measurements_and_units_compared_to_legacy": 11,
+          "assessment_fields_compared_to_legacy": 10,
+          "recorded_ohmic_imbalance_percent": 0.14
+        },
         "private_download_verified": true,
         "engineering_acceptance_recorded": false
       },
@@ -73,6 +81,21 @@
       "engineering_accepted": 0,
       "exact_operational_total_confirmed": false
     }
+  },
+  "bma_report_preview_navigation_release": {
+    "date": "2026-12-01",
+    "commit": "4dc127486bc1f02bcfed37c57b648caa89abf52e",
+    "railway_deployment": "ecdc2783-befa-489f-b253-5ed2214621a4",
+    "railway_status": "SUCCESS",
+    "portal": "https://em-web-production.up.railway.app",
+    "ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46755685345",
+    "web_tests_passed": 790,
+    "isolated_preview_position_checked_with_source_rows": 42,
+    "exact_form_occurrence_sent_to_preview_and_issue": true,
+    "required_source_still_blocks_issue": true,
+    "portal_health_http": 200,
+    "anonymous_pdf_and_receipt_http": 401,
+    "bubble_outbound_bridge_enabled": false
   },
   "archive": [
     {
