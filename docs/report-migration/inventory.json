@@ -2750,7 +2750,69 @@
         }
       }
     },
-    "status": "needs_technical_confirmation"
+    "historical_answers_preview": {
+      "date": "2026-11-30",
+      "os": "2026-06-17019",
+      "workshop": "BMA",
+      "form_version": 1,
+      "legacy_pdf_sha256": "f460bf698c1e39fbbef564ecd6696e5fc43186a5cac1523722c3bfc05d0e7a83",
+      "legacy_answer_envelope_sha256": "4678ea9d3e932c1f9b24e5045c8ecd755871c8cbc3724fd1a447c364c4bd7f5b",
+      "exact_occurrence_verified_in_bubble_live": true,
+      "answers_compared_between_bubble_and_em": 137,
+      "answers_with_question_link": 124,
+      "historical_snapshots_already_preserved_in_em": 13,
+      "historical_snapshots_available_to_requested_bindings_in_production": 13,
+      "historical_snapshots_when_unrequested": 0,
+      "existing_approval_and_responses_changed": false,
+      "recorded_ohmic_imbalance_percent": "0,14",
+      "legacy_word_to_answer_alias": { "ohmica_desiquilibrio": "ohmica_desequilibrio" },
+      "same_order_hipot_fields_explicitly_na": 11,
+      "same_order_hipot_assessment_matches": true,
+      "legacy_binding_coverage": { "bound": 120, "total": 125 },
+      "assessment_rows": 12,
+      "pending_source_fields": ["approved_by", "replace_terminal_board", "tested_by", "tested_date", "verified_by"],
+      "terminal_block_scope_documented_in_legacy_pdf": true,
+      "terminal_block_inspection_answer_confirmed": false,
+      "review_candidate_sha256": "574b417bb14d2ffa60ae8a5973fe8b3683885c6b08feb6ee7f6205413d96ebc9",
+      "preview_pdf_sha256": "f69a6e5849e64fc08679b826d4ace28bc034b654aa39ad209a0f2b49f1ae054b",
+      "preview_pages": 12,
+      "reviewed_page_numbers": [4, 5, 12],
+      "editor_draft_revision_in_production": 1,
+      "published_versions": 0,
+      "officially_issued": false,
+      "engineering_accepted": false,
+      "observation": "O desequilíbrio e os campos de Hipot saem das respostas históricas da ocorrência aprovada. A tag antiga do Word para desequilíbrio tem grafia diferente. A prévia conserva o valor 0,14% do envio e do PDF legado. A fonte de Hipot preserva as marcações explícitas de N/A."
+    },
+    "status": "historical_answers_verified_pending_five_sources_and_engineering_acceptance"
+  },
+  "historical_answer_reporting_release": {
+    "date": "2026-11-30",
+    "migration": "156_rm_report_historical_answers.sql",
+    "migration_sha256": "98dc1fc19340a11177592bf1bd62b18e8d042e175053b19cad127dabcec9fe12",
+    "web_commit": "71a8fbeb1dc7f03df54b391f734ad5525eb1f974",
+    "railway_deployment": "59da8fcc-b1ba-461b-a0b6-39ca9b4f1f21",
+    "railway_status": "SUCCESS",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46553783174",
+    "production_rehearsal_rolled_back": true,
+    "production_verification": {
+      "current_privileges_preserved": true,
+      "new_private_helpers": 2,
+      "exact_pilot_occurrence_validated": true,
+      "requested_historical_answers_returned": 13,
+      "unrequested_historical_answers_returned": 0,
+      "linked_answers_preserved": 124,
+      "portal_health_http": 200,
+      "unauthenticated_catalog_route_http": 307,
+      "unauthenticated_catalog_source_receipt_and_pdf_api_http": 401
+    },
+    "isolated_regressions": {
+      "report_release_related_node_tests_passed": 19,
+      "postgres_report_catalog_and_exact_occurrence_tests_passed": true,
+      "record_from_other_workshop_denied": true,
+      "different_form_versions_and_pending_sources_denied": true,
+      "ambiguous_historical_tag_blocks_required_cell": true
+    }
   },
   "bma_acbt_final_v6_review": {
     "source": "templates_docx/3 - FM/1 - Teste Eletrico Final AC-BT V6.docx",
