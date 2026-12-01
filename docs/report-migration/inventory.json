@@ -2906,6 +2906,163 @@
       "iso_21940_11_rotor_type_and_plane_scope": "https://www.iso.org/standard/54074.html"
     }
   },
+  "report_calculation_explicit_na_release": {
+    "date": "2026-11-30",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "commit": "cf2ac6d53e57a691e145cbe4e379dc89dc9b40fc",
+    "railway_deployment": "b747b087-78c7-4c99-8e98-060fa0f8380b",
+    "railway_status": "SUCCESS",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46548312394",
+    "focused_pdf_and_source_tests_passed": 18,
+    "local_typecheck_passed": true,
+    "health_http": 200,
+    "anonymous_catalog_http": 401,
+    "postgres_schema_change_required": false,
+    "result_handling": {
+      "explicit_na_retained_in_optional_calculated_measurement": true,
+      "na_group_requires_every_reading_explicitly_na_with_compatible_units": true,
+      "missing_or_wrong_unit_is_not_converted_to_na": true,
+      "required_numeric_results_still_block_without_usable_readings": true,
+      "numeric_zero_remains_numeric": true
+    },
+    "meter_readings": {
+      "photographed_instruments_checked": 10,
+      "approved_occurrences_in_scope": 31,
+      "final_cell_photos_with_private_archive": 181,
+      "plausible_unique_approved_record_and_matching_measurement_subject": 33,
+      "ohmic_matches_in_approved_occurrences": 3,
+      "insulation_checked_value_differences": 1,
+      "meter_observations": [
+        {
+          "photo_sha256": "90a1c15051609062df36c23463120a50aeeabe6df96b12b9ac919faf0af237dd",
+          "equipment_type": "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t",
+          "photo_reading": "9.38",
+          "unit": "mili_ohms",
+          "matches_from_exact_approved_occurrence": [
+            "calcp_02_ohm_u1_u2"
+          ],
+          "photo_before_occurrence_creation_seconds": 45.211,
+          "photo_directly_linked_to_answer": false
+        },
+        {
+          "photo_sha256": "cbb0ec3b431f558d58ef93d59168ede3b73de915a7210df2b5b2f82bb30bbf2e",
+          "equipment_type": "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t",
+          "photo_reading": "564",
+          "unit": "mega_ohms",
+          "matches_from_exact_approved_occurrence": [],
+          "photo_before_occurrence_creation_seconds": 45.211,
+          "photo_directly_linked_to_answer": false
+        },
+        {
+          "photo_sha256": "046b57a702386d2f132c699aca0fea0693d3431fe406558f593706f029a76624",
+          "equipment_type": "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t",
+          "photo_reading": "8.75",
+          "unit": "mili_ohms",
+          "matches_from_exact_approved_occurrence": [
+            "calcp_02_ohm_u1_u2",
+            "calcp_02_ohm_w1_w2"
+          ],
+          "photo_before_occurrence_creation_seconds": 45.461,
+          "photo_directly_linked_to_answer": false
+        },
+        {
+          "photo_sha256": "af28d0a1199653b9ed0785af53d6315ca1069f263b36b28dfcb5d164d705ac06",
+          "equipment_type": "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t",
+          "photo_reading": "819.2",
+          "unit": "mili_ohms",
+          "matches_from_exact_approved_occurrence": [
+            "calcp_02_ohm_u1_u2"
+          ],
+          "photo_before_occurrence_creation_seconds": 55.391,
+          "photo_directly_linked_to_answer": false
+        }
+      ],
+      "explicit_attachment_links_from_photos_to_source_answers": 0,
+      "mpk256_manufacturer_manual": "https://www.megabras.com/pt-br/pdf/manual/MPK256/MPK256_UM_pt-br_100-240V_2021-12-29.pdf#page=14",
+      "interpretation": "O visor de resistência ôhmica corrobora a entrada bruta em três ocorrências aprovadas. A proximidade temporal não identifica a fase quando dois campos têm a mesma leitura. A divergência no isolamento não comprova a causa nem autoriza aplicar a correção a 40 °C."
+    },
+    "v6_review_candidate": {
+      "model_id": "321a36a5-7518-5dc3-8e38-20becb1b578f",
+      "original_import_sha256": "92e1adbbc9935b421c385c703811e2ed15e58db104794fbe81b9cdc573ccbfcf",
+      "review_candidate_sha256": "0768974d27134c43c46d07c549a9d4b3056d975aa43af44673f5fdbca37c4031",
+      "calculation": "copperAt25C",
+      "imbalance_calculation": "copperImbalanceAt25C",
+      "isolamento_source_binding_unchanged": true,
+      "production_draft_revision_unchanged": true,
+      "officially_issued": false,
+      "published": false,
+      "engineering_accepted": false,
+      "cases": [
+        {
+          "equipment_type": "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t",
+          "outputs_compared": 8,
+          "explicit_na_outputs": 4,
+          "exact_approved_form_occurrence": true,
+          "form_source_questions": 15,
+          "pdf_sha256": "094f29cfccfffa00d0afd9bcc9ba5bb1dfcb14fb37679bb31fb0e8b861afdaca",
+          "corrected_numeric_pdf_outputs": 4,
+          "pages": 12
+        },
+        {
+          "equipment_type": "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t",
+          "outputs_compared": 8,
+          "explicit_na_outputs": 4,
+          "exact_approved_form_occurrence": true,
+          "form_source_questions": 15,
+          "pdf_sha256": "3f9767c22b0de9f76c6621b559ab56caa369794834a1adb1f7e63b41ec8e53e3",
+          "corrected_numeric_pdf_outputs": 4,
+          "pages": 12
+        },
+        {
+          "equipment_type": "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t",
+          "outputs_compared": 8,
+          "explicit_na_outputs": 4,
+          "exact_approved_form_occurrence": true,
+          "form_source_questions": 15,
+          "pdf_sha256": "8f875d1c1dd52d6a84fa2ab8013e92ac75a5334750486efb8dfd196dff0ccc7b",
+          "corrected_numeric_pdf_outputs": 4,
+          "pages": 12
+        }
+      ],
+      "production_source_validation": {
+        "read_only": true,
+        "stored_revision": 1,
+        "active_assignments": 0,
+        "published_versions": 0,
+        "exact_current_draft_count": 1,
+        "original_receipt_verified": true,
+        "source_validation_executed": 1,
+        "review_candidate_sha256": "0768974d27134c43c46d07c549a9d4b3056d975aa43af44673f5fdbca37c4031"
+      },
+      "total_numeric_corrected_pdf_outputs_verified": 12,
+      "total_explicit_na_pdf_outputs_verified": 12,
+      "recorded_and_corrected_ohmic_values_shown_separately": true
+    },
+    "catalog_progress": {
+      "inventory_items": {
+        "reviewed": 89,
+        "total": 89
+      },
+      "bubble_word_originals": {
+        "confirmed": 16,
+        "total": 18
+      },
+      "catalog_total": 24,
+      "unrelated_entries": 2,
+      "reconstructed": 22,
+      "published_and_assigned": 6,
+      "review_drafts": 16,
+      "successful_official_issues": 0,
+      "engineering_accepted": 0,
+      "operational_model_count_confirmed": false,
+      "pilot": {
+        "expected": 3,
+        "published": 1,
+        "officially_issued": 0,
+        "engineering_accepted": 0
+      }
+    }
+  },
   "comparison_photo_integrity_release": {
     "date": "2026-11-30",
     "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
