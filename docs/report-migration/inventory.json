@@ -2937,7 +2937,62 @@
       "issued": false,
       "engineering_accepted": false
     },
-    "status": "editor_draft_pending_corrected_outputs_and_equipment_situation"
+    "supplementary_initial_test_recovery": {
+      "date": "2026-11-30",
+      "bubble_live_completed_forms_checked_on_two_orders": 27,
+      "approved_final_occurrences": 2,
+      "matching_initial_form_tag": "equipament_situation",
+      "matching_initial_occurrences": 1,
+      "initial_form": "Testes Elétricos Iniciais v2",
+      "initial_form_version": 1,
+      "initial_cell": "Peritagem Elétrica",
+      "exact_initial_occurrence_missing_before_recovery": true,
+      "workflow_status_preserved": "em_an_lise",
+      "legacy_response_envelope_sha256": "980aef1e415e773f19ed06464988ba6f6f023bc0bd36aca8d9d836aaa734c171",
+      "recovery_script_sha256": "6811a2ecf6d8311832e7877d248403fa5eb39e8227b2257345e936e0593c2211",
+      "rollback_rehearsal_verified": true,
+      "exact_initial_occurrences_restored": 1,
+      "exact_initial_responses_restored": 105,
+      "question_ids_types_tags_and_units_checked": 105,
+      "matching_bilingual_situation_text_in_legacy_pdf": true,
+      "scope_proof": "Uma OS tem a resposta registrada no formulário inicial e a mesma frase no PDF final legado. O PDF da outra OS deixa o campo vazio. O cadastro marca ambos os motores para desmontar e orçar. O modelo só usa a resposta de um envio inicial aprovado.",
+      "new_outbound_events": 0
+    },
+    "technical_publication": {
+      "date": "2026-11-30",
+      "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+      "workshop": "BMA",
+      "assigned_equipment_type": "MOTOR - AC-BT - STANDARD",
+      "model_id": "321a36a5-7518-5dc3-8e38-20becb1b578f",
+      "published_version": 1,
+      "published_draft_revision": 2,
+      "original_import_sha256": "92e1adbbc9935b421c385c703811e2ed15e58db104794fbe81b9cdc573ccbfcf",
+      "published_candidate_sha256": "881716e0537f39d13b488112da158c1cf193f3538d0f8ff3532eaf526e2ea9e3",
+      "rollback_rehearsal_verified": true,
+      "production_read_only_verification": true,
+      "prior_draft_preserved_in_immutable_receipt": true,
+      "same_os_preview_used_for_assignment": {
+        "legacy_pdf_sha256": "9962ee61aaaf1a6dbb35877b5c50956fe5448ced553458f83a21cdcf884c7d35",
+        "legacy_pdf_situation_blank": true,
+        "preview_pdf_sha256": "c17a6d1bbf8757f8ebdf08f1dc086e2e7b79204e80e6ff9ba3c1797a8f756b14",
+        "pages": 12,
+        "exact_approved_final_occurrence": true,
+        "answers_restored_to_final_occurrence": 136,
+        "no_blocking_fields": true
+      },
+      "real_previews_using_exact_approved_final_occurrences": 2,
+      "unchanged_insulation_ohmic_and_imbalance_outputs": true,
+      "unapproved_initial_situation_excluded": true,
+      "catalog_total": 24,
+      "reconstructed_models": 22,
+      "published_and_assigned_models": 8,
+      "officially_issued": false,
+      "engineering_accepted": false,
+      "railway_deployment": "59da8fcc-b1ba-461b-a0b6-39ca9b4f1f21",
+      "production_health_http": 200,
+      "anonymous_catalog_and_private_pdf_api_http": 401
+    },
+    "status": "published_bma_standard_waiting_for_official_issue_and_engineering_acceptance"
   },
   "report_table_calculations_release": {
     "date": "2026-11-30",
@@ -3547,7 +3602,16 @@
       "em_primary_equipment_present_without_type": true,
       "em_project_type_present": false,
       "scoped_submitted_forms_for_historical_composite_order": 0,
-      "operational_assignment_requires_confirmation": true
+      "operational_assignment_requires_confirmation": true,
+      "exact_composite_equipment_recheck": {
+        "same_workshop_serial_matches": 0,
+        "em_scoped_cells_checked": 4,
+        "bubble_live_scoped_cells_checked": 4,
+        "em_cells_with_exported_equipment_type": 0,
+        "bubble_cells_with_explicit_equipment_type": 0,
+        "exact_composite_pdfs_without_explicit_equipment_classification": 3,
+        "separate_standard_order_with_standalone_generation_verified": true
+      }
     },
     "pilot_before_after_archive_limit_recheck": {
       "read_only": true,
