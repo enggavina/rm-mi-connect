@@ -1429,6 +1429,37 @@
           "fixture_verified_reading_and_evaluation_in_separate_columns": true
         },
         "pending_reason": "O Word pede os dados do novo rotor. O formulário só registra a necessidade e a substituição.",
+        "rotor_source_recheck": {
+          "date": "2026-12-01",
+          "workshop": "BMA",
+          "read_only": true,
+          "current_form_occurrences_checked_in_em_and_live_bubble": 20,
+          "same_form_project_and_legacy_revision_matches": 20,
+          "pending_review_by_equipment_type": {
+            "MOTOR - AC-BT - EX-DE - NORMA": 5,
+            "MOTOR - AC-BT - Ex- e(eb) -n(ec) -t": 15
+          },
+          "needs_replacement_answered_no": 20,
+          "was_replaced_answered_no": 20,
+          "answer_rows_matched_by_primary_tags": 38,
+          "answer_rows_matched_by_legacy_tags": 2,
+          "legacy_tags": ["substituicao_rotor", "rotor_substituido"],
+          "answer_rows_for_new_rotor_data": 0,
+          "same_order_dossier_documents_checked": 7,
+          "same_order_documents_matched_in_bubble_and_em_private_archive": {
+            "pdf": 2,
+            "docx": 4
+          },
+          "additional_legacy_pdf_read_from_bound_bubble_reference": {
+            "sha256": "23f781ac8121765609d7860f8b85e7bed07ee669b4094814c9775fddf4901cd3",
+            "pages": 4,
+            "type": "Relatório de alarmes de condição de motores",
+            "includes_new_rotor_identification": false
+          },
+          "document_with_new_rotor_identification_found": false,
+          "approved_occurrences": 0,
+          "status": "A Engenharia precisa validar a regra de aplicabilidade do campo e sua origem quando a substituição for registrada, além de aprovar um envio real."
+        },
         "editor_review": {
           "model_id": "2da78963-7bbf-59ee-9cdb-df0b00a60e24",
           "revision": 1,
@@ -2346,6 +2377,27 @@
           "engineering_accepted": false
         },
         "metadata_fields_pending": ["ords_approved_by", "ords_tested_by", "ords_tested_date", "ords_verified_by"],
+        "separate_legacy_approval_objects": {
+          "date": "2026-12-01",
+          "read_only": true,
+          "exact_approved_submissions_matched_in_bubble_and_em": 3,
+          "same_order_document_collections_checked_in_bubble": 2,
+          "same_order_documents_found_in_bubble_or_em": 0,
+          "local_same_order_outputs_found": 0,
+          "direct_authorship_answer_rows_found_in_bubble_or_em": 0,
+          "approved_aprovacao_form_objects_linked_to_the_exact_submission": 3,
+          "exact_project_form_and_cell_matches": 3,
+          "approval_objects_with_approved_entry_in_status_history": 1,
+          "approval_objects_updated_within_milliseconds_before_submission": { "minimum": 6, "maximum": 10 },
+          "directory_identities_matching_the_legacy_designation": 3,
+          "designated_approver_is_also_the_form_operator": 2,
+          "approval_objects_with_exact_link_already_in_em": 0,
+          "legacy_workflow_allows_reassigning_approver_by_dropdown": true,
+          "actual_reviewer_in_submission": 0,
+          "execution_or_review_date_in_submission": 0,
+          "authorship_fields_linked_from_designation": 0,
+          "status": "Os objetos comprovam o estado aprovado e a designação no RM. As fontes para atestar quem testou, quando testou, quem verificou e quem efetivamente aprovou ainda precisam ser confirmadas."
+        },
         "reviewed_checklist_in_editor": {
           "date": "2026-12-01",
           "draft_revision": 2,
