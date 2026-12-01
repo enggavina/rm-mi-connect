@@ -1849,7 +1849,7 @@
       "archive_names_to_review": [],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "editor_draft_with_real_preview_pending_temperature_rule_and_sources",
+      "disposition": "published_and_assigned_in_em_bma_standard_pending_official_issue_and_engineering_acceptance",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 124,
         "word_slots_reviewed": 125,
@@ -1931,8 +1931,50 @@
           "issued": false,
           "engineering_accepted": false
         },
-        "distinction_from_archived_model": "A variante do Bubble usa os campos 1_ e tem lógica e estrutura próprias. O V6 arquivado segue como rascunho independente.",
-        "status": "editor_draft_with_real_preview_pending_temperature_rule_and_sources"
+        "distinction_from_archived_model": "A variante do Bubble usa os campos 1_ e tem lógica e estrutura próprias. O V6 arquivado tem modelo e versão de publicação independentes no EM.",
+        "technical_publication": {
+          "date": "2026-11-30",
+          "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+          "model_id": "2c41044d-c766-572e-808c-7271da411cbf",
+          "workshop": "BMA",
+          "equipment_type": "MOTOR - AC-BT - STANDARD",
+          "version": 1,
+          "draft_revision": 2,
+          "original_draft_archived": true,
+          "original_import_sha256": "f4c0a83d83941d74b2c2ffb5b8f10c185d2b2119a1d667c6214a8d3d92f5f132",
+          "published_candidate_sha256": "55bd20c92b023148364a80fdfeaadd09e6b17d47a4306564c15ff6ba9b2b7a1e",
+          "selected_real_preview_sha256": "4f067a2450404676383c7d3484a05ccb73e1e11d384e853bd8989679a22b9669",
+          "legacy_comparison": {
+            "same_order_dossiers": 2,
+            "actual_exact_approved_occurrences": 2,
+            "recorded_values_and_thermal_corrections_printed_separately": true,
+            "ohmic_imbalance_by_terminal_group_verified": true,
+            "legacy_values_matching_calculated_groups": [1, 2],
+            "vibration_values_matched_by_occurrence": [0, 6],
+            "vibration_values_compared_per_occurrence": 6,
+            "temperature_instrument_and_calibration_matched_in_both": true,
+            "instrument_and_calibration_cells_left_blank_per_axis": 12,
+            "heating_instrument_without_confirmed_source": true,
+            "heating_resistance_unit_from_original_answer": true,
+            "equipment_situation_gate_uses_only_an_approved_initial_form": true,
+            "equipment_situation_pending_initial_approval_in_selected_order": true,
+            "selected_legacy_pdf_sha256": "3c4a631788715ef3b787d31cc28e8d35d64f47ca5ecab1b431dbea63f0074060",
+            "selected_preview_pages": 5,
+            "selected_preview_fields_linked": 110,
+            "selected_preview_without_required_source_blocks": true
+          },
+          "production_checks": {
+            "rehearsal_rolled_back": true,
+            "immutable_review_receipt_verified": true,
+            "correct_type_is_only_assignment": true,
+            "railway_health_http": 200,
+            "private_report_pdf_endpoint_requires_authentication": true,
+            "officially_issued": false,
+            "engineering_accepted": false
+          },
+          "catalog_counts": { "total": 24, "reconstructed": 22, "published_and_assigned": 9, "officially_issued": 0, "engineering_accepted": 0 }
+        },
+        "status": "published_bma_standard_waiting_for_official_issue_and_engineering_acceptance"
       }
     },
     {
@@ -2738,6 +2780,19 @@
       "assigned_evaluator_has_corresponding_em_user": true,
       "reviewer_or_execution_date_in_bubble": false,
       "interpretation": "O campo Aprovador identifica a atribuição para revisar no RM. A ocorrência não registra quem efetivamente revisou nem a data de execução. A relação com os campos de autoria do Word aguarda confirmação da Engenharia."
+    },
+    "exact_pilot_legacy_logs_and_terminal_board_check": {
+      "date": "2026-11-30",
+      "bubble_live_occurrences_checked": 9,
+      "approved_occurrences": 1,
+      "approval_logs_for_the_same_order": 7,
+      "stage_approval_logs_for_the_electrical_cell": 1,
+      "logs_directly_referencing_the_approved_form_occurrence": 0,
+      "same_cell_log_matches_form_review_timestamp": false,
+      "same_cell_log_matches_assigned_form_reviewer": false,
+      "correct_nameplate_replacement_answer_found": true,
+      "terminal_board_replacement_answer_found": false,
+      "interpretation": "Os logs comprovam eventos da etapa. A autoria e a data de execução do envio técnico ainda exigem confirmação própria. A resposta sobre substituição da placa de identificação pertence a outra pergunta do original."
     },
     "recorded_forms_with_hipot_data_candidates": 0,
     "sectioned_review_draft": {
