@@ -181,32 +181,50 @@ function isDimensionlessRatio(value: string | number, unit: string | null) {
   return Number.isFinite(ratio) && ratio > 0;
 }
 
-function formatCalculation(value: number, digits: number, unit: string) {
+function formatCalculation(value: number, digits: number, unit?: string) {
   if (!Number.isFinite(value) || value >= 1e21) return null;
   const scale = 10 ** digits;
   const scaled = value * scale;
   const lower = Math.floor(scaled);
   // Python's fixed-point format rounds an exact binary tie to the even digit.
   const roundDown = scaled - lower === 0.5 && lower % 2 === 0 && Number.isInteger(value * 2 ** (digits + 1));
-  return `${(roundDown ? lower / scale : value).toFixed(digits)} ${unit}`;
+  const result = (roundDown ? lower / scale : value).toFixed(digits);
+  return unit ? `${result} ${unit}` : result;
+}
+
+function correctedInsulation(temperature: number, reading: number) {
+  const value = reading * 2 ** ((temperature - 40) / 10);
+  const digits = Math.max(0, 4 - String(Math.trunc(value)).length);
+  return formatCalculation(value, digits);
 }
 
 function calculateTableValue(cell: ReportCalculatedTableCell, inputs: (Answer | undefined)[]) {
   const { inputs: expected } = reportFormCalculations[cell.calculation];
   // An optional measurement can be explicitly inapplicable. A partial group
   // remains unresolved unless each of its readings was recorded as N/A.
-  if (cell.required === false && inputs.slice(1).every((answer, index) => answer?.unit === expected[index + 1].unit
-    && ['numero', 'texto_curto'].includes(answer.type ?? '') && isNotApplicable(answerValue(answer)))) return 'N/A';
+  const inapplicable = inputs.slice(1).map((answer, index) => answer?.unit === expected[index + 1].unit
+    && ['numero', 'texto_curto'].includes(answer.type ?? '') && isNotApplicable(answerValue(answer)));
+  if (cell.required === false && inapplicable.every(Boolean)) return 'N/A';
   const values = expected.map(({ unit }, index) => decimalInUnit(inputs[index], unit));
+  if (cell.calculation === 'insulationTimeRatio') {
+    const [temperature, first, second] = values;
+    if (temperature === null) return null;
+    if (cell.required === false && ((inapplicable[0] && second !== null && second >= 0)
+      || (inapplicable[1] && first !== null && first >= 0))) return 'N/A';
+    if (first === null || second === null || first <= 0 || second <= 0) return null;
+
+    // The legacy generator rounds the corrected readings before dividing them.
+    const base = Number(correctedInsulation(temperature, first));
+    const compared = Number(correctedInsulation(temperature, second));
+    return base > 0 && compared > 0 ? formatCalculation(compared / base, 2) : null;
+  }
   if (values.some(value => value === null)) return null;
   const [temperature, ...readings] = values as number[];
   if (readings.some(reading => reading < 0)) return null;
 
   if (cell.calculation === 'insulationAt40C') {
-    const value = readings[0] * 2 ** ((temperature - 40) / 10);
-    if (!Number.isFinite(value)) return null;
-    const digits = Math.max(0, 4 - String(Math.trunc(value)).length);
-    return formatCalculation(value, digits, 'MΩ');
+    const corrected = correctedInsulation(temperature, readings[0]);
+    return corrected === null ? null : `${corrected} MΩ`;
   }
   if (temperature <= -234.5) return null;
   const corrected = readings.map(reading => reading * (234.5 + 25) / (234.5 + temperature));

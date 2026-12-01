@@ -566,3 +566,43 @@ test('a tabela calcula correções com as medições do envio aprovado e conserv
       blueprint: { definition, bindings: [{ ...binding, formRows: malformed }] } }).success, false);
   }
 });
+
+test('IA e IP usam as leituras corrigidas do mesmo envio e distinguem N/A de fonte ausente', () => {
+  const definition = starterReport('peritagem');
+  definition.layout.schemas[0].find(item => item.name === 'ensaios')!.head = ['IA', 'IP'];
+  const reading = (index: number, answer: string, unit = 'mega_ohms') => ({
+    id: id(index + 400), question_id: id(index), label: 'Leitura', type: 'numero', answer,
+    unit, items: [], date: null, end_date: null, time: null, updated_at: updated,
+  });
+  const temperature = reading(51, '40', 'ceusus');
+  const r30 = reading(52, '0.0044');
+  const r60 = reading(53, '0.0064');
+  const r600 = reading(54, '0.0124');
+  const approved = { id: id(31), status: 'aprovado', updated_at: updated };
+  const record = { cell_id: id(3), form_id: id(4), cell_name: 'Testes finais', form_name: 'Motores AC-BT',
+    latest: approved, approved, questions: [], answers: [temperature, r30, r60, r600] };
+  const ratio = (early: number, late: number, required?: boolean) => ({
+    calculation: 'insulationTimeRatio', questionIds: [id(51), id(early), id(late)], required,
+  });
+  const binding = { kind: 'measurements', field: 'ensaios', required: true, cellId: id(3), formId: id(4),
+    formRows: [[ratio(52, 53), ratio(53, 54, false)]] };
+  const sources = projectReportSourcesSchema.parse({ project,
+    model: { id: id(2), title: 'Índices', version: 1, category: 'ensaios' },
+    blueprint: { definition, bindings: [binding] }, records: [record], photos: [],
+  });
+
+  const resolveReadings = (...answers: typeof record.answers) => resolveProjectReport({ ...sources,
+    records: [{ ...record, answers }] }, new Map());
+  const result = resolveReadings(temperature, r30, r60, r600);
+  assert.deepEqual(result.values.ensaios, [['1.50', '2.00']]);
+  const [reference] = result.references.ensaios;
+  assert.ok(reference.kind === 'form' && reference.id === approved.id);
+  assert.deepEqual(reference.answers.map(answer => answer.id), record.answers.map(answer => answer.id));
+
+  assert.deepEqual(resolveReadings(temperature, r30, r60, reading(54, 'N/A')).values.ensaios, [['1.50', 'N/A']]);
+  assert.deepEqual(resolveReadings(temperature, r30, r60).values.ensaios, [['1.50', '']]);
+  assert.deepEqual(resolveReadings(temperature, reading(52, '0'), r60, r600).values.ensaios, [['', '2.00']]);
+  assert.equal(resolveReadings(temperature, reading(52, '4.4', 'mili_ohms'), r60, r600).checks[0].state, 'blocked');
+  assert.deepEqual(resolveProjectReport({ ...sources, records: [{ ...record, approved: null }] }, new Map())
+    .values.ensaios, []);
+});

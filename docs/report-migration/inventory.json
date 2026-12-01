@@ -2767,6 +2767,46 @@
       "final_iaip10_english_heading_and_ratio_grid_document_found": false,
       "operational_count_confirmed": false
     },
+    "historical_variant_sources_on_the_same_orders": {
+      "date": "2026-12-01",
+      "generator_archive_path": "src/rm_report_builder/app.py",
+      "generator_file_sha256": "57f56e3024a00b43dc9779b6bba0c7d4571c63f4b546b7ed9009af5db346cdbe",
+      "production_sources_read_only": true,
+      "equipment_type_on_both_orders": "MOTOR - AC-BT - STANDARD",
+      "exact_approved_final_form_occurrences_verified": 2,
+      "form": "Testes Elétricos Finais Para Motores AC-BT",
+      "form_version": 1,
+      "iaip_bilingual": {
+        "same_order_legacy_final_test_page": 25,
+        "tags_in_approved_form_by_time": {
+          "30s": "tef_ri_{fase}_30s",
+          "60s": "calcp_02_ins_{fase}_60s",
+          "10m": "tef_ri_{fase}_10m"
+        },
+        "aggregate_phase": "No envio, o grupo U1+V1+W1 usa hífens aos 60 s e sublinhados aos 30 s e aos 10 min. O gerador grava sublinhados no Word.",
+        "approved_readings_with_exact_question_ids_and_megohm_unit_per_order": 12,
+        "aggregate_readings_matching_after_40c_correction": 3,
+        "dimensionless_indices_matching_after_rounding": 2,
+        "individual_phase_rows_matching_legacy_na": 3,
+        "calculation_rule": "IA usa 60 s dividido por 30 s. IP usa 10 min dividido por 60 s. As leituras são corrigidas a 40 °C e arredondadas segundo a precisão do gerador antes da divisão. O índice usa duas casas decimais."
+      },
+      "scope_reports": {
+        "rewinding_legacy_page": 8,
+        "rejuvenation_legacy_page": 7,
+        "verified_fields_in_each_scope": ["calcp_02_ins_u1_v1_w1_60s", "tef_ri_a_volt", "imbalance_02_ohm_1"],
+        "legacy_component_tags": ["m_i{n}_d", "e_i{n}_desc"],
+        "legacy_service_tags": ["m_s{n}_d", "e_s{n}_desc"],
+        "legacy_logo_source": "O gerador procura um arquivo no diretório de logos da instalação pelo nome do cliente. O modelo web exige uma fonte autorizada e vinculada ao cliente ou uma versão sem a logo do cliente.",
+        "legacy_component_and_service_processing": "O gerador ordena pelo número e pelo tipo mecânico ou elétrico e transforma as descrições antes de inseri-las no Word. A redação final em português e inglês exige uma origem aprovada ou revisão da Engenharia.",
+        "same_order_bubble_form_records_read": { "rewinding": 16, "rejuvenation": 11 },
+        "same_order_bubble_filled_approved_form_records": { "rewinding": 1, "rejuvenation": 1 },
+        "rewinding_filled_mechanical_component_responses_under_review": 16,
+        "rewinding_filled_electrical_component_responses_under_review": 5,
+        "rewinding_filled_mechanical_service_responses_under_review": 2,
+        "filled_component_or_service_answers_in_approved_same_order_occurrences": 0,
+        "missing_before_scope_release": "Confirmar o envio que comprova peças substituídas e serviços realizados, a marca autorizada e a condição de aprovação da bancada final."
+      }
+    },
     "manual_pairs": [
       {
         "bubble_title": "Inspeção elétrica Inicial ( Ex-d )",

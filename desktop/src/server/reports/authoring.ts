@@ -28,6 +28,10 @@ export const reportFormCalculations = {
   insulationAt40C: { label: 'Resistência de isolamento a 40 °C', inputs: [
     equipmentTemperature, { label: 'Leitura de isolamento', unit: 'mega_ohms' },
   ] },
+  insulationTimeRatio: { label: 'Índice de isolamento a 40 °C (IA ou IP)', inputs: [
+    equipmentTemperature, { label: 'Leitura no primeiro tempo', unit: 'mega_ohms' },
+    { label: 'Leitura no segundo tempo', unit: 'mega_ohms' },
+  ] },
   copperAt25C: { label: 'Resistência ôhmica do cobre a 25 °C', inputs: [
     equipmentTemperature, { label: 'Leitura de resistência', unit: 'mili_ohms' },
   ] },
@@ -39,7 +43,7 @@ export const reportFormCalculations = {
 } as const;
 
 const calculatedCell = z.object({
-  calculation: z.enum(['insulationAt40C', 'copperAt25C', 'copperImbalanceAt25C']),
+  calculation: z.enum(['insulationAt40C', 'insulationTimeRatio', 'copperAt25C', 'copperImbalanceAt25C']),
   questionIds: measurementQuestions.max(4),
   required: z.boolean().optional(),
 }).strict().refine(cell => cell.questionIds.length === reportFormCalculations[cell.calculation].inputs.length);
