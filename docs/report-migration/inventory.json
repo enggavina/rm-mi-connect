@@ -2421,7 +2421,7 @@
       ],
       "legacy_workspace_same_content": [],
       "legacy_workspace_names_to_review": [],
-      "disposition": "reviewed_checklist_in_editor_pending_signature_sources",
+      "disposition": "published_bma_standard_pending_official_issue_and_engineering_acceptance",
       "binding_evidence_bma": {
         "legacy_scalar_fields": 150,
         "candidates": [
@@ -2533,7 +2533,7 @@
           "issued": false,
           "engineering_accepted": false
         },
-        "status": "reviewed_checklist_in_editor_pending_signature_sources"
+        "status": "published_standard_with_historical_authorship_bindings"
       }
     },
     {
@@ -4806,6 +4806,66 @@
       "published_models_with_current_real_preview": 15,
       "homologated_models": 0
     }
+  },
+  "service_order_authorship_recovery": {
+    "date": "2026-12-01",
+    "workshop": "BMA",
+    "model": "Ordem de Serviço",
+    "equipment_type": "MOTOR - AC-BT - STANDARD",
+    "legacy_reference": "Bubble Live rmmi consultado em modo somente leitura",
+    "authorship_tagged_answers_across_live_catalog": 67,
+    "tagged_legacy_occurrences": 20,
+    "approved_legacy_occurrences_missing_from_em": 2,
+    "restored_orders": [
+      { "order": "2026-02-16185", "answers": 63, "authorship_answers": 4 },
+      { "order": "2026-04-16691", "answers": 86, "authorship_answers": 3 }
+    ],
+    "restored_approved_occurrences": 2,
+    "restored_exact_answer_snapshots": 149,
+    "legacy_authorship_rows_retained": 7,
+    "authorship_rows_with_mismatched_question_id_archived_from_legacy": 2,
+    "legacy_question_link_reconciliation": "A tag ords_tested_by e o rótulo Testador por foram registrados junto ao ID da pergunta Número de projeto. O EM preservou o texto e o identificador da resposta nas fontes históricas de autoria.",
+    "approval_state_preserved_from_same_live_occurrence": true,
+    "legacy_approver_designation_retained": true,
+    "same_legacy_parent_and_exact_answer_ids_rechecked_before_apply": true,
+    "existing_projects_preserved": true,
+    "outbound_events_created": 0,
+    "restoration_rehearsal_rolled_back": true,
+    "restoration_script_sha256": "dd48b0d9fc679205bbaea716a521f826ddb0e9e559157a40b8677e81cfdaa903",
+    "restoration_source_sha256": "d1212f8b2aedfc8c45ae0089df5044db5c0c3d0cfe432d00065f9a6199a42529",
+    "supabase_project": "oficina-em-mi-off",
+    "supabase_schema": 167,
+    "model_publication": {
+      "editor_url": "https://em-web-production.up.railway.app/modelos-relatorio/760f6d57-1169-5858-84f5-f2313f40a481",
+      "validated_order_url": "https://em-web-production.up.railway.app/projetos/d6f1d75a-c388-46f4-ba27-b83335fb85c6?tab=relatorios&registro=0b092a42-9488-4ad4-9260-5e01273fcc48",
+      "editor_revision": 3,
+      "published_and_assigned_version": 1,
+      "original_import_and_revision_2_preserved": true,
+      "layout_sha256": "520f9d5cc1fdddca5f2612347f92556ec12a1ac5d9a53f12170489ab70b11b1e",
+      "publication_script_sha256": "b2946adc85b507edc98f9e0522264a1319ab0aa1c83ad0916e2aa9bb319a334c",
+      "preview_cases": [
+        { "order": "2026-02-16185", "pages": 5, "authorship_values": 4,
+          "blocked_fields": ["numero_projeto", "tipo_equipamento", "carcaca_diversos"] },
+        { "order": "2026-04-16691", "pages": 5, "authorship_values": 3,
+          "blocked_fields": ["numero_projeto", "tipo_equipamento", "carcaca_diversos"] },
+        { "order": "2026-10-17915", "pages": 5, "authorship_values": 0, "blocked_fields": [],
+          "original_checklist_pairs_verified": 72, "original_answers_preserved": 146,
+          "preview_sha256": "3336c7c9ff1432756b9e72ed52d9120735bf210307791a0fb241cb38fff9410d" }
+      ],
+      "application_rule": "Cada relatório usa a autoria registrada no próprio envio aprovado. Os campos de autoria ficam vazios quando não registrados. As duas OS restauradas aguardam o número de projeto, o tipo de equipamento no envio e a observação obrigatória na seção Carcaça e diversos.",
+      "required_question_rules_unchanged": true,
+      "legacy_tags_validated_by_native_report_source_validator": 4,
+      "publication_rehearsal_rolled_back": true,
+      "isolated_postgres_report_suite_passed": true,
+      "railway_deployment": "ecfb45f1-eb80-4dbc-9fe6-c54f3bc42a16",
+      "railway_health_http": 200,
+      "known_legacy_models": 28,
+      "published_and_assigned_models": 17,
+      "published_models_with_real_preview": 16,
+      "homologated_models": 0
+    },
+    "official_issue_created": false,
+    "engineering_accepted": false
   },
   "bma_current_assigned_version_preflight": {
     "date": "2026-12-01",
