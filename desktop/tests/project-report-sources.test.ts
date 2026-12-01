@@ -47,7 +47,7 @@ test('uma aprovação de etapa obrigatória usa a transição exata e bloqueia a
   assert.deepEqual(blocked.references.parecer, []);
   const ready = resolveProjectReport({ ...sources, stageApprovals: [wrong, decision] }, new Map());
   assert.equal(ready.checks.find(check => check.field === 'parecer')?.href, `/aprovacoes/${reference.id}`);
-  assert.equal(ready.values.parecer, 'Rebobinamento → Ensaio Parcial · Aprovado em 01/01/2026');
+  assert.equal(ready.values.parecer, 'Rebobinamento - Ensaio Parcial · Aprovado em 01/01/2026');
   assert.deepEqual(ready.references.parecer, [reference]);
   assert.notEqual(ready.digest, blocked.digest);
 });

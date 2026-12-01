@@ -354,7 +354,7 @@ function readStageApproval(sources: Sources, binding: Extract<ReportBinding, { k
   if (!selected) return { ...base, value: null, references: [], notice: 'A transição selecionada aguarda uma aprovação válida nesta OS.' };
   const approved = formattedDate(selected.reference.approvedAt, dateFormatter);
   return { ...base, href: `/aprovacoes/${selected.reference.id}`,
-    value: `${selected.origin} → ${selected.destination} · Aprovado em ${approved}`,
+    value: `${selected.origin} - ${selected.destination} · Aprovado em ${approved}`,
     references: [selected.reference] };
 }
 
