@@ -1078,6 +1078,39 @@
             "same_order_dossier_is_initial_mechanical_inspection": true,
             "same_order_dossier_identifies_customer": false
           },
+          "alternative_real_orders_review": {
+            "date": "2026-12-01",
+            "workshop": "BMA",
+            "equipment_type_in_em": "MOTOR - AC-BT - STANDARD",
+            "orders_with_current_approved_mechanical_occurrence_checked": 4,
+            "orders_with_client_in_em_directory_and_submitted_nameplate_pending_review": 2,
+            "pending_nameplate_records_matched_exactly_in_live_bubble": 2,
+            "required_nameplate_answers_matched_with_exact_ids_in_each_pending_record": 4,
+            "attached_plate_photos_matched_by_bubble_and_private_archive_sha256": 2,
+            "views": [
+              {
+                "client_link_agreed_between_em_and_bubble": false,
+                "photo_sha256": "93f3282a8754c84600f7cc28dc37a576650034908c32ed7da8ee6f25b73a09db",
+                "nameplate_declares_ex_protection": true,
+                "visible_voltage_rotation_and_ip_agree_with_the_pending_form": true,
+                "effective_equipment_type_requires_reconciliation": true,
+                "missing_project_manufacturer_model_and_power": true,
+                "mechanical_table_values_in_approved_occurrence": 23
+              },
+              {
+                "client_link_agreed_between_em_and_bubble": true,
+                "photo_sha256": "fc97efb5f9d4e0ce5ac35efe0b0233fa0a72f5a428e4f312c721012b66b20290",
+                "photo_obscured": true,
+                "manufacturer_model_and_power_contain_only_placeholder_dash": true,
+                "nameplate_fields_explicitly_na_in_pending_submission": 4,
+                "mechanical_table_values_in_approved_occurrence": 66,
+                "validated_review_resolves_only_the_exact_approved_mechanical_occurrence": true,
+                "blocked_fields_with_updated_resolution": ["classificacao_ex", "fabricante", "grau_ip", "modelo", "potencia_kw", "rotacao", "tensao_v"]
+              }
+            ],
+            "orders_with_complete_confirmed_data_and_two_approved_sources": 0,
+            "project_fields_or_form_status_changed": false
+          },
           "source_fingerprint": "aa6bed78c01c73b29a18187325d057adaa43c67de7b5ffc4325b645b3ad5beb7",
           "candidate_sha256": "1adfef96cb82ec80d25ca86b757a731aaca0a6bcf588b2e1d23c541d60cfa50c",
           "preview_pages": 4,
@@ -2720,6 +2753,21 @@
       "live_rows_without_word_and_google_reference": ["Inspeção Final Motores Ex- D - Norma", "Cetificado de balanceamento 2"],
       "development_catalog_records_read": 6,
       "development_rows_matching_missing_original_titles": 0,
+      "additional_original_identity_recheck": {
+        "date": "2026-12-01",
+        "live_catalog_records_read": 18,
+        "missing_records_unchanged_since_creation": 2,
+        "missing_records_with_only_name_and_creation_metadata": 2,
+        "legacy_desktop_git_head": "2368ee142f0de0d2814cadd044884fc676f64281",
+        "legacy_desktop_git_commits_checked": 11,
+        "unique_tracked_legacy_docx_revisions_checked": 13,
+        "requested_archive_docx_paths_checked": 68,
+        "readable_requested_archive_docx": 67,
+        "same_acervo_with_and_without_copy_suffix_sha256": "542567fdef324cf12be6271311f13d0e6af8d6659bb7b9e6c450c3820f792b9c",
+        "both_catalog_titles_or_exact_aliases_found_in_docx_file_stem_or_core_properties": 0,
+        "confirmed_existing_catalog_word_found_by_hash_in_desktop_git_as_positive_control": true,
+        "missing_word_originals_confirmed": 0
+      },
       "read_only": true
     },
     "bubble_live_generation": {
@@ -3865,6 +3913,39 @@
       "operational_model_count_confirmed": false,
       "pilot": { "expected": 3, "published": 1, "officially_issued": 0, "engineering_accepted": 0 }
     }
+  },
+  "required_report_project_values_release": {
+    "date": "2026-12-01",
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "commit": "bc479e45c4c66125828eaf55eb8e8cd0ae7009e9",
+    "railway_deployment": "7693da8c-49e6-458d-aec7-2808c4363e9e",
+    "railway_status": "SUCCESS",
+    "web_and_mobile_ci": "https://github.com/enggavina/rm-mi-connect/actions/runs/46574966810",
+    "web_tests_passed_in_ci": 785,
+    "local_focused_report_tests_passed": 24,
+    "http_health": 200,
+    "http_unauthenticated_editor": 307,
+    "http_unauthenticated_catalog_sources_and_pdf": 401,
+    "required_project_fields_with_only_dashes_block_issue": true,
+    "hyphenated_identifiers_preserved": true,
+    "optional_project_placeholder_display_preserved": true,
+    "explicit_na_in_applicable_technical_answers_preserved": true,
+    "real_ficha_alternative_check": {
+      "exact_approved_mechanical_occurrence": true,
+      "correct_customer_field_ready": true,
+      "required_unfilled_maker_model_and_power_blocked": 3,
+      "required_nameplate_answers_blocked_by_pending_review": 4,
+      "officially_issued": false
+    },
+    "supabase_schema_change_required": false,
+    "bubble_outbound_bridge_enabled": false,
+    "combined_layouts_in_editor": 23,
+    "published_and_assigned_layouts": 12,
+    "officially_issued_models": 0,
+    "engineering_accepted_models": 0,
+    "pilot_models_expected": 3,
+    "pilot_models_published": 1,
+    "pilot_models_accepted_by_engineering": 0
   },
   "bma_standard_gallery_publication": {
     "date": "2026-12-01",
