@@ -2860,6 +2860,20 @@
       "dossier_records_matching_report_filename_convention": 43,
       "matching_dossier_records_with_pdf_name": 34,
       "dossier_records_with_template_reference": 0,
+      "live_server_log_recheck": {
+        "query_start_utc": "2026-11-17T05:35:11Z",
+        "query_end_utc": "2026-12-01T05:35:11Z",
+        "available_rows": 4948,
+        "first_available_row_utc": "2026-11-29T08:00:01.793Z",
+        "last_available_row_utc": "2026-11-30T21:04:10.190Z",
+        "positive_control": { "workflow_item": "cojAc", "rows": 253 },
+        "exact_occurrence_extraction_log_rows": 0,
+        "known_generator_action_log_rows": 0,
+        "known_document_save_action_log_rows": 0,
+        "unlinked_catalog_records_reread_by_id": 2,
+        "unlinked_catalog_records_still_without_word_or_google": 2,
+        "scope": "A consulta cobre os registros disponíveis do fluxo web do Bubble Live. A atividade do aplicativo local e os períodos anteriores dependem dos dossiês, originais e saídas de geração."
+      },
       "interpretation": "A ação na página projeto recebe as respostas de uma ocorrência específica e envia o Google_iD do modelo selecionado. O PDF fica registrado com nome composto a partir da OS e do equipamento. O registro não guarda o modelo de origem. O ID preenchido comprova configuração para esse caminho web. O aplicativo local também emitiu modelos Word e HTML."
     },
     "local_outputs": {
@@ -4149,6 +4163,34 @@
       "valid_bma_sessions_at_check": 0,
       "officially_issued": false,
       "engineering_accepted": false
+    }
+  },
+  "bma_report_delivery_audit": {
+    "verified_at": "2026-12-01",
+    "workshop": "BMA",
+    "production_read_only": true,
+    "portal": "https://em-web-production.up.railway.app/modelos-relatorio",
+    "railway_deployment_verified": "4460f034-6bae-46bc-9121-687bc6dd897b",
+    "production_health_http": 200,
+    "query": "rm-mobile-supabase/scripts/audit_legacy_report_delivery.sql",
+    "query_sha256": "20b1c41c299479b02577e1b9891d51ab6e46e2b22d9d2d8d7a876c1e4ef192a4",
+    "models": {
+      "known_layouts_in_editor": 23,
+      "published": 12,
+      "assigned_to_expected_equipment_type": 12,
+      "current_versions_with_verified_real_preview": 11,
+      "official_issues_confirmed": 0,
+      "private_pdf_objects_confirmed": 0,
+      "dossier_inclusions_confirmed": 0,
+      "engineering_acceptances_confirmed": 0
+    },
+    "pilot": { "layouts_in_scope": 3, "published": 1, "officially_issued": 0, "accepted": 0 },
+    "scope_of_proof": "A consulta cruza a versão atribuída com a emissão, suas fontes registradas, o documento privado no Storage, o aceite e o manifesto de um dossiê da mesma OS pelo ID e pelo SHA-256. A abertura autenticada do PDF no portal exige verificação própria.",
+    "isolated_database_checks": {
+      "exact_frozen_form_occurrence_and_pdf_linked_to_each_revision": true,
+      "accepted_revision_and_current_assignment_counted_once": true,
+      "same_report_id_with_wrong_dossier_hash_rejected": true,
+      "damaged_earlier_private_pdf_detected_after_reissue": true
     }
   },
   "report_technical_acceptance_release": {
