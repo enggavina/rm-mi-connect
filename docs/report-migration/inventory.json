@@ -590,8 +590,11 @@
       "bubble_catalog_titles": [],
       "byte_identical_to": [],
       "generated_outputs_in_workspace": 0,
-      "disposition": "usage_or_variation_to_confirm",
-      "migration_destination": "retain_until_usage_evidence"
+      "disposition": "archived_layout_with_historical_output_evidence",
+      "migration_destination": "bma_bushing_editor_draft_pending_approval_and_assignment",
+      "historical_evidence": "Duas páginas de dossiês Bubble Live têm o título e o controle dimensional do Word. Cinco leituras da tampa LA coincidem com as respostas da mesma ocorrência legada de Usinagem.",
+      "em_bma_draft": "e53831a1-e9da-53ed-a303-9c7c579eb3fe",
+      "form_binding_evidence": "pilot_run_out_comparison_draft_and_photo_recovery.machining_bushing_reading_crosscheck"
     },
     {
       "path": "templates_docx/3 - FM/Inspecao final em Motores Ex d não WEG.docx",
@@ -2758,6 +2761,7 @@
     "word_pairs_compared": 1072,
     "method": "SHA-256, texto dos parágrafos, conjunto de expressões e rótulos fixos no corpo Word. A contagem exclui cabeçalhos e rodapés.",
     "counts_by_destination": {
+      "bma_bushing_editor_draft_pending_approval_and_assignment": 1,
       "bma_review_draft_pending_unit_criteria_and_approval": 1,
       "bma_rejuvenation_local_draft_pending_scope_and_equipment": 1,
       "bma_scope_draft_pending_nameplate_and_publication_rule": 1,
@@ -2773,7 +2777,7 @@
       "retain_photo_variant_for_comparison": 3,
       "retain_test_until_usage_evidence": 3,
       "retain_to_verify_bindings_of_catalog_variant": 1,
-      "retain_until_usage_evidence": 33
+      "retain_until_usage_evidence": 32
     },
     "archive_and_bma_current_form_crosscheck": {
       "date": "2026-12-01",
@@ -6298,6 +6302,74 @@
       "local_initial_report_copies_matched_by_sha256": 2,
       "documents_with_post_intervention_measurement_confirmed": 0,
       "peritagem_run_out_form_awaits_review": true
+    },
+    "machining_bushing_reading_crosscheck": {
+      "date": "2026-12-01",
+      "read_only_production_sources": true,
+      "os": "2026-06-17019",
+      "cell": "Usinagem",
+      "form": "Recuperação de Eixo e Tampas",
+      "authoring_source_version": 1,
+      "word_original": "templates_docx/3 - FM/Embuchamento de tampas Motor - Gerador.docx",
+      "word_original_sha256": "2d42353ed00a444daf7858a3ae17569a356ac599c4bd1154f81daf6be77e1696",
+      "word_fields_with_exact_occurrence_questions": 51,
+      "exact_occurrence_source_answer_rows_in_bubble_and_em": 62,
+      "identical_readings_with_same_bubble_question_and_occurrence": 10,
+      "word_table_header_unit": "mm",
+      "dimensions_unit_present_in_those_answer_records": 0,
+      "word_formula_fields_for_dimensions": 0,
+      "pilot_occurrence_status_in_bubble_and_em": "Em análise",
+      "legacy_form_requires_approval": true,
+      "word_measurement_columns": ["Medição inicial", "Pós-rebaixo", "Diâmetro externo da bucha", "Diâmetro interno da bucha", "Interferência bucha/tampa", "Data"],
+      "pilot_machining_attachments_matched_by_reference_and_order": 3,
+      "pilot_machining_attachments_retrieved_and_visually_reviewed": 3,
+      "pilot_machining_attachments_matching_already_reviewed_image_by_sha256": 1,
+      "pilot_machining_attachments_with_final_reading_visible": 0,
+      "pilot_machining_form_photo_answer_slots_with_files": 0,
+      "bma_scoped_form_occurrences": 33,
+      "bma_scoped_form_occurrences_with_all_ten_dimensional_inputs": 11,
+      "bma_scoped_approved_occurrences": 0,
+      "bubble_live_form_occurrences": 94,
+      "bubble_live_form_occurrences_under_review": 94,
+      "bubble_live_form_occurrences_approved": 0,
+      "dossier_title_search": { "documentos_rows_checked": 66, "docs_rows_checked": 62, "title_candidates": 0 },
+      "historical_dossier_content_review": {
+        "distinct_pdfs_or_word_outputs_checked": 52,
+        "pdf_pages_or_word_bodies_checked": 255,
+        "dossiers_with_matching_word_section": 2,
+        "dossiers": [
+          { "sha256": "9962ee61aaaf1a6dbb35877b5c50956fe5448ced553458f83a21cdcf884c7d35", "page": 23, "numeric_readings_matching_exact_occurrence": 5 },
+          { "sha256": "01580d3bda4e52f1f58f75176c29b9923b25d89e32a2e8c01a2d867890529a85", "page": 28, "numeric_readings_in_dimensional_table": 0 }
+        ],
+        "exact_source_form_occurrences_under_review": 2,
+        "interpretation": "As páginas comprovam que o layout integrava os dossiês gerados. A ocorrência aprovada e as atribuições operacionais para o EM seguem pendentes."
+      },
+      "em_editor_draft": {
+        "title": "Embuchamento de tampas de motor e gerador",
+        "model_id": "e53831a1-e9da-53ed-a303-9c7c579eb3fe",
+        "editor_revision": 1,
+        "workshop": "BMA",
+        "technical_import_reference_equipment_type": "MOTOR -  AC-BT - EX-D WEG",
+        "source_fields_linked": 51,
+        "source_fields_from_word": 51,
+        "approved_occurrence_required_by_each_form_binding": true,
+        "fixture_check_of_exact_source_occurrence_and_pending_block": true,
+        "fixture_pages": 1,
+        "fixture_pdf_visually_verified": true,
+        "fixture_pdf_sha256": "d1db6ee9d2937ccff8c2209baf0938650d1efe2c1d57654a557c1fc555c2b9c8",
+        "import_sha256": "5b651d8670b88f714ac183b9bc71ee86403a57a32bd5ad68f9af772dbe1fa460",
+        "local_import_copy": "artifacts/report-migration/embuchamento-tampas-bma.import.json",
+        "technical_import_script_sha256": "ede0da311c4a6dcbd6429789017edea3ff47d8244c948b5106f3bc26323f5ea7",
+        "rollback_rehearsal_verified": true,
+        "production_import_receipt_verified": true,
+        "production_supabase_schema": 164,
+        "editor_url": "https://em-web-production.up.railway.app/modelos-relatorio/e53831a1-e9da-53ed-a303-9c7c579eb3fe",
+        "published": false,
+        "assigned": false,
+        "issued": false,
+        "engineering_accepted": false
+      },
+      "result": "A ocorrência da Usinagem registra o rebaixo e as dimensões da bucha da mesma OS. O diâmetro interno da bucha tem campo próprio. Os anexos mostram as peças no torno. O comparativo continua pendente da leitura e da foto de Run Out após a intervenção."
     },
     "annex_selection": {
       "photos_retained": 19,
