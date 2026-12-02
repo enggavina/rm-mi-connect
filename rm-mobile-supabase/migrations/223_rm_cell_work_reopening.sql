@@ -86,11 +86,11 @@ select pg_temp.em_replace('rm_private.web_mutate_project_core_v1(uuid,text,jsonb
  $$    if project.data_real_de_entrega is not null or project.status_pcp in ('cancelado','finalizando_para_faturar') then
       raise exception 'Projeto encerrado não aceita planejamento.' using errcode='22023'; end if;$$,'');
 select pg_temp.em_replace('rm_private.web_mutate_project_core_v1(uuid,text,jsonb)',
- $$    before_record := case when is_new then null else to_jsonb(cell) end;$$,
- $$    if not is_new and cell.status='finalizado' and changes is distinct from '{"status":"para_execu__o"}'::jsonb then
-      raise exception 'Reabra a célula antes de editar o planejamento.' using errcode='22023';
-    end if;
-    before_record := case when is_new then null else to_jsonb(cell) end;$$);
+ $$    if not is_new and cell.status in ('finalizado','n_a') then
+      raise exception 'Célula concluída não aceita replanejamento.' using errcode='22023'; end if;$$,
+ $$    if not is_new and (cell.status='n_a'
+      or (cell.status='finalizado' and changes is distinct from '{"status":"para_execu__o"}'::jsonb)) then
+      raise exception 'Célula concluída não aceita replanejamento.' using errcode='22023'; end if;$$);
 
 -- Operational DTOs keep the existing fields used by older portal clients.
 do $snapshots$
