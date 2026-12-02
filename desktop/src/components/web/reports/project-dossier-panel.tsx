@@ -21,7 +21,7 @@ async function load(endpoint: string, signal: AbortSignal, data?: object) {
   return body;
 }
 
-export function ProjectDossierPanel({ projectId, onQueued }: { projectId: string; onQueued: () => void }) {
+export function ProjectDossierPanel({ projectId, onQueued, refresh = 0 }: { projectId: string; onQueued: () => void; refresh?: number }) {
   const endpoint = `/api/reports/projects/${projectId}/dossier`;
   const [sources, setSources] = useState<Item[] | null>(null);
   const [chosen, setChosen] = useState('');
@@ -41,7 +41,7 @@ export function ProjectDossierPanel({ projectId, onQueued }: { projectId: string
       if (!controller.signal.aborted) setSources(body.sources);
     }).catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
-  }, [endpoint, reload]);
+  }, [endpoint, reload, refresh]);
   useEffect(() => () => operation.current?.abort(), []);
 
   function update(next: Item[]) {

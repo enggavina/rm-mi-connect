@@ -50,14 +50,18 @@ function assertReportQuery(error: { code: string } | null) {
   }
 }
 
+type WordDraftSource = { revision: number; version: number; types: string[] };
+
 async function querySources(access: ReportAccess, context: ReportContext, project: string, template?: string, recordId?: string,
-  submitted?: { occurrences: boolean }) {
-  const rpc = submitted ? 'rm_sso_project_report_submitted_v1'
+  submitted?: { occurrences: boolean; records?: string[]; draft?: WordDraftSource }) {
+  const rpc = submitted?.records ? 'rm_sso_project_report_selected_sources_v1' : submitted ? 'rm_sso_project_report_submitted_v1'
     : recordId ? 'rm_sso_project_report_occurrence_v1' : 'rm_sso_project_report_sources_v1';
   const result = await reportDatabase().rpc(rpc, {
-    p_session_hash: access.sso.sessionHash, p_context: reportApprovalContext(access, context), p_project: project, p_template: template ?? null,
+    p_session_hash: access.sso.sessionHash, p_context: { ...reportApprovalContext(access, context),
+      ...(submitted?.draft ? { reportWordDraft: submitted.draft } : {}) }, p_project: project, p_template: template ?? null,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'),
-    ...(submitted ? { p_record: recordId ?? null, p_occurrences: submitted.occurrences } : recordId ? { p_record: recordId } : {}),
+    ...(submitted?.records ? { p_records: submitted.records }
+      : submitted ? { p_record: recordId ?? null, p_occurrences: submitted.occurrences } : recordId ? { p_record: recordId } : {}),
   });
   assertReportQuery(result.error);
   return result.data as unknown;
@@ -150,15 +154,19 @@ export async function validateProjectReportWorkshop(access: ReportAccess, projec
 }
 
 export async function getProjectReportSnapshot(access: ReportAccess, project: string, template: string, signal: AbortSignal,
-  recordId?: string, options?: { allowLegacyGallery: boolean; expectedWorkshop: string; submitted?: boolean }) {
+  recordId?: string, options?: { allowLegacyGallery: boolean; expectedWorkshop: string; submitted?: boolean; records?: string[]; draft?: WordDraftSource }) {
   const context = await readSsoWorkshopContext(access.sso);
   if (options && context.workshop.id !== options.expectedWorkshop) {
     throw new ReportCatalogError(403, 'A oficina da sessão foi alterada.');
   }
   const sources = projectReportSourcesSchema.parse(await querySources(access, context, project, template, recordId,
-    options?.submitted ? { occurrences: false } : undefined));
+    options?.submitted ? { occurrences: false, records: options.records, draft: options.draft } : undefined));
+  const selected = new Set(sources.records.flatMap(record => {
+    const occurrence = options?.submitted ? record.submitted : record.approved;
+    return occurrence ? [occurrence.id] : [];
+  }));
   if (sources.project.id !== project || sources.model.id !== template
-    || (recordId && !sources.records.some(record => (options?.submitted ? record.submitted : record.approved)?.id === recordId))) {
+    || (recordId && !selected.has(recordId)) || options?.records?.some(id => !selected.has(id))) {
     throw new ReportCatalogError(503, 'As fontes da OS não puderam ser confirmadas.');
   }
   const photoContext = await readSsoWorkshopContext(access.sso);
@@ -172,6 +180,8 @@ export async function getProjectReportSnapshot(access: ReportAccess, project: st
   const assets = legacy?.assets ?? await loadProjectReportPhotos(access, photoContext, project, collectReportPhotos(sources), signal);
   return { ...resolveProjectReport({ ...sources, records, photos: legacy?.photos ?? sources.photos }, assets),
     definition: sources.blueprint.definition, bindings: sources.blueprint.bindings, model: sources.model, workshop: context.workshop.id,
+    formSources: records.map(record => ({ celula: record.cell_id, formulario: record.form_id, nome_celula: record.cell_name,
+      nome_formulario: record.form_name, ocorrencia: (options?.submitted ? record.submitted : record.approved)?.id ?? null })),
     ...(legacy ? { legacyPhotos: { selected: legacy.photos.length, verified: legacy.assets.size } } : {}) };
 }
 

@@ -2,7 +2,7 @@ import { sameOriginPost } from '@/server/web/auth-policy';
 import { ReportCatalogError } from './catalog';
 import { maxReportDefinitionBytes } from './definition';
 
-export async function readReportJson(request: Request): Promise<unknown> {
+export async function readReportJson(request: Request, limit = maxReportDefinitionBytes): Promise<unknown> {
   if (!sameOriginPost(request.headers.get('origin'), request.headers.get('host'))) {
     throw new ReportCatalogError(403, 'Origem não autorizada.');
   }
@@ -10,7 +10,7 @@ export async function readReportJson(request: Request): Promise<unknown> {
     throw new ReportCatalogError(415, 'Envie uma definição JSON.');
   }
   const header = request.headers.get('content-length');
-  if (header !== null && (!/^\d+$/.test(header) || Number(header) > maxReportDefinitionBytes)) {
+  if (header !== null && (!/^\d+$/.test(header) || Number(header) > limit)) {
     throw new ReportCatalogError(413, 'Modelo excede o limite de tamanho.');
   }
   if (!request.body) throw new ReportCatalogError(400, 'Definição inválida.');
@@ -22,7 +22,7 @@ export async function readReportJson(request: Request): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > maxReportDefinitionBytes) throw new ReportCatalogError(413, 'Modelo excede o limite de tamanho.');
+      if (size > limit) throw new ReportCatalogError(413, 'Modelo excede o limite de tamanho.');
       chunks.push(value);
     }
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));

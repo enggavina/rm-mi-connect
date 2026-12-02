@@ -127,8 +127,9 @@ export async function readHostedWordPdf(project: string, generation: string) {
   return new Uint8Array(await data.arrayBuffer());
 }
 
-export async function signHostedWordOutput(project: string, generation: string, format: 'docx' | 'pdf') {
-  const { data, error } = await workshopStorage().createSignedUrl(hostedWordPath(project, generation, format), 60, { download: `relatorio.${format}` });
+export async function signHostedWordOutput(project: string, generation: string, format: 'docx' | 'pdf', inline = false) {
+  const { data, error } = await workshopStorage().createSignedUrl(hostedWordPath(project, generation, format), 60,
+    inline && format === 'pdf' ? undefined : { download: `relatorio.${format}` });
   return error ? undefined : data?.signedUrl;
 }
 

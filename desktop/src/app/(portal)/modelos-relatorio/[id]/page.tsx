@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { PageHeading } from '@/components/web/ui';
 import { ReportTemplateEditor } from '@/components/web/reports/report-template-editor';
+import { WordTemplateEditor } from '@/components/web/reports/word-template-editor';
 import { CreateReportTemplate } from '@/components/web/reports/report-catalog-client';
 import { reportCategories } from '@/server/reports/authoring';
 import { readReportTemplateEditor, reportCatalogAccess } from '@/server/reports/catalog';
@@ -17,7 +18,8 @@ export default async function ReportTemplatePage({ params }: { params: Promise<{
   return <>
     <Link className="back-link" href="/modelos-relatorio">Modelos de relatório</Link>
     <PageHeading title={model.title} eyebrow={`OFICINA ${workshopCode}`} description={reportCategories[model.category]} />
-    <ReportTemplateEditor key={model.id} model={model} sources={sources} />
+    <WordTemplateEditor key={`word:${model.id}`} model={model} sources={sources} />
+    <ReportTemplateEditor key={`${model.id}:${model.revision}`} model={model} sources={sources} />
     <section className="panel" aria-label="Duplicar o modelo"><div className="panel-header"><h2>Duplicar modelo</h2></div>
       <div className="panel-content"><CreateReportTemplate source={{ id: model.id, title: model.title }} /></div>
     </section>

@@ -1027,4 +1027,68 @@ end;
 $table_applicability$;
 
 \ir report_word_mcp.sql
+
+insert into public.rm_respostas(id,registro_formulario_id,questao_id,resposta)
+values(pg_temp.report_id(226001),pg_temp.report_id(34),pg_temp.report_id(24),'22');
+do $selected_word_sources$
+declare
+  model_id uuid:=pg_temp.report_id(226002);
+  project_id uuid:=pg_temp.report_id(30);
+  type_id uuid:=pg_temp.report_id(21);
+  session_hash text:=repeat('9',64);
+  selected uuid[]:=array[pg_temp.report_id(34),pg_temp.report_id(32)];
+  spec jsonb:='{"file":"Duas fontes.docx","sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","fields":["primeira","segunda"],"mapping":{"primeira":{"field":"primeira"},"segunda":{"field":"segunda"}}}';
+  preview_context jsonb;
+  draft jsonb;
+  result jsonb;
+begin
+  draft:=jsonb_build_object(
+    'definition','{"version":1,"layout":{"schemas":[[{"name":"primeira"},{"name":"segunda"}]]}}'::jsonb,
+    'bindings',jsonb_build_array(
+      jsonb_build_object('field','primeira','kind','answer','required',true,'cellId',pg_temp.report_id(20),
+        'formId',pg_temp.report_id(22),'questionId',pg_temp.report_id(23)),
+      jsonb_build_object('field','segunda','kind','answer','required',true,'cellId',pg_temp.report_id(20),
+        'formId',pg_temp.report_id(26),'questionId',pg_temp.report_id(24))
+    ));
+  perform pg_temp.report_call(1,'create',jsonb_build_object('id',model_id,'title','Duas fontes','category','ensaios','draft',draft));
+  perform pg_temp.report_call(1,'publish',jsonb_build_object('id',model_id,'revision',1));
+  perform public.rm_sso_report_word_catalog_v1(session_hash,pg_temp.report_context(1),'save',
+    jsonb_build_object('model',model_id,'revision',0,'source_version',1,'spec',spec),true,true);
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_selected_sources_v1(%L,pg_temp.report_context(1),%L,%L,true,false,%L)',
+    session_hash,project_id,model_id,selected),'PT404');
+
+  preview_context:=pg_temp.report_context(1)||jsonb_build_object('reportWordDraft',
+    jsonb_build_object('revision',1,'version',1,'types',jsonb_build_array(type_id)));
+  result:=public.rm_sso_project_report_selected_sources_v1(session_hash,preview_context,project_id,model_id,true,false,selected);
+  perform pg_temp.report_check(result->'model'->>'id'=model_id::text
+    and not exists(select 1 from rm_private.report_template_assignments where template_id=model_id),
+    'isolated preview reads the unpublished Word draft without assigning the equipment type');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_selected_sources_v1(%L,%L,%L,%L,true,false,%L)',
+    session_hash,jsonb_set(preview_context,'{reportWordDraft,revision}','2'),project_id,model_id,selected),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_selected_sources_v1(%L,%L,%L,%L,true,false,%L)',
+    session_hash,jsonb_set(preview_context,'{reportWordDraft,types}','[]'),project_id,model_id,selected),'PT404');
+  result:=public.rm_sso_report_word_catalog_v1(session_hash,pg_temp.report_context(1),'publish',
+    jsonb_build_object('model',model_id,'revision',1,'types',jsonb_build_array(type_id),'spec',spec,'assign_after_preview',true),true,true);
+  perform pg_temp.report_check(result->>'version'='1' and exists(select 1 from rm_private.report_template_assignments
+    where template_id=model_id and equipment_type_id=type_id and version=1),'Word publication assigns reviewed equipment types atomically');
+
+  result:=public.rm_sso_project_report_selected_sources_v1(session_hash,pg_temp.report_context(1),project_id,model_id,true,false,selected);
+  perform pg_temp.report_check(result->'records' @> jsonb_build_array(
+    jsonb_build_object('submitted',jsonb_build_object('id',pg_temp.report_id(32)),
+      'answers',jsonb_build_array(jsonb_build_object('answer','0'))),
+    jsonb_build_object('submitted',jsonb_build_object('id',pg_temp.report_id(34)),
+      'answers',jsonb_build_array(jsonb_build_object('answer','22')))
+  ),'Word selects independent occurrences and isolates the answers of each');
+  result:=public.rm_sso_project_report_selected_sources_v1(session_hash,pg_temp.report_context(1),project_id,model_id,true,false,selected[1:1]);
+  perform pg_temp.report_check(result->'records' @> jsonb_build_array(jsonb_build_object(
+    'submitted',jsonb_build_object('id',pg_temp.report_id(35),'status','em_an_lise'))),
+    'Word preserves the latest completed occurrence for unpinned sources regardless of review');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_selected_sources_v1(%L,pg_temp.report_context(1),%L,%L,true,false,%L)',
+    session_hash,project_id,model_id,array[pg_temp.report_id(32),pg_temp.report_id(35)]),'22023');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_selected_sources_v1(%L,pg_temp.report_context(1),%L,%L,true,false,%L)',
+    session_hash,project_id,model_id,array[pg_temp.report_id(33),pg_temp.report_id(34)]),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_selected_sources_v1(%L,pg_temp.report_context(2),%L,%L,true,false,%L)',
+    session_hash,project_id,model_id,selected),'PT404');
+end
+$selected_word_sources$;
 rollback;
