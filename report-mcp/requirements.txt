@@ -1,6 +1,4 @@
 mcp==1.26.0
-docxtpl==0.20.2
 httpx==0.29.0
-Jinja2==3.1.6
-python-docx==1.2.0
+-r ../desktop/report_generator/requirements.txt
 pywin32==311; sys_platform == "win32"
