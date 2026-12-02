@@ -79,6 +79,8 @@ test('Streamable HTTP exposes the Word tools and explicit write confirmations', 
   }
   assert.equal(tools.get('conferir_emissao_os')?.annotations?.readOnlyHint, true);
   assert.equal(tools.get('sugerir_vinculos_word')?.annotations?.readOnlyHint, true);
+  assert.equal(tools.get('consultar_projeto')?.annotations?.readOnlyHint, true);
+  assert.equal(tools.get('consultar_fila_celula')?.annotations?.readOnlyHint, true);
   assert.ok(tools.get('publicar_modelo')?.inputSchema.required?.includes('confirmar_publicacao'));
   assert.ok(tools.get('enviar_pdf')?.inputSchema.required?.includes('confirmar_envio'));
 }));

@@ -13,6 +13,7 @@ import { ReportCatalogError, reportCatalogOperation, runReportCatalogCommand } f
 import { reportDatabase } from './database';
 import { formWorkbookFields, maxFormWorkbook, validateFormWorkbook } from './form-template-workbook';
 import { mcpHeaders, type readMcpAccess } from './mcp-auth';
+import { cellQueueFields, operationalPage, readCellOperationalContext, readProjectOperationalContext } from './operational-context';
 import { canIssueProjectReports, getProjectReportReceipt, projectReportJobOperation, reportJobSchema } from './project-report-jobs';
 import { getProjectReportModels, getProjectReportSnapshot, getSubmittedReportOccurrences, reportApprovalContext } from './project-report-data';
 import { getDossierSources } from './project-dossier-data';
@@ -58,6 +59,8 @@ const word = { ...project, ...model, version };
 const proof = z.string().min(60).max(1500);
 const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('project'), os: z.string().trim().min(1).max(80) }).strict(),
+  z.object({ action: z.literal('project_operations'), os: z.string().trim().min(1).max(80), pagina: operationalPage.optional() }).strict(),
+  z.object({ action: z.literal('cell_queue'), ...cellQueueFields }).strict(),
   z.object({ action: z.literal('list'), ...project, record: uuid.optional() }).strict(),
   z.object({ action: z.literal('word_readiness'), ...project, record: uuid.optional(), model: uuid.optional(),
     version: version.optional(), page: z.number().int().min(1).max(1000).optional() }).strict()
@@ -440,6 +443,10 @@ export async function reportMcpCommand(session: Session, raw: unknown, signal: A
     }
     case 'project':
       return { project: uuid.parse(await catalog(session, 'project', { os: input.os })), workshop: session.context.workshop.code };
+    case 'project_operations':
+      return readProjectOperationalContext(session, uuid.parse(await catalog(session, 'project', { os: input.os })), input.pagina);
+    case 'cell_queue':
+      return readCellOperationalContext(session, input);
     case 'list':
       return listProjectWord(session, input);
     case 'word_readiness':
