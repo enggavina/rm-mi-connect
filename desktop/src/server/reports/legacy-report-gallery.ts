@@ -69,6 +69,12 @@ export function legacyGalleryRows(raw: unknown[], localProject: string, legacyPr
     || a.bubbleId.localeCompare(b.bubbleId));
 }
 
+async function hasEmGalleryRecords(project: string) {
+  const { data, error } = await reportDatabase().from('rm_fotos').select('id').eq('projeto_id', project).limit(1);
+  if (error) throw new ReportCatalogError(503, 'Não foi possível conferir o histórico da galeria do EM.');
+  return Boolean(data?.length);
+}
+
 export async function legacyReportGallery(sources: ProjectReportSources, signal: AbortSignal) {
   if (!legacyGalleryEligible(sources)) return null;
   const token = process.env.EM_REPORT_LEGACY_BUBBLE_TOKEN?.trim();
@@ -76,6 +82,8 @@ export async function legacyReportGallery(sources: ProjectReportSources, signal:
   const project = sources.project.id;
   const os = sources.project.numero;
   if (typeof os !== 'string' || !os.trim()) return null;
+  // An empty visible gallery can still represent a deliberate deletion in the EM.
+  if (await hasEmGalleryRecords(project)) return null;
   // Called only after the report source RPC checked the project, assignment and current workshop.
   const reference = await reportDatabase().from('rm_projetos').select('bubble_id')
     .eq('id', project).eq('numero', os).maybeSingle();
@@ -120,6 +128,7 @@ export async function legacyReportGallery(sources: ProjectReportSources, signal:
       }));
       deadline.throwIfAborted();
     }
+    if (await hasEmGalleryRecords(project)) return null;
     return { photos: selection.map(item => item.photo), assets };
   } catch (error) {
     if (error instanceof ReportCatalogError || error instanceof ReportSourceLimitError) throw error;

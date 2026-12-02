@@ -20,7 +20,7 @@ Use `-Templates` e `-Output` no instalador para escolher pastas. Os padrões sã
 
 Use `conferir_relatorio_em` para consultar as fontes e `emitir_relatorio_em` para enviar um PDF ao projeto após solicitação explícita. O EM usa a fila e o armazenamento privados do portal. A retentativa com a mesma edição e as mesmas fontes devolve a revisão existente. Use `baixar_pdf` para salvar a revisão localmente.
 
-Para um modelo de galeria com seleção obrigatória na BMA, uma galeria vazia no EM pode usar a seleção original da OS no Bubble Live. O backend valida a oficina e a OS, consulta somente as fotos selecionadas e guarda seus identificadores e hashes no comprovante. Uma foto faltante ou ilegível bloqueia a emissão. A consulta ao legado desta etapa cobre galerias integrais de fotos selecionadas.
+Para um modelo de galeria com seleção obrigatória na BMA, uma OS com zero registros de galeria no EM pode usar a seleção original da OS no Bubble Live. A conferência inclui a lixeira do EM para respeitar exclusões registradas. O backend valida a oficina e a OS, consulta somente as fotos selecionadas e guarda seus identificadores e hashes no comprovante. Uma foto faltante ou ilegível bloqueia a emissão. A consulta ao legado desta etapa cobre galerias integrais de fotos selecionadas.
 
 ## Cadastrar, revisar e publicar
 
