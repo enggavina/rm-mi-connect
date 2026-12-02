@@ -213,6 +213,29 @@ def listar_modelos(os: str, ocorrencia: str | None = None) -> dict:
 
 
 @mcp.tool()
+def conferir_emissao_os(os: str, ocorrencia: str | None = None, modelo: str | None = None,
+                        versao_word: int | None = None, pagina: int = 1) -> dict:
+    """Confere quais relatórios Word podem ser gerados e aponta pendências por modelo. Use proxima_pagina se houver."""
+    filters = {key: value for key, value in {"model": modelo, "version": versao_word}.items() if value is not None}
+    result = client.request("word_readiness", **location(os, ocorrencia), **filters, page=pagina)
+    for report in result["relatorios"]:
+        if report["status"] in ("pronto", "word_indisponivel") and matching_file(report["arquivo"], report["sha256"]):
+            report.update(status="pronto", disponibilidade="pasta local")
+    return result
+
+
+@mcp.tool()
+def sugerir_vinculos_word(modelo: str, revisao: int | None = None, os: str | None = None,
+                         versao_word: int | None = None, formulario_novo: str | None = None,
+                         formulario_origem: str | None = None) -> dict:
+    """Sugere vínculos por tag para revisão e compara versões do formulário. Use modelo e OS para uma versão Word publicada."""
+    selection = location(os) if os else {}
+    numbers = {"revision": revisao, "version": versao_word, "next_form": formulario_novo, "previous_form": formulario_origem}
+    selection.update({key: value for key, value in numbers.items() if value is not None})
+    return client.request("word_suggestions", model=modelo, **selection)
+
+
+@mcp.tool()
 def listar_envios_aprovados(os: str) -> dict:
     """Lista os IDs dos envios aprovados da OS com formulário, célula e data de revisão."""
     return client.request("occurrences", **location(os))

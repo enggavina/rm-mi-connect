@@ -132,6 +132,16 @@ export function hostedReportServer(session: Session, signal: AbortSignal) {
     async input => z.object({ word: z.array(z.unknown()), workshop: z.string() }).parse(await command({
       action: 'list', project: await project(input.os), record: input.ocorrencia,
     })), true);
+  tool('conferir_emissao_os', 'Confere quais relatórios Word podem ser gerados e aponta pendências por modelo. Use proxima_pagina se houver.',
+    { ...occurrence, modelo: uuid.optional(), versao_word: version.optional(), pagina: z.number().int().min(1).max(1000).optional() },
+    async input => Object(await command({ action: 'word_readiness', project: await project(input.os),
+      record: input.ocorrencia, model: input.modelo, version: input.versao_word, page: input.pagina })), true);
+  tool('sugerir_vinculos_word', 'Sugere vínculos por tag para revisão e compara versões do formulário. Para Word publicado, informe a OS e a versão.',
+    { modelo: uuid, revisao: revision.optional(), os: occurrence.os.optional(), versao_word: version.optional(),
+      formulario_novo: uuid.optional(), formulario_origem: uuid.optional() },
+    async input => Object(await command({ action: 'word_suggestions', model: input.modelo,
+      project: input.os ? await project(input.os) : undefined, revision: input.revisao, version: input.versao_word,
+      next_form: input.formulario_novo, previous_form: input.formulario_origem })), true);
   tool('listar_envios_para_relatorio', 'Lista as ocorrências preenchidas e suas versões de formulário na OS.', { os: occurrence.os },
     async ({ os }) => z.object({ occurrences: z.array(z.unknown()) }).parse(await command({ action: 'submitted_occurrences', project: await project(os) })), true);
   tool('consultar_fontes', 'Lista os vínculos autorizados da versão das fontes de um modelo.', { modelo: uuid, versao: version },

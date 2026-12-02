@@ -171,7 +171,7 @@ export async function getProjectReportSnapshot(access: ReportAccess, project: st
   if (legacy || records.some(form => form.submitted?.bubbleId)) await validateProjectReportWorkshop(access, project, context.workshop.id);
   const assets = legacy?.assets ?? await loadProjectReportPhotos(access, photoContext, project, collectReportPhotos(sources), signal);
   return { ...resolveProjectReport({ ...sources, records, photos: legacy?.photos ?? sources.photos }, assets),
-    definition: sources.blueprint.definition, model: sources.model, workshop: context.workshop.id,
+    definition: sources.blueprint.definition, bindings: sources.blueprint.bindings, model: sources.model, workshop: context.workshop.id,
     ...(legacy ? { legacyPhotos: { selected: legacy.photos.length, verified: legacy.assets.size } } : {}) };
 }
 

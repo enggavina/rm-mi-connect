@@ -2,9 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PDFDocument } from '@pdfme/pdf-lib';
 import { z } from 'zod';
 import { hasWebCapability } from '@/server/web/auth-policy';
+import { createFormTemplateData } from '@/server/web/form-template-data';
 import { createFormTemplateActions } from '@/server/web/form-template-mutations';
 import { mutate, type WebActionResult } from '@/server/web/mutation';
-import { readSsoWorkshopContext } from '@/server/web/sso-bridge';
+import { readSsoWorkshopContext, ssoWorkshopRead } from '@/server/web/sso-bridge';
 import { openSso, sealSso } from '@/server/web/sso-crypto';
 import { readStoredWordReportModel, signProjectReport, storeProjectReport, storeWordReportModel } from '@/server/web/project-dossier-storage';
 import { reportAuthoringSchema, reportCatalogCommandSchema, reportSourcesSchema } from './authoring';
@@ -15,8 +16,10 @@ import { mcpHeaders, type readMcpAccess } from './mcp-auth';
 import { canIssueProjectReports, getProjectReportReceipt, projectReportJobOperation, reportJobSchema } from './project-report-jobs';
 import { getProjectReportModels, getProjectReportSnapshot, getSubmittedReportOccurrences, reportApprovalContext } from './project-report-data';
 import { getDossierSources } from './project-dossier-data';
+import { ReportSourceLimitError } from './project-sources';
 import { stableReportId } from './legacy-report-gallery';
 import type { ReportValue } from './definition';
+import { boundFormIds, compareWordFormVersion, suggestWordBindings } from './word-mapping-suggestions';
 
 type Session = Awaited<ReturnType<typeof readMcpAccess>>;
 const uuid = z.uuid().transform(value => value.toLowerCase());
@@ -46,6 +49,8 @@ const spec = z.object({ file: fileName, sha256: digest, original_sha256: digest.
 const catalogEntry = z.object({ workshop_id: uuid, template_id: uuid, source_version: version, spec });
 const draftEntry = catalogEntry.extend({ revision });
 const wordEntry = catalogEntry.extend({ version, draft_revision: revision, equipment_types: z.array(uuid) });
+const publishedWord = z.object({ template_id: uuid, file: fileName, sha256: digest, source_version: version,
+  version, title: z.string(), current_source: z.boolean() });
 const project = { project: uuid };
 const model = { model: uuid };
 const selection = { ...project, ...model, record: uuid.optional() };
@@ -54,6 +59,13 @@ const proof = z.string().min(60).max(1500);
 const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('project'), os: z.string().trim().min(1).max(80) }).strict(),
   z.object({ action: z.literal('list'), ...project, record: uuid.optional() }).strict(),
+  z.object({ action: z.literal('word_readiness'), ...project, record: uuid.optional(), model: uuid.optional(),
+    version: version.optional(), page: z.number().int().min(1).max(1000).optional() }).strict()
+    .refine(input => input.version === undefined || input.model !== undefined),
+  z.object({ action: z.literal('word_suggestions'), ...model, project: uuid.optional(), version: version.optional(),
+    revision: revision.optional(), next_form: uuid.optional(), previous_form: uuid.optional() }).strict()
+    .refine(input => (input.version === undefined || (input.project && input.revision === undefined))
+      && (input.previous_form === undefined || input.next_form !== undefined)),
   z.object({ action: z.literal('occurrences'), ...project }).strict(),
   z.object({ action: z.literal('submitted_occurrences'), ...project }).strict(),
   z.object({ action: z.literal('sources') }).strict(),
@@ -147,6 +159,54 @@ async function readEmModel(session: Session, model: string, version: number) {
   return { definition, version };
 }
 
+async function listProjectWord(session: Session, input: { project: string; record?: string }) {
+  const models = await getProjectReportModels(session.access, input.project, input.record, session.context.workshop.id);
+  const published = z.array(publishedWord).parse(await catalog(session, 'list', { project: input.project }));
+  return { models, workshop: session.context.workshop.code,
+    word: published.filter(item => !input.record || models.some(model => model.id === item.template_id)) };
+}
+
+async function wordSuggestions(session: Session, input: Extract<z.infer<typeof command>, { action: 'word_suggestions' }>) {
+  requireManage(session);
+  if (!hasWebCapability(session.access, 'em.form_templates.read')) {
+    throw new ReportCatalogError(403, 'Sem permissão para ler os modelos de formulário.');
+  }
+  const item = input.version === undefined ? await readDraft(session, input.model, input.revision)
+    : await readWord(session, { project: input.project!, model: input.model, version: input.version });
+  if (!item) throw new ReportCatalogError(404, 'Rascunho Word indisponível.');
+  const { definition: { bindings } } = await readEmModel(session, input.model, item.source_version);
+  const data = createFormTemplateData(session.access.client, session.access.sso.capabilities,
+    ssoWorkshopRead(session.access.sso, session.access.client, session.context.workshop.id));
+  const ids = boundFormIds(bindings);
+  const forms = new Map<string, NonNullable<Awaited<ReturnType<typeof data.getPublishedFormTemplate>>>>();
+  for (let index = 0; index < ids.length; index += 6) {
+    const batch = await Promise.all(ids.slice(index, index + 6).map(id => data.getPublishedFormTemplate(id)));
+    for (const form of batch) if (form) forms.set(form.form.id, form);
+  }
+  const proposals = suggestWordBindings(item.spec, bindings, new Map([...forms].map(([id, form]) => [id, form.content.questions])));
+  let impact;
+  if (input.next_form) {
+    const published = await data.getPublishedFormTemplate(input.next_form);
+    const draft = published ? null : (await data.getFormTemplate(input.next_form))?.draft;
+    const next = published ?? draft;
+    if (!next) throw new ReportCatalogError(404, 'Nova versão de formulário indisponível nesta oficina.');
+    const family = [...forms.values()].filter(form => next.family_id && form.family_id === next.family_id
+      && form.form.id !== input.next_form);
+    const previousId = input.previous_form ?? draft?.source_form_id ?? (family.length === 1 ? family[0].form.id : undefined);
+    if (!previousId || !forms.has(previousId) || previousId === input.next_form) {
+      throw new ReportCatalogError(400, 'Informe a versão de origem do formulário vinculada ao modelo Word.');
+    }
+    const previous = forms.get(previousId)!;
+    impact = { formulario_origem: previousId, versao_origem: previous.version, formulario_novo: input.next_form,
+      versao_nova: published?.version ?? null, rascunho: !!draft,
+      campos: compareWordFormVersion(bindings, item.spec, previousId, previous.content.questions, next.content.questions) };
+  }
+  const latest = await readSsoWorkshopContext(session.access.sso);
+  if (latest.workshop.id !== session.context.workshop.id) throw new ReportCatalogError(403, 'A oficina da sessão foi alterada.');
+  return { modelo: input.model, versao_fontes: item.source_version, ...('revision' in item ? { revisao: item.revision } : { versao_word: item.version }),
+    formularios_indisponiveis: ids.filter(id => !forms.has(id)), ...proposals, ...(impact ? { impacto_nova_versao: impact } : {}) };
+}
+
 function decode(content: string, limit: number) {
   if (content.length > Math.ceil(limit / 3) * 4) throw new ReportCatalogError(413, 'Arquivo excede o limite.');
   const bytes = Buffer.from(content, 'base64');
@@ -226,7 +286,71 @@ async function wordSnapshot(session: Session, input: { project: string; model: s
     throw new ReportCatalogError(409, 'A versão atribuída às fontes não é a versão usada pelo Word.');
   }
   const data = wordValues(item.spec, snapshot);
-  return { ...data, references: snapshot.references, digest: sha256(JSON.stringify([snapshot.digest, item.spec.sha256, item.spec.mapping, input.record ?? null])) };
+  return { ...data, source: snapshot, references: snapshot.references,
+    digest: sha256(JSON.stringify([snapshot.digest, item.spec.sha256, item.spec.mapping, input.record ?? null])) };
+}
+
+async function wordReadiness(session: Session, input: Extract<z.infer<typeof command>, { action: 'word_readiness' }>, signal: AbortSignal) {
+  const { models, word, workshop } = await listProjectWord(session, input);
+  const applicable = input.model ? models.filter(model => model.id === input.model) : models;
+  if (input.model && !applicable.length) throw new ReportCatalogError(404, 'Modelo indisponível para esta OS e ocorrência.');
+  const page = input.page ?? 1;
+  const pageSize = 3;
+  const offset = (page - 1) * pageSize;
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(60_000)]);
+  const reports = await Promise.all(applicable.slice(offset, offset + pageSize).map(async model => {
+    const base = { modelo: model.id, nome: model.title, versao_fontes_atual: model.version };
+    const versions = word.filter(item => item.template_id === model.id);
+    const candidate = input.version === undefined ? (versions.find(item => item.current_source) ?? versions[0])
+      : versions.find(item => item.version === input.version);
+    if (!candidate) {
+      if (input.version !== undefined) throw new ReportCatalogError(404, 'Versão Word indisponível para esta OS e ocorrência.');
+      return { ...base, status: 'sem_word_publicado' };
+    }
+    const selected = { ...base, versao_word: candidate.version, versao_fontes: candidate.source_version,
+      arquivo: candidate.file, sha256: candidate.sha256 };
+    if (!candidate.current_source) return { ...selected, status: 'versao_fontes_alterada' };
+    try {
+      const target = { project: input.project, model: model.id, record: input.record, version: candidate.version };
+      const publication = await readWord(session, target);
+      const { pending, source, references } = await wordSnapshot(session, target, publication, deadline);
+      if (deadline.aborted) throw new ReportCatalogError(503, 'A conferência demorou demais. Tente filtrar por modelo.');
+      const occurrences = new Map<string, { ocorrencia: string; formulario: string; celula: string }>();
+      for (const items of Object.values(references)) for (const ref of items) {
+        if (ref.kind === 'form') occurrences.set(ref.id, { ocorrencia: ref.id, formulario: ref.formId, celula: ref.cellId });
+      }
+      const checks = pending.map(check => {
+        const rule = source.bindings.find(binding => binding.field === check.field);
+        const origin = source.checks.find(item => item.field === check.field && item.state === 'blocked');
+        const missing = origin ? source.missingInputs[check.field] : undefined;
+        const details = rule && { tipo: rule.kind, ...('cellId' in rule ? { celula: rule.cellId } : {}),
+          ...('formId' in rule ? { formulario: rule.formId } : {}), ...('questionId' in rule ? { pergunta: rule.questionId } : {}),
+          ...('key' in rule ? { campo_os: rule.key } : {}), ...('destinationCellId' in rule ? { destino: rule.destinationCellId } : {}),
+          ...('title' in rule ? { titulo: rule.title } : {}), ...('stage' in rule ? { etapa: rule.stage } : {}),
+          ...('beforeStage' in rule ? { antes: rule.beforeStage, depois: rule.afterStage } : {}),
+          ...('selectedOnly' in rule ? { selecionadas: rule.selectedOnly } : {}) };
+        return { ...check, ...(origin ? { revisar_em: origin.href } : {}),
+          ...(origin && details ? { fonte: details } : {}),
+          ...(missing ? { total_itens: missing.length, itens: missing.slice(0, 30) } : {}) };
+      });
+      const resolved = { ...selected, ocorrencias: [...occurrences.values()] };
+      if (checks.length) return { ...resolved, status: 'pendente', pendencias: checks };
+      const available = await readStoredWordReportModel(entryPath(publication), publication.spec.sha256);
+      return { ...resolved, status: available ? 'pronto' : 'word_indisponivel',
+        disponibilidade: available ? 'catálogo EM' : 'arquivo ausente ou divergente no catálogo' };
+    } catch (error) {
+      if (error instanceof ReportSourceLimitError) {
+        return { ...selected, status: 'pendente', motivo: 'As fontes excedem o limite do relatório. Restrinja as fotos ou os blocos.' };
+      }
+      if (!(error instanceof ReportCatalogError) || error.status === 403) throw error;
+      return { ...selected, status: error.status >= 500 ? 'conferencia_indisponivel' : 'pendente', motivo: error.message };
+    }
+  }));
+  const latest = await readSsoWorkshopContext(session.access.sso);
+  if (latest.workshop.id !== session.context.workshop.id) throw new ReportCatalogError(403, 'A oficina da sessão foi alterada.');
+  return { projeto: input.project, oficina: workshop, ocorrencia_solicitada: input.record ?? null,
+    pode_enviar_pdf: canIssueProjectReports(session.access), total: applicable.length, pagina: page,
+    proxima_pagina: offset + reports.length < applicable.length ? page + 1 : null, relatorios: reports };
 }
 
 async function issuePdf(session: Session, input: { ticket: string; content: string }, signal: AbortSignal) {
@@ -316,13 +440,12 @@ export async function reportMcpCommand(session: Session, raw: unknown, signal: A
     }
     case 'project':
       return { project: uuid.parse(await catalog(session, 'project', { os: input.os })), workshop: session.context.workshop.code };
-    case 'list': {
-      const models = await getProjectReportModels(access, input.project, input.record, session.context.workshop.id);
-      const published = z.array(z.object({ template_id: uuid, file: fileName, sha256: digest, source_version: version,
-        version, title: z.string(), current_source: z.boolean() })).parse(await catalog(session, 'list', { project: input.project }));
-      return { models, workshop: session.context.workshop.code,
-        word: published.filter(item => !input.record || models.some(model => model.id === item.template_id)) };
-    }
+    case 'list':
+      return listProjectWord(session, input);
+    case 'word_readiness':
+      return wordReadiness(session, input, signal);
+    case 'word_suggestions':
+      return wordSuggestions(session, input);
     case 'sources':
       requireManage(session);
       return reportSourcesSchema.parse(await reportCatalogOperation(access.sso, 'sources', {}, session.context.workshop.code));

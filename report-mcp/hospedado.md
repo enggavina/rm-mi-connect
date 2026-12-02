@@ -19,6 +19,8 @@ No Claude Team ou Enterprise, o responsável pelo workspace adiciona `Relatório
 2. Abra o Word e o PDF da prévia com a sua sessão no portal EM. As gerações hospedadas têm links de revisão válidos por até 55 minutos. Se a página pedir login, entre no portal e abra o mesmo link. Publique a versão Word após conferir a prévia e os tipos de equipamento.
 3. Peça a geração pelo Word publicado. Para anexar ao projeto, peça o envio da geração informada. Uma retentativa reutiliza a mesma geração. Uma reemissão usa nova geração e preserva as revisões anteriores. Confira o PDF privado e o dossiê no portal. A Engenharia registra o aceite na aba Relatórios da revisão emitida.
 
+Use `conferir_emissao_os` para verificar o catálogo e as pendências por modelo. Para revisar os vínculos do Word ou o impacto de uma nova versão do formulário, use `sugerir_vinculos_word` com permissão de gestão do catálogo. Consulte `proxima_pagina` para percorrer a lista de conferência.
+
 ## Configuração do EM
 
 Defina `EM_REPORTS_HOSTED_ENABLED=true` e `EM_REPORTS_OAUTH_CLIENTS` no serviço Railway `em-web` após o teste isolado e a conferência do conversor. A lista de clientes contém `id`, `label`, `redirectUris` e, para clientes confidenciais, `secretSha256`. Registre apenas os redirecionamentos exatos exibidos pelos clientes. O token dura cinco minutos. O refresh rotativo deve ser usado em até nove minutos e segue a validade da sessão corporativa. O acesso do usuário é verificado novamente na geração, no envio e no download.

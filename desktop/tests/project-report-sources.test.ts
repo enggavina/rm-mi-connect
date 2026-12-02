@@ -485,6 +485,9 @@ test('a lista de materiais mantém cada resposta opcional ou obrigatória em sua
   const pending = resolveProjectReport({ ...sources, records: [{ ...record, answers: record.answers.slice(0, 2) }] }, new Map());
   assert.equal(pending.checks[0].state, 'blocked');
   assert.match(pending.checks[0].message, /2 de 4 campos/);
+  assert.deepEqual(pending.missingInputs.ensaios, [
+    { row: 0, column: 1, questionIds: [id(21)] }, { row: 0, column: 4, questionIds: [id(24)] },
+  ]);
   for (const invalid of [
     [['1', { questionId: id(21) }]],
     [['1', 'texto fixo', '', '', '']],

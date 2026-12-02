@@ -71,11 +71,14 @@ test('Streamable HTTP exposes the Word tools and explicit write confirmations', 
     capabilities: {}, clientInfo: { name: 'integration', version: '1.0.0' } } });
   assert.equal(initialize.result.serverInfo.name, 'em-relatorios');
   const listed = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
-  const tools = new Map<string, { inputSchema: { required?: string[] } }>(listed.result.tools.map((tool: { name: string }) => [tool.name, tool]));
+  const tools = new Map<string, { inputSchema: { required?: string[] }; annotations?: { readOnlyHint?: boolean } }>(
+    listed.result.tools.map((tool: { name: string }) => [tool.name, tool]));
   for (const name of ['listar_modelos', 'cadastrar_modelo', 'mapear_campos', 'gerar_previa', 'gerar_relatorio', 'historico_relatorios',
     'baixar_exemplo_formulario', 'validar_modelo_formulario', 'importar_modelo_formulario']) {
     assert.ok(tools.has(name), name);
   }
+  assert.equal(tools.get('conferir_emissao_os')?.annotations?.readOnlyHint, true);
+  assert.equal(tools.get('sugerir_vinculos_word')?.annotations?.readOnlyHint, true);
   assert.ok(tools.get('publicar_modelo')?.inputSchema.required?.includes('confirmar_publicacao'));
   assert.ok(tools.get('enviar_pdf')?.inputSchema.required?.includes('confirmar_envio'));
 }));

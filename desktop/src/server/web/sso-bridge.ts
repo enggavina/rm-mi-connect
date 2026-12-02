@@ -77,11 +77,12 @@ export async function cellOperatorAccess(context: SsoContext, cell: string, chan
   });
 }
 
-export function ssoWorkshopRead(context: SsoContext, client: ReturnType<typeof localSsoClient>): WorkshopRead {
+export function ssoWorkshopRead(context: SsoContext, client: ReturnType<typeof localSsoClient>, expectedWorkshop?: string): WorkshopRead {
   return async (resource, args) => {
     const requestId = randomUUID();
     const confirmed = workshopRosterRequired(resource, args) ? await catalogWorkshops.authorizeTeamRead(context, requestId, args, resource)
       : { office: await catalogWorkshops.authorizeRead(context, requestId, resource, args), args };
+    if (expectedWorkshop && confirmed.office !== expectedWorkshop) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
     const response = await client.rpc('rm_web_workshop_read_v1', { p_read_id: requestId, p_resource: resource, p_args: confirmed.args });
     if (resource === 'gantt_snapshot' && response.error?.code === 'PT413') {
       throw new Error('O Gantt excede o limite desta consulta. Selecione um projeto ou uma célula.');
