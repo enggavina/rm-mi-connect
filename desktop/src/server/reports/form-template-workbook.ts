@@ -82,25 +82,27 @@ export async function validateFormWorkbook(bytes: Buffer, titulo: string, draftI
       if (value == null) return '';
       if (typeof value === 'string' || (index === 0 && typeof value === 'number')) return String(value).trim();
       issue(line, field, 'Use um valor simples na célula.');
-      return '';
+      return null;
     });
     row.eachCell((_, index) => {
       if (index > headers.length) issue(line, 'Colunas extras', 'Mantenha os dados nas colunas do exemplo.');
     });
-    if (issues.length !== before || !values.some(Boolean)) return;
+    if (!values.some(Boolean)) return;
     const [order, enunciado, input, unit, required, tag, optionText] = values;
     const position = Number(order);
-    if (!/^\d+$/.test(order) || !Number.isSafeInteger(position) || position < 1 || position > 1_000_000_000) {
-      issue(line, 'Ordem', 'Informe um inteiro positivo de até 1.000.000.000.');
-    } else if (orders.has(position)) issue(line, 'Ordem', 'Esta posição já foi usada.');
-    orders.add(position);
-    if (!enunciado) issue(line, 'Pergunta', 'Informe o enunciado.');
-    const tipo = typeByLabel.get(label(input));
-    if (!tipo) issue(line, 'Tipo de entrada', 'Informe um tipo de pergunta do EM.');
+    if (order !== null) {
+      if (!/^\d+$/.test(order) || !Number.isSafeInteger(position) || position < 1 || position > 1_000_000_000) {
+        issue(line, 'Ordem', 'Informe um inteiro positivo de até 1.000.000.000.');
+      } else if (orders.has(position)) issue(line, 'Ordem', 'Esta posição já foi usada.');
+      else orders.add(position);
+    }
+    if (enunciado === '') issue(line, 'Pergunta', 'Informe o enunciado.');
+    const tipo = input !== null ? typeByLabel.get(label(input)) : undefined;
+    if (input !== null && !tipo) issue(line, 'Tipo de entrada', 'Informe um tipo de pergunta do EM.');
     const dimensoes = unit ? unitByLabel.get(unit.normalize('NFC')) : null;
     if (unit && !dimensoes) issue(line, 'Unidade', 'Use uma unidade do EM e confira maiúsculas e minúsculas.');
     else if (unit && tipo && !dimensionTypes.has(tipo)) issue(line, 'Unidade', 'Este tipo de pergunta não aceita unidade.');
-    const mandatory = label(required);
+    const mandatory = label(required ?? '');
     if (!['', 'sim', 'nao'].includes(mandatory) || (tipo === 'subt_tulo' && mandatory === 'sim')) {
       issue(line, 'Obrigatória', tipo === 'subt_tulo' ? 'Use Não para subtítulos.' : 'Use Sim ou Não.');
     }
@@ -109,11 +111,11 @@ export async function validateFormWorkbook(bytes: Buffer, titulo: string, draftI
       if (tags.has(key)) issue(line, 'Tag', 'Esta tag já foi usada.');
       tags.add(key);
     }
-    const options = optionText.split(/\r?\n/).map(option => option.trim()).filter(Boolean);
-    if (tipo && choiceTypes.has(tipo) !== (options.length > 0)) {
+    const options = (optionText ?? '').split(/\r?\n/).map(option => option.trim()).filter(Boolean);
+    if (tipo && optionText !== null && choiceTypes.has(tipo) !== (options.length > 0)) {
       issue(line, 'Opções', choiceTypes.has(tipo) ? 'Informe ao menos uma opção, uma por linha na célula.' : 'Este tipo de pergunta não usa opções.');
     }
-    if (!tipo || issues.length !== before) return;
+    if (!tipo || !enunciado || issues.length !== before) return;
     const id = stableReportId([draftId, 'question', String(position)]);
     questions.push({ id, indice: String(position), enunciado, title: null, subtitulo: null, tag: tag || null, tipo, subtipo: null,
       dimensoes: dimensoes ?? null, obrigatorio: mandatory === 'sim', colaborador_filtro_perfil: null,
