@@ -45,6 +45,12 @@ async function main() {
     const health = await request('/api/health');
     assert.equal(health.status, 200); assert.equal((await health.json()).status, 'ok');
 
+    const unavailablePhoto = await request('/api/recebimentos/fotos/invalido');
+    assert.equal(unavailablePhoto.status, 404);
+    assert.equal(unavailablePhoto.headers.get('referrer-policy'), 'no-referrer');
+    assert.match(unavailablePhoto.headers.get('cache-control') || '', /no-store/);
+    assert.equal(unavailablePhoto.headers.get('location'), null);
+
     assert.equal((await request('/api/web/workshop')).status, 401);
     assert.equal((await request('/api/web/workshop', { headers: { Cookie: 'em-sso-session=forged' } })).status, 401);
     const login = await request('/login'), html = await login.text();

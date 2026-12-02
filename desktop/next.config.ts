@@ -12,6 +12,8 @@ const config: NextConfig = {
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
     ] }, { source: '/api/reports/mcp', headers: [
       { key: 'Referrer-Policy', value: 'same-origin' },
+    ] }, { source: '/api/recebimentos/fotos/:token', headers: [
+      { key: 'Referrer-Policy', value: 'no-referrer' },
     ] }, { source: '/operacao/celulas/:cellId', headers: [
       { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
     ] }, { source: '/operacao/celulas/:cellId/projetos/:projectId/registro-fotos', headers: [
