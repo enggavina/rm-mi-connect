@@ -10,7 +10,7 @@ import { ReportCatalogError, reportCatalogOperation, runReportCatalogCommand } f
 import { reportDatabase } from './database';
 import { mcpHeaders, type readMcpAccess } from './mcp-auth';
 import { canIssueProjectReports, getProjectReportReceipt, projectReportJobOperation, reportJobSchema } from './project-report-jobs';
-import { getProjectReportModels, getProjectReportSnapshot, reportApprovalContext } from './project-report-data';
+import { getProjectReportModels, getProjectReportSnapshot, getSubmittedReportOccurrences, reportApprovalContext } from './project-report-data';
 import { getDossierSources } from './project-dossier-data';
 import { stableReportId } from './legacy-report-gallery';
 import type { ReportValue } from './definition';
@@ -37,7 +37,7 @@ const from = z.object({
   && (!value.first_line || !value.as || value.as === 'text'));
 const mapping = z.record(name, from.nullable());
 const spec = z.object({ file: fileName, sha256: digest, original_sha256: digest.optional(),
-  fields: z.array(name).min(1).max(120), mapping }).strict()
+  fields: z.array(name).min(1).max(160), mapping }).strict()
   .refine(value => new Set(value.fields).size === value.fields.length
     && Object.keys(value.mapping).every(field => value.fields.includes(field)));
 const catalogEntry = z.object({ workshop_id: uuid, template_id: uuid, source_version: version, spec });
@@ -52,6 +52,7 @@ const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('project'), os: z.string().trim().min(1).max(80) }).strict(),
   z.object({ action: z.literal('list'), ...project, record: uuid.optional() }).strict(),
   z.object({ action: z.literal('occurrences'), ...project }).strict(),
+  z.object({ action: z.literal('submitted_occurrences'), ...project }).strict(),
   z.object({ action: z.literal('sources') }).strict(),
   z.object({ action: z.literal('questions'), cellId: uuid, formId: uuid }).strict(),
   z.object({ action: z.literal('em_model'), ...model, version }).strict(),
@@ -207,7 +208,8 @@ function scopeFor(session: Session, ttl: number) {
 
 async function wordSnapshot(session: Session, input: { project: string; model: string; record?: string },
   item: z.infer<typeof catalogEntry>, signal: AbortSignal) {
-  const snapshot = await getProjectReportSnapshot(session.access, input.project, input.model, signal, input.record);
+  const snapshot = await getProjectReportSnapshot(session.access, input.project, input.model, signal, input.record,
+    { allowLegacyGallery: true, expectedWorkshop: session.context.workshop.id, submitted: true });
   if (snapshot.workshop !== session.context.workshop.id || snapshot.model.version !== item.source_version) {
     throw new ReportCatalogError(409, 'A versão atribuída às fontes não é a versão usada pelo Word.');
   }
@@ -255,7 +257,7 @@ async function nativeReport(session: Session,
   }
   const workshop = session.context.workshop.id;
   const snapshot = await getProjectReportSnapshot(session.access, input.project, input.model, signal, input.record,
-    { allowLegacyGallery: input.allowLegacyGallery, expectedWorkshop: workshop });
+    { allowLegacyGallery: input.allowLegacyGallery, expectedWorkshop: workshop, submitted: true });
   const result = { model: snapshot.model, checks: snapshot.checks, legacyPhotos: snapshot.legacyPhotos ?? null,
     dossier: `/projetos/${input.project}?tab=relatorios` };
   if (input.action === 'native_check' || snapshot.checks.some(entry => entry.state === 'blocked')) return { ...result, job: null };
@@ -283,7 +285,7 @@ export async function reportMcpCommand(session: Session, raw: unknown, signal: A
     case 'project':
       return { project: uuid.parse(await catalog(session, 'project', { os: input.os })), workshop: session.context.workshop.code };
     case 'list': {
-      const models = await getProjectReportModels(access, input.project, input.record);
+      const models = await getProjectReportModels(access, input.project, input.record, session.context.workshop.id);
       const published = z.array(z.object({ template_id: uuid, file: fileName, sha256: digest, source_version: version,
         version, title: z.string(), current_source: z.boolean() })).parse(await catalog(session, 'list', { project: input.project }));
       return { models, workshop: session.context.workshop.code,
@@ -294,6 +296,8 @@ export async function reportMcpCommand(session: Session, raw: unknown, signal: A
       return reportSourcesSchema.parse(await reportCatalogOperation(access.sso, 'sources', {}, session.context.workshop.code));
     case 'occurrences':
       return { occurrences: await catalog(session, 'occurrences', { project: input.project }) };
+    case 'submitted_occurrences':
+      return { occurrences: await getSubmittedReportOccurrences(access, input.project, session.context.workshop.id) };
     case 'questions':
       requireManage(session);
       return reportCatalogOperation(access.sso, 'questions', { cellId: input.cellId, formId: input.formId }, session.context.workshop.code);

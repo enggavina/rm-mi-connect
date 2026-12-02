@@ -10,6 +10,7 @@ import { ReportCatalogError, reportCatalogEnabled } from './catalog';
 import { reportDatabase } from './database';
 import { readReportImageContent, reportPhotoByteBudget } from './photo-content';
 import { legacyReportGallery } from './legacy-report-gallery';
+import { loadReportLegacyForms } from './legacy-report-forms';
 import { collectReportPhotos, maxReportPhotos, maxReportSourceBytes, projectReportListSchema, projectReportSourcesSchema, resolveProjectReport,
   ReportSourceLimitError, type ReportPhotoContent } from './project-sources';
 
@@ -49,19 +50,30 @@ function assertReportQuery(error: { code: string } | null) {
   }
 }
 
-async function querySources(access: ReportAccess, context: ReportContext, project: string, template?: string, recordId?: string) {
-  const result = await reportDatabase().rpc(recordId ? 'rm_sso_project_report_occurrence_v1' : 'rm_sso_project_report_sources_v1', {
+async function querySources(access: ReportAccess, context: ReportContext, project: string, template?: string, recordId?: string,
+  submitted?: { occurrences: boolean }) {
+  const rpc = submitted ? 'rm_sso_project_report_submitted_v1'
+    : recordId ? 'rm_sso_project_report_occurrence_v1' : 'rm_sso_project_report_sources_v1';
+  const result = await reportDatabase().rpc(rpc, {
     p_session_hash: access.sso.sessionHash, p_context: reportApprovalContext(access, context), p_project: project, p_template: template ?? null,
     p_forms: hasWebCapability(access, 'em.forms.read'), p_photos: hasWebCapability(access, 'em.photos.read'),
-    ...(recordId ? { p_record: recordId } : {}),
+    ...(submitted ? { p_record: recordId ?? null, p_occurrences: submitted.occurrences } : recordId ? { p_record: recordId } : {}),
   });
   assertReportQuery(result.error);
   return result.data as unknown;
 }
 
-export async function getProjectReportModels(access: ReportAccess, project: string, recordId?: string) {
+export async function getProjectReportModels(access: ReportAccess, project: string, recordId?: string, expectedWorkshop?: string) {
   const context = await readSsoWorkshopContext(access.sso);
-  return projectReportListSchema.parse(await querySources(access, context, project, undefined, recordId)).models;
+  if (expectedWorkshop && context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'A oficina da sessão foi alterada.');
+  return projectReportListSchema.parse(await querySources(access, context, project, undefined, recordId,
+    expectedWorkshop && recordId ? { occurrences: false } : undefined)).models;
+}
+
+export async function getSubmittedReportOccurrences(access: ReportAccess, project: string, expectedWorkshop: string) {
+  const context = await readSsoWorkshopContext(access.sso);
+  if (context.workshop.id !== expectedWorkshop) throw new ReportCatalogError(403, 'A oficina da sessão foi alterada.');
+  return querySources(access, context, project, undefined, undefined, { occurrences: true });
 }
 
 async function readImage(access: ReportAccess, reference: PhotoReference, signal: AbortSignal) {
@@ -138,23 +150,27 @@ export async function validateProjectReportWorkshop(access: ReportAccess, projec
 }
 
 export async function getProjectReportSnapshot(access: ReportAccess, project: string, template: string, signal: AbortSignal,
-  recordId?: string, options?: { allowLegacyGallery: boolean; expectedWorkshop: string }) {
+  recordId?: string, options?: { allowLegacyGallery: boolean; expectedWorkshop: string; submitted?: boolean }) {
   const context = await readSsoWorkshopContext(access.sso);
   if (options && context.workshop.id !== options.expectedWorkshop) {
     throw new ReportCatalogError(403, 'A oficina da sessão foi alterada.');
   }
-  const sources = projectReportSourcesSchema.parse(await querySources(access, context, project, template, recordId));
+  const sources = projectReportSourcesSchema.parse(await querySources(access, context, project, template, recordId,
+    options?.submitted ? { occurrences: false } : undefined));
   if (sources.project.id !== project || sources.model.id !== template
-    || (recordId && !sources.records.some(record => record.approved?.id === recordId))) {
+    || (recordId && !sources.records.some(record => (options?.submitted ? record.submitted : record.approved)?.id === recordId))) {
     throw new ReportCatalogError(503, 'As fontes da OS não puderam ser confirmadas.');
   }
   const photoContext = await readSsoWorkshopContext(access.sso);
   if (photoContext.workshop.id !== context.workshop.id) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado. Entre novamente.');
-  const legacy = options?.allowLegacyGallery && photoContext.workshop.code === 'BMA'
-    && hasWebCapability(access, 'em.photos.read') ? await legacyReportGallery(sources, signal) : null;
-  if (legacy) await validateProjectReportWorkshop(access, project, context.workshop.id);
+  const bma = photoContext.workshop.code === 'BMA';
+  const [legacy, records] = await Promise.all([
+    options?.allowLegacyGallery && bma && hasWebCapability(access, 'em.photos.read') ? legacyReportGallery(sources, signal) : null,
+    options?.submitted && bma && hasWebCapability(access, 'em.forms.read') ? loadReportLegacyForms(sources, signal) : sources.records,
+  ]);
+  if (legacy || records.some(form => form.submitted?.bubbleId)) await validateProjectReportWorkshop(access, project, context.workshop.id);
   const assets = legacy?.assets ?? await loadProjectReportPhotos(access, photoContext, project, collectReportPhotos(sources), signal);
-  return { ...resolveProjectReport(legacy ? { ...sources, photos: legacy.photos } : sources, assets),
+  return { ...resolveProjectReport({ ...sources, records, photos: legacy?.photos ?? sources.photos }, assets),
     definition: sources.blueprint.definition, model: sources.model, workshop: context.workshop.id,
     ...(legacy ? { legacyPhotos: { selected: legacy.photos.length, verified: legacy.assets.size } } : {}) };
 }

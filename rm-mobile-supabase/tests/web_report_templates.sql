@@ -51,7 +51,8 @@ insert into public.rm_registros_formulario(id,projeto_id,celula_id,form_id,statu
   (pg_temp.report_id(34),pg_temp.report_id(30),pg_temp.report_id(20),pg_temp.report_id(26),'aprovado',true,true,clock_timestamp(),clock_timestamp()),
   (pg_temp.report_id(35),pg_temp.report_id(30),pg_temp.report_id(20),pg_temp.report_id(22),'em_an_lise',true,false,null,clock_timestamp()+interval '1 minute');
 insert into public.rm_respostas(id,registro_formulario_id,questao_id,resposta) values
-  (pg_temp.report_id(60),pg_temp.report_id(32),pg_temp.report_id(23),'0');
+  (pg_temp.report_id(60),pg_temp.report_id(32),pg_temp.report_id(23),'0'),
+  (pg_temp.report_id(172001),pg_temp.report_id(35),pg_temp.report_id(23),'11');
 insert into public.rm_fotos(id,projeto_id,celula_id,titulo,foto_url,numero) values
   (pg_temp.report_id(36),pg_temp.report_id(30),pg_temp.report_id(20),'Foto da OS','https://fixture.test/local-a.jpg',1),
   (pg_temp.report_id(37),pg_temp.report_id(31),pg_temp.report_id(20),'Foto de outra OS','https://fixture.test/local-b.jpg',1);
@@ -174,6 +175,23 @@ begin
   perform pg_temp.report_check(response->'records'->0->'latest'->>'id'=pg_temp.report_id(35)::text,'newer pending occurrence is visible for review');
   perform pg_temp.report_check(response->'records'->0->'answers'->0->>'answer'='0','zero is preserved');
   perform pg_temp.report_check(jsonb_array_length(response->'photos')=1 and response->'photos'->0->>'id'=pg_temp.report_id(36)::text,'photo from another OS is excluded');
+  response:=public.rm_sso_project_report_submitted_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),first_id,true,true,null,false);
+  perform pg_temp.report_check(response->'records'->0->'submitted'->>'id'=pg_temp.report_id(35)::text
+    and response->'records'->0->'submitted'->>'status'='em_an_lise'
+    and response->'records'->0->'answers'->0->>'answer'='11','MCP accepts latest submitted source in review');
+  perform pg_temp.report_check(public.rm_sso_project_report_submitted_v1(repeat('9',64),pg_temp.report_context(1),
+    pg_temp.report_id(30),first_id,true,true,pg_temp.report_id(32),false)->'records'->0->'answers'->0->>'answer'='0',
+    'MCP respects the exact submitted occurrence');
+  perform pg_temp.report_check(public.rm_sso_project_report_submitted_v1(repeat('9',64),pg_temp.report_context(1),
+    pg_temp.report_id(30),null,true,true,null,true) @> jsonb_build_array(jsonb_build_object('id',pg_temp.report_id(35))),
+    'MCP lists completed pending occurrences');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_submitted_v1(%L,pg_temp.report_context(1),%L,%L,true,true,%L,false)',
+    repeat('9',64),pg_temp.report_id(30),first_id,pg_temp.report_id(33)),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_submitted_v1(%L,pg_temp.report_context(2),%L,null,true,true,null,true)',
+    repeat('9',64),pg_temp.report_id(30)),'PT404');
+  perform pg_temp.report_deny(format('select public.rm_sso_project_report_submitted_v1(%L,pg_temp.report_context(1),%L,null,false,true,null,true)',
+    repeat('9',64),pg_temp.report_id(30)),'42501');
+  response:=public.rm_sso_project_report_sources_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),first_id,true,true);
   photo_request:=jsonb_build_array(jsonb_build_object('id',pg_temp.report_id(36),'updated_at',response->'photos'->0->>'updated_at'));
   perform pg_temp.report_check(public.rm_sso_project_report_photo_refs_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),photo_request)->0->>'id'=pg_temp.report_id(36)::text,'exact photo reference');
   perform pg_temp.report_deny(format('select public.rm_sso_project_report_photo_refs_v1(%L,pg_temp.report_context(1),%L,%L)',repeat('9',64),pg_temp.report_id(31),photo_request),'PT409');

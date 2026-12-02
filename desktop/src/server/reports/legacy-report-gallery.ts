@@ -1,15 +1,13 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { BubbleClient } from '@/server/bridge/client';
 import { relayLegacyWorkshopImage } from '@/server/web/workshop-media';
 import { ReportCatalogError } from './catalog';
 import { reportDatabase } from './database';
+import { legacyReportId as bubbleId, openLegacyReportProject } from './legacy-report-client';
 import { readReportImageContent, reportPhotoByteBudget } from './photo-content';
 import { maxReportPhotos, ReportSourceLimitError, type ProjectReportSources, type ReportPhotoContent } from './project-sources';
 
-const bubbleApi = 'https://rm.miconnect.app.br/api/1.1';
 const bubblePhotoHost = '5dd428bcc7becd1b94f9a1fac504e910.cdn.bubble.io';
-const bubbleId = z.string().regex(/^\d+x\d+$/).max(64);
 const photoOrder = z.number().finite().nullish();
 const bubblePhoto = z.object({
   _id: bubbleId, ProjetoRM: bubbleId, Lixeira: z.boolean().nullish(),
@@ -77,41 +75,24 @@ async function hasEmGalleryRecords(project: string) {
 
 export async function legacyReportGallery(sources: ProjectReportSources, signal: AbortSignal) {
   if (!legacyGalleryEligible(sources.model.category, sources.photos.length, sources.blueprint.bindings)) return null;
-  const token = process.env.EM_REPORT_LEGACY_BUBBLE_TOKEN?.trim();
-  if (!token) return null;
+  if (!process.env.EM_REPORT_LEGACY_BUBBLE_TOKEN?.trim()) return null;
   const project = sources.project.id;
   const os = sources.project.numero;
   if (typeof os !== 'string' || !os.trim()) return null;
   // An empty visible gallery can still represent a deliberate deletion in the EM.
   if (await hasEmGalleryRecords(project)) return null;
-  // Called only after the report source RPC checked the project, assignment and current workshop.
-  const reference = await reportDatabase().from('rm_projetos').select('bubble_id')
-    .eq('id', project).eq('numero', os).maybeSingle();
-  if (reference.error) throw new ReportCatalogError(503, 'Não foi possível consultar a referência legada da OS.');
-  const legacy = bubbleId.safeParse(reference.data?.bubble_id);
-  if (!legacy.success) return null;
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(55_000)]);
-  const bubble = new BubbleClient({
-    baseUrl: bubbleApi, token, syncIdField: '', webhookAllowlist: [], webhookToken: undefined, endpointOverrides: {},
-  }, (input, init) => {
-    const url = typeof input === 'string' ? new URL(input) : null;
-    if (!url || url.origin !== 'https://rm.miconnect.app.br' || (init?.method ?? 'GET') !== 'GET'
-      || !/^\/api\/1\.1\/obj\/(?:projetorm\/\d+x\d+|fotosrm)$/.test(url.pathname)) {
-      throw new Error('Consulta legada inválida.');
-    }
-    return fetch(input, { ...init, cache: 'no-store', signal: AbortSignal.any([deadline, init?.signal ?? deadline]) });
-  });
   try {
-    const upstream = await bubble.get('projetorm', legacy.data);
-    if (upstream.Numero !== os) throw new ReportCatalogError(409, 'O número da OS diverge do projeto no Bubble.');
+    const legacy = await openLegacyReportProject(project, os, deadline);
+    if (!legacy) return null;
     const raw = [];
-    for await (const page of bubble.pages('fotosrm', '1970-01-01T00:00:00.000Z',
-      new Date().toISOString(), [{ key: 'ProjetoRM', constraint_type: 'equals', value: legacy.data },
+    for await (const page of legacy.bubble.pages('fotosrm', '1970-01-01T00:00:00.000Z',
+      new Date().toISOString(), [{ key: 'ProjetoRM', constraint_type: 'equals', value: legacy.project },
         { key: 'Seleçao_relatorio', constraint_type: 'equals', value: true }])) {
       raw.push(...page);
       if (raw.length > maxReportPhotos) throw new ReportSourceLimitError();
     }
-    const selection = legacyGalleryRows(raw, project, legacy.data);
+    const selection = legacyGalleryRows(raw, project, legacy.project);
     if (!selection.length) return null;
     const budget = reportPhotoByteBudget(selection.length);
     const assets = new Map<string, ReportPhotoContent>();

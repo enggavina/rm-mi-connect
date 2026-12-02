@@ -15,15 +15,22 @@ const project = z.object({
 });
 export const projectReportModel = z.object({ id: uuid, title: z.string(), category: reportCategorySchema, version: z.number().int().positive() });
 const submission = z.object({ id: uuid, status: nullableText, updated_at: z.string(), reviewed_at: nullableText.optional(),
-  reviewer: z.object({ id: uuid, name: z.string(), updated_at: z.string() }).optional() });
+  reviewer: z.object({ id: uuid, name: z.string(), updated_at: z.string() }).optional(),
+  bubbleId: z.string().regex(/^\d+x\d+$/).max(64).optional() });
+const legacyFormReference = z.object({ form: z.string(), cell: z.string(), questions: z.array(z.object({ id: uuid,
+  bubbleId: nullableText, tag: nullableText, type: nullableText, unit: nullableText, label: nullableText,
+  items: z.record(z.string(), z.string()),
+})) });
 const record = z.object({
   cell_id: uuid, form_id: uuid, cell_name: nullableText, form_name: nullableText,
-  latest: submission.nullable(), approved: submission.nullable(),
+  latest: submission.nullable(), approved: submission.nullable(), submitted: submission.nullable().optional(),
+  legacy: legacyFormReference.nullish(),
   questions: z.array(z.object({ id: uuid, label: nullableText })),
   answers: z.array(z.object({
     id: uuid, question_id: uuid.nullable(), legacy_tag: reportLegacyAnswerTag.optional(),
     label: nullableText, type: nullableText, answer: nullableText, items: z.array(z.string()),
     date: nullableText, end_date: nullableText, time: nullableText, unit: nullableText, updated_at: z.string(),
+    bubbleId: z.string().regex(/^\d+x\d+$/).max(64).optional(),
   }).refine(answer => (answer.question_id === null) === (answer.legacy_tag !== undefined))),
 });
 const photo = z.object({
@@ -153,8 +160,9 @@ function answerValue(answer: Answer): string | number | null {
 type SourceRef =
   | { kind: 'project'; key: string; updatedAt: string; equipmentUpdatedAt: string | null; clientUpdatedAt: string | null }
   | { kind: 'form'; id: string; formId: string; cellId: string; updatedAt: string; reviewedAt: string | null;
+      bubbleId?: string;
       reviewer?: { id: string; updatedAt: string };
-      answers: { id: string; questionId: string | null; updatedAt: string; legacyTag?: string }[] }
+      answers: { id: string; questionId: string | null; updatedAt: string; legacyTag?: string; bubbleId?: string }[] }
   | { kind: 'photo'; id: string; updatedAt: string; sha256: string; renderedSha256?: string; bubbleId?: string }
   | z.infer<typeof reportStageReferenceSchema>;
 
@@ -288,36 +296,40 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
   const answer = binding.kind === 'answer' ? form?.answers.find(item => item.question_id === binding.questionId) : undefined;
   const question = binding.kind === 'answer' ? form?.questions.find(item => item.id === binding.questionId) : undefined;
   const reviewerField = binding.kind === 'answer' && binding.formField === 'reviewer';
-  const label = [form?.cell_name, form?.form_name, reviewerField ? 'Revisor do envio aprovado'
+  const submitted = form?.submitted !== undefined;
+  const occurrence = submitted ? form.submitted : form?.approved;
+  const sourceLabel = submitted ? 'envio selecionado' : 'registro aprovado';
+  const label = [form?.cell_name, form?.form_name, reviewerField ? 'Revisor do envio'
     : questionIds || checklistRows || formRows ? humanize(binding.field) : question?.label || answer?.label]
     .filter(Boolean).join(' · ') || humanize(binding.field);
-  const approved = form?.approved;
-  const openRecord = approved?.id || form?.latest?.id;
-  const destination = openRecord ? `/formularios/${openRecord}${answer ? `?resposta=${answer.id}#resposta-${answer.id}` : ''}`
+  const openRecord = occurrence?.id || form?.latest?.id;
+  const destination = openRecord && !occurrence?.bubbleId ? `/formularios/${openRecord}${answer ? `?resposta=${answer.id}#resposta-${answer.id}` : ''}`
     : `/projetos/${sources.project.id}?tab=formularios`;
   const base = { field: binding.field, label, href: destination, required: binding.required, references: [] };
-  if (!form || !approved) {
+  if (!form || !occurrence) {
     return { ...base, value: binding.kind === 'answer' ? null : [],
-      notice: form?.latest ? 'Formulário enviado e sem registro aprovado nesta versão.' : 'Nenhum registro enviado nesta versão do formulário.' };
+      notice: !submitted && form?.latest ? 'Formulário enviado e sem registro aprovado nesta versão.'
+        : 'Nenhuma ocorrência preenchida nesta versão do formulário.' };
   }
-  const warning = form.latest && form.latest.id !== approved.id ? 'Existe um envio mais recente. A prévia usa o último registro aprovado.' : undefined;
+  const warning = !submitted && form.latest && form.latest.id !== occurrence.id ? 'Existe um envio mais recente. A prévia usa o último registro aprovado.' : undefined;
   const reference = (answers: Answer[]): Extract<SourceRef, { kind: 'form' }> => ({
-    kind: 'form', id: approved.id, formId: form.form_id, cellId: form.cell_id, updatedAt: approved.updated_at,
-    reviewedAt: approved.reviewed_at ?? null,
+    kind: 'form', id: occurrence.id, formId: form.form_id, cellId: form.cell_id, updatedAt: occurrence.updated_at,
+    reviewedAt: occurrence.reviewed_at ?? null,
+    ...(occurrence.bubbleId ? { bubbleId: occurrence.bubbleId } : {}),
     answers: answers.map(item => ({ id: item.id, questionId: item.question_id, updatedAt: item.updated_at,
-      ...(item.legacy_tag ? { legacyTag: item.legacy_tag } : {}) })),
+      ...(item.legacy_tag ? { legacyTag: item.legacy_tag } : {}), ...(item.bubbleId ? { bubbleId: item.bubbleId } : {}) })),
   });
   if (reviewerField) {
-    const reviewer = approved.status === 'aprovado' ? approved.reviewer : undefined;
+    const reviewer = occurrence.reviewer;
     return { ...base, warning, value: reviewer?.name.trim().slice(0,valueLength) || null,
       references: reviewer ? [{ ...reference([]), reviewer: { id: reviewer.id, updatedAt: reviewer.updated_at } }] : [],
-      notice: reviewer ? undefined : 'O envio aprovado não tem um revisor registrado.' };
+      notice: reviewer ? undefined : 'O envio selecionado não tem um revisor registrado.' };
   }
   if (binding.kind === 'answer' && binding.valueFormat === 'ratio' && answer) {
     const value = answerValue(answer);
     if (value !== null && !isDimensionlessRatio(value, answer.unit)) {
       return { ...base, warning, value: null, required: true, references: [reference([answer])],
-        notice: 'A resposta não identifica uma relação sem unidade. Confira o registro aprovado com a placa do equipamento.' };
+        notice: `A resposta não identifica uma relação sem unidade. Confira o ${sourceLabel} com a placa do equipamento.` };
     }
   }
   const byQuestion = new Map<string, Answer>();
@@ -335,7 +347,7 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
     const grid = resolveFormTable(tableRows, byQuestion, historical, Boolean(checklistRows));
     const subject = checklistRows ? 'itens do checklist' : 'campos obrigatórios da tabela';
     return { ...base, warning, value: grid.values, references: [reference(grid.answers)],
-      notice: grid.missing ? `${grid.missing} de ${grid.required} ${subject} sem resposta no registro aprovado.` : undefined };
+      notice: grid.missing ? `${grid.missing} de ${grid.required} ${subject} sem resposta no ${sourceLabel}.` : undefined };
   }
   const entries = questionIds
     ? questionIds.flatMap(id => { const item = byQuestion.get(id); return item ? [item] : []; })
@@ -348,8 +360,8 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
     [(item.label || 'Resposta do formulário').slice(0, valueLength), String(reading), measurementUnit(item)]);
   const missing = questionIds ? questionIds.length - resolved.length : 0;
   return { ...base, value, warning, references: [reference(resolved.map(({ item }) => item))],
-    notice: missing ? `Faltam respostas para ${missing} de ${questionIds?.length} perguntas selecionadas no registro aprovado.`
-      : resolved.length ? undefined : 'Resposta ausente no registro aprovado.' };
+    notice: missing ? `Faltam respostas para ${missing} de ${questionIds?.length} perguntas selecionadas no ${sourceLabel}.`
+      : resolved.length ? undefined : `Resposta ausente no ${sourceLabel}.` };
 }
 
 function readStageApproval(sources: Sources, binding: Extract<ReportBinding, { kind: 'stageApproval' }>): ResolvedBinding {

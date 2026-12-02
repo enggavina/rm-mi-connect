@@ -12,13 +12,15 @@ Use `-Templates` e `-Output` no instalador para escolher pastas. Os padrões sã
 ## Gerar e enviar
 
 1. Peça ao Codex para conectar ao EM. A autorização fica disponível por 15 minutos enquanto a sessão do Codex estiver aberta. Se precisar entrar no EM, faça o login Microsoft, volte à página de conexão e atualize antes de autorizar.
-2. Peça para listar os modelos Word da OS. Escolha o modelo e a versão. Use `listar_envios_aprovados` para localizar o UUID do registro aprovado. A cópia local é conferida por SHA-256. Se ela estiver ausente ou divergir, o MCP baixa a revisão privada e a guarda com o nome do hash.
+2. Peça para listar os modelos Word da OS. Escolha o modelo e a versão. Use `listar_envios_para_relatorio` para localizar o UUID de uma ocorrência preenchida no EM. Quando indicada, essa ocorrência fornece as respostas da célula e versão vinculadas. A cópia local é conferida por SHA-256. Se ela estiver ausente ou divergir, o MCP baixa a revisão privada e a guarda com o nome do hash.
 3. Peça para gerar o relatório. O MCP valida as fontes e grava o Word editável e o PDF na pasta de saída. Confira tabelas, valores, unidades, fontes, imagens e paginação. Em caso de pendência, corrija a fonte oficial ou o mapeamento e gere novamente.
 4. Peça o envio explicitamente, indicando o identificador da geração. Uma retentativa com esse identificador devolve a revisão registrada. Para reemitir, faça nova geração e solicite o envio da nova revisão. A Engenharia pode revisar o PDF e registrar o aceite daquela revisão na aba Relatórios da OS. O histórico e o dossiê usam os mesmos documentos privados do portal.
 
 ## Emitir um modelo PDF do EM
 
 Use `conferir_relatorio_em` para consultar as fontes e `emitir_relatorio_em` para enviar um PDF ao projeto após solicitação explícita. O EM usa a fila e o armazenamento privados do portal. A retentativa com a mesma edição e as mesmas fontes devolve a revisão existente. Use `baixar_pdf` para salvar a revisão localmente.
+
+O MCP pode usar ocorrências preenchidas em qualquer estado de revisão. Cada formulário usa a ocorrência indicada ou a mais recente da célula e versão mapeadas. Na BMA, quando o EM ainda está sem envio preenchido para o vínculo publicado, o backend pode consultar a ocorrência equivalente no Bubble Live. A consulta exige correspondência exata de OS, célula, versão e referências das respostas. A validação dos campos obrigatórios, unidades, condições e cálculos continua antes da emissão. O aceite técnico é registrado pela Engenharia na revisão emitida.
 
 Para um modelo de galeria com seleção obrigatória na BMA, uma OS com zero registros de galeria no EM pode usar a seleção original da OS no Bubble Live. A conferência inclui a lixeira do EM para respeitar exclusões registradas. O backend valida a oficina e a OS, consulta somente as fotos selecionadas e guarda seus identificadores e hashes no comprovante. Uma foto faltante ou ilegível bloqueia a emissão. A consulta ao legado desta etapa cobre galerias integrais de fotos selecionadas.
 

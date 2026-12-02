@@ -16,6 +16,7 @@ from lxml import etree
 
 MAX_WORD = 12 * 1024 * 1024
 MAX_PDF = 20 * 1024 * 1024
+MAX_WORD_FIELDS = 160
 IMAGE = re.compile(r"data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)\Z")
 WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 TEMPLATE_PART = re.compile(r"word/(?:document|header\d+|footer\d+|footnotes|endnotes)\.xml\Z")
@@ -90,9 +91,9 @@ def inspect(content: bytes) -> list[str]:
                     ):
                         raise ValueError("O modelo tem laços aninhados ou excede o limite de repetições.")
             fields = sorted(template.get_undeclared_template_variables(jinja_env=env))
-            if not fields or len(fields) > 120 or any(not field.isidentifier() or field.startswith("_")
+            if not fields or len(fields) > MAX_WORD_FIELDS or any(not field.isidentifier() or field.startswith("_")
                                                      or field == "constructor" for field in fields):
-                raise ValueError("O modelo precisa de 1 a 120 campos Word válidos.")
+                raise ValueError(f"O modelo precisa de 1 a {MAX_WORD_FIELDS} campos Word válidos.")
             return fields
     except (zipfile.BadZipFile, etree.XMLSyntaxError, UnicodeError, KeyError) as error:
         raise ValueError("Não foi possível ler um DOCX válido.") from error

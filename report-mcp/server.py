@@ -182,6 +182,12 @@ def listar_envios_aprovados(os: str) -> dict:
 
 
 @mcp.tool()
+def listar_envios_para_relatorio(os: str) -> dict:
+    """Lista ocorrências preenchidas da OS que podem fornecer dados, independentemente do estado de revisão."""
+    return client.request("submitted_occurrences", **location(os))
+
+
+@mcp.tool()
 def baixar_modelo_word(os: str, modelo: str, versao_word: int) -> dict:
     """Baixa uma revisão Word aplicável, preservando a cópia original da pasta local."""
     content = client.request("download_word", model=modelo, version=versao_word, binary_limit=word.MAX_WORD, **location(os))

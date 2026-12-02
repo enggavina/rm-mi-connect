@@ -14,6 +14,30 @@ const updated = '2026-01-01T12:00:00Z';
 const project = { id: id(1), numero: 'LOCAL-01', updated_at: updated, equipmentUpdatedAt: null, clientUpdatedAt: null,
   fields: { ordem_servico: 'LOCAL-01', equipamento: 'Motor', cliente: 'Oficina de teste' } };
 
+test('a emissão pelo MCP resolve cada formulário preenchido e bloqueia uma resposta obrigatória ausente', () => {
+  const definition = starterReport('peritagem');
+  definition.conditions = [];
+  const record = { cell_id: id(3), form_id: id(4), cell_name: 'Peritagem', form_name: 'Ensaio',
+    latest: { id: id(5), status: 'em_an_lise', updated_at: updated }, approved: null, questions: [],
+    answers: [{ id: id(6), question_id: id(7), label: 'Leitura', type: 'numero', answer: '0',
+      items: [], date: null, end_date: null, time: null, unit: null, updated_at: updated }] };
+  const binding = { kind: 'answer', field: 'parecer', cellId: id(3), formId: id(4), questionId: id(7), required: true };
+  const snapshot = (occurrence: typeof record.latest | null | undefined, answer: string | null) => resolveProjectReport(
+    projectReportSourcesSchema.parse({ project, model: { id: id(2), title: 'Ensaio', category: 'ensaios', version: 1 },
+      blueprint: { definition, bindings: [binding] }, photos: [],
+      records: [{ ...record, submitted: occurrence, answers: [{ ...record.answers[0], answer }] }] }), new Map());
+
+  for (const status of ['em_an_lise', 'aprovado', 'reprovado']) {
+    const ready = snapshot({ ...record.latest, status }, '0');
+    assert.equal(ready.values.parecer, 0);
+    assert.equal(ready.checks[0].state, 'ready');
+    assert.equal(ready.references.parecer[0].kind, 'form');
+  }
+  assert.equal(snapshot(record.latest, null).checks[0].state, 'blocked');
+  assert.equal(snapshot(null, '0').checks[0].state, 'blocked');
+  assert.equal(snapshot(undefined, '0').checks[0].state, 'blocked');
+});
+
 test('campos obrigatórios da OS rejeitam traços de preenchimento e mantêm códigos com hífen', () => {
   const definition = starterReport('peritagem');
   const required = { kind: 'project', field: 'ordem_servico', key: 'ordem_servico', required: true } as const;
