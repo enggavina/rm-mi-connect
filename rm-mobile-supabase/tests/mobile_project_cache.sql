@@ -562,6 +562,12 @@ begin
   perform pg_temp.mc_check(pg_temp.mc_read(office,'forms',100+office,300+office,null)->'tables'->'rm_celulas_projeto'->0->>'status'='finalizado'
    and pg_temp.mc_read(office,'gallery',100+office,300+office,null) is not null,
    'project delivery never removes finalized cell records');
+  set local role service_role;
+  snapshot:=public.rm_mobile_workshop_catalog_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),
+   repeat(office::text,64),pg_temp.mc_context(office),'rm_projetos',null,null,true);
+  reset role;
+  perform pg_temp.mc_check(exists(select 1 from jsonb_array_elements(snapshot->'rows') item
+   where item->>'id'=pg_temp.mc_id(300+office)::text),'scoped legacy catalog keeps delivered projects only through authorized cells');
   begin
    perform rm_private.assert_cell_work_writable_v1(pg_temp.mc_id(300+office),pg_temp.mc_id(100+office),allocation);
    raise exception 'A finalized allocation accepted editing.';

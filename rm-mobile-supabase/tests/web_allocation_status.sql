@@ -81,6 +81,9 @@ do $$declare r jsonb;begin
  r:=public.rm_web_mutate_v1(pg_temp.cs_id('e',5),'plan_cell',pg_temp.cs_payload(5,'{"status":"finalizado","visibilidade":true}'));
  perform pg_temp.cs_check(r->'record'->>'status'='finalizado' and r->'record'->>'data_fim_real' is not null and not(r->'record'->>'visibilidade')::boolean,'finalization keeps completion timestamp and visibility rule');
  perform pg_temp.cs_reject(pg_temp.cs_payload(5,'{"status":"coletado"}'),'22023');
+ r:=public.rm_web_mutate_v1(gen_random_uuid(),'plan_cell',pg_temp.cs_payload(5,'{"status":"para_execu__o"}'));
+ perform pg_temp.cs_check(r->'record'->>'status'='para_execu__o' and r->'record'->>'data_fim_real' is null
+   and (r->'record'->>'visibilidade')::boolean,'authorized planning action reopens exactly the finalized allocation');
 end$$;
 reset role;
 insert into rm_private.sso_identity_bindings(id,issuer,subject,rm_user_id,auth_user_id,enabled,approved_by,approved_at) values(pg_temp.cs_id('8',1),'https://kxoriwvzmxhatzqcgnht.supabase.co/auth/v1',pg_temp.cs_id('9',1),pg_temp.cs_id('2',1),pg_temp.cs_id('1',1),true,pg_temp.cs_id('2',1),clock_timestamp());

@@ -34,7 +34,12 @@ select pg_temp.em_replace('rm_private.online_operation_projection_v1(uuid,uuid,u
  $$and (a.visibilidade or a.status='finalizado') and not a.retirada$$);
 select pg_temp.em_replace('public.rm_mobile_workshop_catalog_v1(uuid,uuid,text,jsonb,text,timestamptz,uuid,boolean)',
  $$and r.data_real_de_entrega is null
-   and (r.status_pcp is null or r.status_pcp not in(''cancelado'',''finalizando_para_faturar''))$$,'');
+   and (r.status_pcp is null or r.status_pcp not in(''cancelado'',''finalizando_para_faturar''))$$,
+ $$and ((r.data_real_de_entrega is null
+    and (r.status_pcp is null or r.status_pcp not in(''cancelado'',''finalizando_para_faturar'')))
+   or exists(select 1 from public.rm_celulas_projeto a where a.projeto_id=r.id and not a.retirada
+    and (a.visibilidade or a.status=''finalizado'') and rm_private.workshop_cell_owned_v1(a.celula_id,$1)
+    and rm_private.operator_can_access_cell($2,a.celula_id)))$$);
 
 create function rm_private.assert_cell_work_writable_v1(p_project uuid,p_cell uuid,p_allocation uuid)
 returns void language plpgsql set search_path='' as $$
