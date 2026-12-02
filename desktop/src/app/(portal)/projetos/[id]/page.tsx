@@ -76,7 +76,7 @@ export default async function Projeto({ params, searchParams }: { params: Promis
   const canPlan = manager && hasWebCapability(session, 'em.planning.manage');
   const canEdit = manager && hasWebCapability(session, 'em.projects.manage');
   const closed = !!project.data_real_de_entrega || ['cancelado', 'finalizando_para_faturar'].includes(project.status_pcp);
-  const choices = tab === 'planejamento' && canPlan && !closed ? await editorChoices('planning') : null;
+  const choices = tab === 'planejamento' && canPlan ? await editorChoices('planning') : null;
   const activeAllocations = data.allocations.filter(allocation => allocation.retirada !== true), retiredAllocations = data.allocations.filter(allocation => allocation.retirada === true);
   const selectedAllocationId = tab === 'planejamento' ? scheduleId(query.allocation) : undefined;
   const selectedAllocation = selectedAllocationId ? data.allocations.find(allocation => allocation.id === selectedAllocationId && allocation.projeto_id === id) : undefined;
@@ -95,10 +95,10 @@ export default async function Projeto({ params, searchParams }: { params: Promis
       ]} />{!!allocation.forms_ids?.length && <p className="form-note" style={{ margin: '22px 0 0' }}>{allocation.forms_ids.map((formId: string) => formNames.get(formId) || 'Modelo indisponível').join(' · ')}</p>}
         {selected ? <><div className="form-actions"><a className="button small secondary" href={`/projetos/${id}?tab=planejamento#celula-${allocation.id}`}>Fechar disponibilidade</a></div>
           <AllocationPlanningPanel key={`${allocation.id}:${availability?.context_version ?? allocation.updated_at}`} projectId={id} allocation={allocation} cells={projectData.cells}
-            forms={choices?.forms ?? projectData.forms} users={choices?.users ?? projectData.users} snapshot={availability} canManage={canPlan} canPlan={!!choices && !closed}
+            forms={choices?.forms ?? projectData.forms} users={choices?.users ?? projectData.users} snapshot={availability} canManage={canPlan} canPlan={!!choices}
             destination={destination} current={availabilityCurrent} /></>
           : <div style={{ marginTop: 20 }}><div className="heading-actions">
-            {choices && !allocation.retirada && !['finalizado', 'n_a'].includes(allocation.status ?? '') && <CellEditor projectId={id} allocation={allocation} cells={projectData.cells} forms={choices.forms} users={choices.users} destination={destination} />}
+            {choices && !allocation.retirada && allocation.status !== 'n_a' && <CellEditor projectId={id} allocation={allocation} cells={projectData.cells} forms={choices.forms} users={choices.users} destination={destination} />}
             <a className="button small secondary" href={destination} aria-label={`${canPlan ? 'Gerenciar' : 'Consultar'} disponibilidade de ${cellNames.get(allocation.celula_id) || 'célula'}`}>Disponibilidade da célula</a>
             {!allocation.retirada&&<a className="button small secondary" href={`/projetos/${id}?tab=roteiro&route_allocation=${allocation.id}#configuracao-roteiro`}>Configurar roteiro da célula</a>}
           </div></div>}
@@ -131,14 +131,13 @@ export default async function Projeto({ params, searchParams }: { params: Promis
     </>}
     {tab === 'roteiro' && <section className="panel" data-project-route><div className="panel-header"><div><h2>Roteiro deste projeto</h2><p>As células e suas configurações pertencem a este projeto. Alterações no modelo do tipo de equipamento não substituem este roteiro.</p></div></div><div className="panel-content">
       {route?.initialized_from_type === false && <p className="notice">Projeto legado: o planejamento existente foi preservado. Nenhum roteiro modelo foi aplicado automaticamente.</p>}
-      {!route || !routeCurrent ? <p className="notice" role="status">O roteiro mudou durante a consulta ou não está disponível. Recarregue a página para conferir a sequência completa.</p> : <ProjectRouteWorkspace key={`${route.project.id}:${route.route_version}:${routeAllocation?.id??''}`} route={route} canManage={canPlan && !closed} destination={routeDestination}
+      {!route || !routeCurrent ? <p className="notice" role="status">O roteiro mudou durante a consulta ou não está disponível. Recarregue a página para conferir a sequência completa.</p> : <ProjectRouteWorkspace key={`${route.project.id}:${route.route_version}:${routeAllocation?.id??''}`} route={route} canManage={canPlan} destination={routeDestination}
         allocationId={routeAllocation?.id} allocationName={cellNames.get(routeAllocation?.celula_id)} photos={routePhotos} forms={routeForms} rules={routeRules}
         canReadPhotos={hasWebCapability(session,'em.photos.read')} canReadForms={hasWebCapability(session,'em.forms.read')} canReadApprovals={hasWebCapability(session,'em.approvals.read')} initialTab={typeof query.route_tab==='string'?query.route_tab:undefined}
         itemDetails={Object.fromEntries(route.items.map(item => { const allocation = data.allocations.find(row => row.id === item.id); return [item.id, <><span>{hasWebCapability(session, 'em.forms.read') ? `${allocation?.forms_ids?.length || 0} formulários vinculados` : 'Configuração da célula'} · Início: {date(allocation?.data_inicio)} · Prazo: {date(allocation?.data_limite)}</span><a className="text-link" href={`/projetos/${id}?tab=roteiro&route_allocation=${item.id}#configuracao-roteiro`}>{canPlan?'Configurar célula':'Consultar configuração'}</a></>]; }))} />}
       {query.route_allocation && !routeAllocation && <p className="notice" role="status">A célula solicitada não está disponível neste roteiro. Escolha uma célula da sequência.</p>}
     </div></section>}
     {tab === 'planejamento' && <>
-      {closed && <div className="notice">Este projeto está encerrado. O planejamento permanece disponível para consulta.</div>}
       {query.allocation && !selectedAllocation && <p className="notice" role="status">A célula solicitada não pertence a este projeto ou não está disponível. Escolha uma alocação abaixo.</p>}
       {activeAllocations.map(allocationPanel)}
       {!activeAllocations.length && <section className="panel"><Empty title="Nenhuma célula ativa no planejamento" detail="Aloque uma nova célula ou consulte as retiradas preservadas. Formulários, fotos e regras existentes não serão copiados novamente ao restaurar." icon="board" /></section>}

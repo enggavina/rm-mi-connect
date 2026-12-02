@@ -1,6 +1,6 @@
 import type { AppSnapshot, CatalogFilter, Operator, Row } from '../core/types';
 import { hasCurrentCellPolicy } from '../core/operator-policy';
-import { canAccessCell, resolveJourneyContext } from './journey';
+import { canAccessCell, cellInCatalog, resolveJourneyContext } from './journey';
 
 const PROJECT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const unavailable = 'Este projeto não está disponível nesta célula no catálogo local. Confira a célula ou sincronize quando houver conexão.';
@@ -48,7 +48,7 @@ export function projectQrContextCurrent(key: string, context: ProjectQrContext, 
 /** Uses the normal journey permission rules, refusing ambiguous/withdrawn allocations. */
 export function resolveProjectQr(projectId: string, operator: Operator | null, cellId: string | undefined, cells: Row[], projects: Row[], allocations: Row[]): QrFailure | QrTarget {
   if (!parseProjectQr(projectId)) return { ok: false, reason: 'Este QR Code não é uma identificação de projeto do EM. Use o QR Code gerado no portal.' };
-  const candidates = allocations.filter(row => row.celula_id === cellId && row.projeto_id === projectId && row.visibilidade === true && row.retirada !== true);
+  const candidates = allocations.filter(row => row.celula_id === cellId && row.projeto_id === projectId && cellInCatalog(row));
   // Never select the first allocation if a corrupt/stale catalog contains two live ones.
   if (candidates.length !== 1 || cells.filter(row => row.id === cellId).length !== 1 || projects.filter(row => row.id === projectId).length !== 1) return { ok: false, reason: unavailable };
   const context = resolveJourneyContext(operator, cellId, projectId, cells, projects, candidates);

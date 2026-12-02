@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { onlineQuestionKind } from '../../shared/online-form';
 import { openSso, sealSso } from '../web/sso-crypto';
 import { projectActivityPath, projectAllocationBinding } from './project-activity';
-import { projectText, readProjectContext } from './project-information';
+import { cellWorkReason, projectText, readProjectContext } from './project-information';
 import type { OperationProjectDetail, OperationProjectRow as Row } from './project-cache';
 
 export const formRecordPath = projectActivityPath.extend({ recordId: z.uuid() });
@@ -32,8 +32,9 @@ export function formCatalog(detail: OperationProjectDetail) {
   const modelIds = [...assigned].filter(model => models.has(model));
   const records = (detail.tables.rm_registros_formulario ?? []).filter(row => row.projeto_id === projectId
     && row.celula_id === cellId && typeof row.form_id === 'string' && models.has(row.form_id));
-  const blocked = allocation.bloqueada === 'sim';
-  return { title, cell, cellId, projectId, allocation: allocation.id, blocked,
+  const blockedReason = cellWorkReason(allocation);
+  const blocked = !!blockedReason;
+  return { title, cell, cellId, projectId, allocation: allocation.id, blocked, blockedReason,
     models: modelIds.map(key => models.get(key)!), records };
 }
 
@@ -154,7 +155,7 @@ export function operationFormRecord(detail: OperationProjectDetail, data: FormRe
   const sections = formSections(detail, data);
   const proof = sections.some(section => section.rows.some(row => row.editable))
     ? sealSso(binding.parse({ ...target, allocation: data.allocation, form: data.model.id }), 'operation-revision') : null;
-  return { title: data.title, cell: data.cell, model: text(data.model.titulo) ?? 'Formulário', blocked: data.blocked,
+  return { title: data.title, cell: data.cell, model: text(data.model.titulo) ?? 'Formulário', blocked: data.blocked, blockedReason: data.blockedReason,
     peritagem: isPeritagemModel(data.model, data.cell), record: recordHeader(data.record), sections, proof };
 }
 export type OperationFormRecord = ReturnType<typeof operationFormRecord>;
@@ -173,7 +174,7 @@ export function operationFormEntry(detail: OperationProjectDetail, data: FormMod
   const sections = formSections(detail, data);
   const proof = !data.blocked && data.model.ativo === true && sections.some(section => section.rows.some(row => row.editable))
     ? sealSso(entryBinding.parse({ ...target, allocation: data.allocation, edition: formEdition(data, detail) }), 'operation-form-entry') : null;
-  return { title: data.title, cell: data.cell, model: text(data.model.titulo) ?? 'Formulário', blocked: data.blocked,
+  return { title: data.title, cell: data.cell, model: text(data.model.titulo) ?? 'Formulário', blocked: data.blocked, blockedReason: data.blockedReason,
     peritagem: isPeritagemModel(data.model, data.cell), description: text(data.model.descricao), record: null, sections, proof };
 }
 export type OperationFormEntry = ReturnType<typeof operationFormEntry>;

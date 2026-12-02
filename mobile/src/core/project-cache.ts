@@ -127,7 +127,7 @@ export async function fetchProjectSnapshot(session: CatalogSession, cellId: stri
   const allocations = snapshot.tables.rm_celulas_projeto ?? [];
   const allocation = allocations[0];
   if (!snapshot.tables.rm_celulas?.some(cell => cell.id === cellId) || projects.length !== 1 || projects[0].id !== projectId
-    || allocations.length !== 1 || allocation.projeto_id !== projectId || allocation.celula_id !== cellId || allocation.visibilidade !== true) {
+    || allocations.length !== 1 || allocation.projeto_id !== projectId || allocation.celula_id !== cellId || (allocation.visibilidade !== true && allocation.status !== 'finalizado') || allocation.retirada === true) {
     throw new ProjectCacheReadError(503);
   }
   if (mode === 'offline' && Array.isArray(allocation.forms_ids)) {

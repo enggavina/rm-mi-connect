@@ -66,6 +66,12 @@ export function readProjectContext(detail: OperationProjectDetail) {
     cell: detail.cell_name, cellId: detail.cell_id, projectId: detail.project_id };
 }
 
+export function cellWorkReason(allocation: Row): string | undefined {
+  if (allocation.status === 'finalizado') return 'Célula finalizada. Reabra a célula para editar formulários e fotos.';
+  if (allocation.status === 'n_a') return 'Esta célula foi marcada como Não aplicável. Consulte os registros existentes.';
+  if (allocation.bloqueada === 'sim') return projectText(allocation.motivo_bloqueio) || 'Execução bloqueada pelo planejamento.';
+}
+
 export function operationProjectSummary(detail: OperationProjectDetail) {
   const { project, allocation, title, cell, cellId, projectId, client, description, typeName } = readProjectContext(detail);
   const approvals = detail.tables.rm_aprovacoes_etapas ?? [];
@@ -73,9 +79,7 @@ export function operationProjectSummary(detail: OperationProjectDetail) {
     equipment: description || projectText(project.nome) || typeName || 'Equipamento',
     client: client || 'Cliente não informado',
     scope: projectText(project.escopo_abreviado) || projectText(allocation.escopo_abreviado),
-    blocked: allocation.bloqueada === 'sim'
-      ? projectText(allocation.motivo_bloqueio) || 'Execução bloqueada pelo planejamento. A consulta continua disponível.'
-      : undefined,
+    blocked: cellWorkReason(allocation), finalized: allocation.status === 'finalizado',
     formCount: new Set(Array.isArray(allocation.forms_ids) ? allocation.forms_ids : []).size,
     approvedStages: approvals.filter(stage => stage.status === 'aprovado').length,
     pendingStages: approvals.filter(stage => !stage.status || stage.status === 'nulo').length,

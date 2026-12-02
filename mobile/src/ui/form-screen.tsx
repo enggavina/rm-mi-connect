@@ -9,7 +9,7 @@ import { Badge, Button, Card, Notice, Screen, s } from './components';
 import { Question } from './question';
 import { CollapseSection, FormSections } from './form-sections';
 import { RecordedAnswer } from './recorded-answer';
-import { JourneyUnavailable, journeyLabel, useJourney } from './journey';
+import { CellWorkNotice, JourneyUnavailable, journeyLabel, useJourney } from './journey';
 import { ProjectRefreshNotice, projectRows } from './project-cache';
 
 export function FormScreen({ projectId, cellId, formId, recordId, mode = 'revision', focusQuestionId }: {
@@ -142,7 +142,7 @@ export function FormScreen({ projectId, cellId, formId, recordId, mode = 'revisi
   return <Screen title={correctionMode ? 'Corrigir formulário' : form?.titulo ?? 'Formulário'} eyebrow={journeyLabel(context)} backHref={backHref} backLabel="Formulários do projeto" subtitle={recordId ? `Registro ${record?.codigo_text || record?.descricao || ''} · ${correctionMode ? 'Corrija somente as questões sinalizadas.' : 'Consulte as respostas enviadas.'}` : 'Abra um subtítulo para preencher suas questões. Cada alteração é salva neste dispositivo.'}
     scrollRef={scrollRef} floatingFooter={expanded && <CollapseSection section={expanded} disabled={!!mediaBusy} onCollapse={() => toggleSection(expanded)} />}>
     {retry && <ProjectRefreshNotice error={journeyError} cached={!!snapshot} retry={retry} />}
-    {!context.canEdit && <Notice error>{context.allocation.motivo_bloqueio || 'Execução bloqueada pelo planejamento. A consulta e seus rascunhos foram preservados.'}</Notice>}
+    <CellWorkNotice context={context} />
     {record?.status === 'direcionado' && <Notice error>{record.parecer || (record.observacao_list ?? []).join('\n') || 'A engenharia solicitou revisão das questões sinalizadas.'}</Notice>}
     <Card><View style={s.row}><Badge text={recordId && !correctionMode ? 'Consulta do registro' : status !== 'in_progress' && draftLoaded ? 'Envio registrado' : saveLabel} /><Text style={s.muted}>{qs.filter(question => question.tipo !== 'subt_tulo').length} questões</Text></View>
       {!!unsaved.length && <><Notice error>Algumas alterações ainda precisam ser salvas neste dispositivo.</Notice>

@@ -168,10 +168,11 @@ begin
 
   result := pg_temp.online_call(1,101);
   perform pg_temp.online_check(result->>'kind'='projects' and (result->>'page_size')::int=25
-    and (result->>'total')::int=26 and jsonb_array_length(result->'items')=25
-    and result->'items'->0->>'id'=pg_temp.online_id(209)::text,'only visible, nonretired, active and owned projects are counted; returns first');
+    and (result->>'total')::int=27 and jsonb_array_length(result->'items')=25
+    and result->'items'->0->>'id'=pg_temp.online_id(209)::text,'visible nonretired projects stay in the authorized office catalog even after delivery; returns first');
   result := pg_temp.online_call(1,101,null,2);
-  perform pg_temp.online_check((result->>'total')::int=26 and jsonb_array_length(result->'items')=1,'page 2 uses total after scoping');
+  perform pg_temp.online_check((result->>'total')::int=27 and jsonb_array_length(result->'items')=2,'page 2 uses total after scoping');
+  perform pg_temp.online_check(pg_temp.online_call(1,101,206) is not null,'delivered project remains available in its allocation');
   result := pg_temp.online_call(1,101,201);
   perform pg_temp.online_check(result->'project'->>'descricao'='Bomba de teste' and result->'project'->>'cliente'='Cliente local'
     and jsonb_array_length(result->'forms')=1 and result->'forms'->0->>'id'=pg_temp.online_id(401)::text

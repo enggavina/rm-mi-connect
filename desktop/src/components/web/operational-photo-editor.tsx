@@ -83,7 +83,7 @@ export function OperationalPhotoEditor({ snapshot, canManage, destination, disab
       {canManage && <button type="button" className="button secondary" disabled={!editable || !snapshot.titles_complete || locked || !!mode} onClick={() => open({ action: 'add' })}><Icon name="plus" size={15} />Adicionar títulos</button>}
     </div>
     {canManage && !snapshot.titles_complete && <div className={s.notice}><p className="notice">A lista de títulos desta célula excede o limite de inclusão nesta tela. Não é possível adicionar títulos, mas as fotos já vinculadas permanecem disponíveis.</p></div>}
-    {(snapshot.project.closed || ['finalizado', 'n_a'].includes(snapshot.allocation.status ?? '')) && <div className={s.notice}><p className="notice">O projeto ou a célula está encerrado. As fotos permanecem disponíveis para consulta.</p></div>}
+    {(snapshot.project.closed || ['finalizado', 'n_a'].includes(snapshot.allocation.status ?? '')) && <div className={s.notice}><p className="notice">A célula está finalizada ou marcada como Não aplicável. As fotos permanecem disponíveis para consulta.</p></div>}
     <div className={s.notice}><EngineeringSaveNotice state={{ ...save, stale: false }} reload={target} />
       {save.stale && <div className="notice">O projeto, a célula ou suas fotos foram alterados. <a className="text-link" href={target} onClick={() => { leaving.current = true; }}>Recarregar fotos da célula</a> antes de editar novamente.</div>}
       {save.busy && <p className="notice" role="status">Salvando alteração das fotos…</p>}

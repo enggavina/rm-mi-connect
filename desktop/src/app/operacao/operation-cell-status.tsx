@@ -59,7 +59,7 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
         if (request.signal.aborted) return;
         if (response.ok) {
           setCurrent(data);
-          setSelected(data.current);
+          setSelected(data.current === 'finalizado' ? 'para_execu__o' : data.current);
         } else {
           setReadError(Object.hasOwn(readErrors, data.status) ? data.status : 'unavailable');
         }
@@ -67,6 +67,7 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
     return () => request.abort();
   }, [endpoint, open, readRetry]);
 
+  const reopening = (current?.current ?? status) === 'finalizado';
   const finalizing = selected === 'finalizado' && selected !== current?.current;
   const needsRequirements = open && finalizing && !attempt.current;
   useEffect(() => {
@@ -147,11 +148,11 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
   const label = operationCellStatusLabel(receipt?.value ?? current?.current ?? status);
   const options = choosing ? cellStatuses.filter(option => cellStatusLabels[option].toLocaleLowerCase().includes(search.toLocaleLowerCase())) : [];
   return <>
-    <button className={s.statusTrigger} type="button" aria-label={`Alterar status ${label} · ${title}`} onClick={() => {
+    <button className={s.statusTrigger} type="button" aria-label={reopening ? `Reabrir célula · ${title}` : `Alterar status ${label} · ${title}`} onClick={() => {
       setOpen(true);
       dialog.current?.showModal();
     }}>
-      <span className={s.badge}>{label}</span><Pencil aria-hidden="true" size={15} />
+      <span className={s.badge}>{reopening ? 'Reabrir célula' : label}</span><Pencil aria-hidden="true" size={15} />
       {attempt.current && !receipt && <span className={s.alertBadge}>Envio pendente</span>}
     </button>
     <dialog ref={dialog} className={s.selectionDialog} aria-label={choosing ? 'Novo status' : `Status da célula · ${title}`}
@@ -190,7 +191,8 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
           }}>Tentar carregar status</button>
         </> : <p className={s.notice} role="status">Consultando o status da célula…</p> :
           <form className={s.statusDialogBody} onSubmit={save} aria-busy={pending}>
-            <div className={s.field}><span>Novo status</span>
+             {reopening ? <p className={s.notice}>A célula voltará para Em execução e os registros existentes serão preservados.</p>
+              : <div className={s.field}><span>Novo status</span>
               <button ref={pickerTrigger} type="button" className={s.secondaryButton} disabled={!!attempt.current}
                 aria-label={`Novo status · ${selected ? cellStatusLabels[selected] : 'Selecionar'}`} aria-haspopup="dialog" onClick={() => {
                   setChoosing(true);
@@ -198,7 +200,7 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
                 }}>
                 {selected ? cellStatusLabels[selected] : 'Selecionar…'}
               </button>
-            </div>
+            </div>}
             {needsRequirements && (requirementsError ? <>
               <p className={s.errorNotice} role="alert">Não foi possível conferir os formulários e as fotos obrigatórias.</p>
               <button type="button" className={s.secondaryButton} onClick={() => {
@@ -217,7 +219,7 @@ export function OperationCellStatus({ endpoint, title, status }: { endpoint: str
             </a>}
             <button className={s.primaryButton} type="submit" disabled={pending || !selected || selected === current.current
               || (!attempt.current && finalizing && !canFinalize) || writeError === 'missing' || writeError === 'forbidden' || writeError === 'conflict'}>
-              {pending ? 'Salvando status…' : attempt.current ? 'Tentar o mesmo envio' : 'Salvar status'}
+              {pending ? 'Salvando status…' : attempt.current ? 'Tentar o mesmo envio' : reopening ? 'Confirmar reabertura' : 'Salvar status'}
             </button>
           </form>}
         <button className={s.secondaryButton} type="button" onClick={() => dialog.current?.close()} disabled={pending}>Fechar</button>

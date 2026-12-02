@@ -54,16 +54,13 @@ test('rejects legacy numbers and URLs before reading any catalog or attempting n
   assert.equal(f.calls.length, 0);
 });
 
-test('unknown, other-cell, hidden, withdrawn and closed projects have the same safe failure without metadata', async () => {
+test('unknown, other-cell, hidden and withdrawn projects have the same safe failure without metadata', async () => {
   const failures: string[] = [];
   for (const change of [
     (f: ReturnType<typeof fixture>) => { f.catalog.rm_projetos = []; },
     (f: ReturnType<typeof fixture>) => { f.catalog.rm_celulas_projeto = [{ ...allocation, celula_id: 'cell-b' }]; },
     (f: ReturnType<typeof fixture>) => { f.catalog.rm_celulas_projeto = [{ ...allocation, visibilidade: false }]; },
     (f: ReturnType<typeof fixture>) => { f.catalog.rm_celulas_projeto = [{ ...allocation, retirada: true }]; },
-    (f: ReturnType<typeof fixture>) => { f.catalog.rm_projetos = [{ ...project, data_real_de_entrega: '2026-10-29' }]; },
-    (f: ReturnType<typeof fixture>) => { f.catalog.rm_projetos = [{ ...project, status_pcp: 'cancelado' }]; },
-    (f: ReturnType<typeof fixture>) => { f.catalog.rm_projetos = [{ ...project, status_pcp: 'finalizando_para_faturar' }]; },
   ]) {
     const f = fixture(); change(f); const result = await readProjectQr(id, f.reader);
     assert.equal(result.ok, false);
@@ -72,6 +69,13 @@ test('unknown, other-cell, hidden, withdrawn and closed projects have the same s
     assert.equal(result.reason.includes(id) || result.reason.includes('1001') || result.reason.includes('cell-b'), false);
   }
   assert.equal(new Set(failures).size, 1);
+});
+
+test('a delivered project with a finalized allocation is accessible by QR in the permitted cell', async () => {
+  const f = fixture();
+  f.catalog.rm_projetos = [{ ...project, data_real_de_entrega: '2026-10-29', status_pcp: 'finalizando_para_faturar' }];
+  f.catalog.rm_celulas_projeto = [{ ...allocation, status: 'finalizado', visibilidade: false }];
+  assert.equal((await readProjectQr(id, f.reader)).ok, true);
 });
 
 test('cell is never auto-selected from another allocation, including for an administrator', async () => {

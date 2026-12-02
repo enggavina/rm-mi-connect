@@ -137,7 +137,10 @@ do $$ declare p jsonb:=pg_temp.op_payload('tag',2); r jsonb; rid uuid:=gen_rando
  perform pg_temp.op_check(r->'record'->'changed_ids'='[]' and (select to_jsonb(f)=after_row from public.rm_fotos f where id=pg_temp.op_key('c',2)),'no-op tag preserves complete row including timestamp');
  p:=pg_temp.op_payload('tag',2); update public.rm_cadastro_fotos set titulo='Changed global title' where id=pg_temp.op_key('a',13); perform pg_temp.op_reject(p,'PT409');
  p:=pg_temp.op_payload('tag',2); update public.rm_fotos set legenda='Another capture detail' where id=pg_temp.op_key('c',7); perform pg_temp.op_reject(p,'PT409');
- for n in 3..5 loop perform pg_temp.op_reject(pg_temp.op_payload('add',n,n,n),'22023'); end loop;
+ for n in 3..5 loop
+  r:=pg_temp.op_call(gen_random_uuid(),pg_temp.op_payload('add',n,n,n));
+  perform pg_temp.op_check(r->>'operation'='manage_operational_photos','authorized photo configuration remains available after project closure');
+ end loop;
  perform pg_temp.op_reject(pg_temp.op_payload('add',60,1,6),'22023');
  update public.rm_celulas_projeto set status='n_a' where id=pg_temp.op_key('6',6); perform pg_temp.op_reject(pg_temp.op_payload('add',60,1,6),'22023');
 end $$;

@@ -536,8 +536,8 @@ begin
    where projeto_id=pg_temp.mc_id(300+office) and celula_id=pg_temp.mc_id(100+office) and categoria_foto='obrigat_ria';
   receipt:=pg_temp.mc_write_status(office,protocol,400+office,'finalizado');
   if office=2 then
-   perform pg_temp.mc_check(pg_temp.mc_read(office,'list',100+office,300+office,1) is null,
-    'finalização sem aprovações retira a alocação do catálogo');
+   perform pg_temp.mc_check(pg_temp.mc_read(office,'list',100+office,300+office,1)->'items'->0->>'status'='finalizado',
+    'finalização sem aprovações conserva a alocação para consulta');
    snapshot:=public.rm_mobile_workshop_execution_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),
     repeat(office::text,64),pg_temp.mc_context(office),allocation)->'snapshot';
    perform pg_temp.mc_check(snapshot->'allocation'->>'id'=allocation::text and snapshot->'allocation'->>'visible'='false'
@@ -556,8 +556,29 @@ begin
   perform pg_temp.mc_check(plan->'rows'->0->>'id'=allocation::text and plan->'rows'->0->>'status'='finalizado'
    and rm_private.workshop_project_read_data_v1('planning_list',args,pg_temp.mc_id(3-office))->'rows'='[]'::jsonb,
    'o Planejamento administrativo exibe o novo status somente na oficina da alocação');
+
+  update public.rm_projetos set data_real_de_entrega='2026-11-20T12:00:00Z',status_pcp='finalizando_para_faturar'
+    where id=pg_temp.mc_id(300+office);
+  perform pg_temp.mc_check(pg_temp.mc_read(office,'forms',100+office,300+office,null)->'tables'->'rm_celulas_projeto'->0->>'status'='finalizado'
+   and pg_temp.mc_read(office,'gallery',100+office,300+office,null) is not null,
+   'project delivery never removes finalized cell records');
+  begin
+   perform rm_private.assert_cell_work_writable_v1(pg_temp.mc_id(300+office),pg_temp.mc_id(100+office),allocation);
+   raise exception 'A finalized allocation accepted editing.';
+  exception when sqlstate 'PT409' then null;
+  end;
+  protocol:=gen_random_uuid();
+  receipt:=pg_temp.mc_write_status(office,protocol,400+office,'para_execu__o');
+  replay:=pg_temp.mc_write_status(office,protocol,400+office,'para_execu__o');
+  perform rm_private.assert_cell_work_writable_v1(pg_temp.mc_id(300+office),pg_temp.mc_id(100+office),allocation);
+  perform pg_temp.mc_check(replay=receipt||'{"idempotent_replay":true}'::jsonb
+   and (select status='para_execu__o' and visibilidade and data_fim_real is null
+     and status_historico=array['finalizado','para_execu__o']::public.rm_status_cel_proj_enum[] from public.rm_celulas_projeto where id=allocation)
+   and (select status_pcp='finalizando_para_faturar' and data_real_de_entrega is not null from public.rm_projetos where id=pg_temp.mc_id(300+office))
+   and exists(select 1 from public.rm_registros_formulario where projeto_id=pg_temp.mc_id(300+office) and celula_id=pg_temp.mc_id(100+office) and preenchido),
+   'reopening is idempotent, restores visibility and editing, preserves records and delivery history');
  end loop;
 end
 $statuses$;
-select 'PASS: workshop status prerequisites, idempotent completion and planning visibility in two offices' result;
+select 'PASS: two offices, finalization guard, delivered project consultation, authorized reopening and preserved records' result;
 rollback;

@@ -6,13 +6,14 @@ import { galleryPhotos } from '../src/domain/gallery';
 import { cellProjectStages } from '../src/domain/project-actions';
 import { useRows } from '../src/ui/state';
 import { useQueue } from '../src/ui/queue';
+import { CellStatusAction } from '../src/ui/cell-status-action';
 import { Badge, C, Notice, Screen, s } from '../src/ui/components';
 import { JourneyUnavailable, ProjectSummary, journeyLabel, useJourney } from '../src/ui/journey';
 import { ProjectOfflineControl, ProjectRefreshNotice, projectRows, useProjectSection } from '../src/ui/project-cache';
 
 export default function Projeto() {
   const { celula, projeto } = useLocalSearchParams<{ celula?: string; projeto?: string }>(); const { width } = useWindowDimensions();
-  const { rows: queue, error: queueError } = useQueue();
+  const { rows: queue, ready: queueReady, error: queueError } = useQueue();
   const { context, error, retry, snapshot, legacy } = useJourney(celula, projeto);
   const cachedForms = useProjectSection(celula, projeto, 'forms', false);
   const cachedGallery = useProjectSection(celula, projeto, 'gallery', false);
@@ -46,6 +47,8 @@ export default function Projeto() {
   ];
   return <Screen title={context.project.numero ? `OS ${context.project.numero}` : 'Projeto em recebimento'} eyebrow={journeyLabel(context)} backHref={{ pathname: '/projetos', params: { celula: context.cell.id } }} backLabel="Projetos da célula" subtitle="Acesse as informações e atividades deste projeto.">
     <ProjectSummary context={context} snapshot={snapshot} legacy={legacy} />
+    {context.allocation.status === 'finalizado' && <CellStatusAction allocation={context.allocation} queue={queue} ready={queueReady}
+      records={[]} photos={[]} catalogsLoaded={false} />}
     <ProjectOfflineControl cellId={context.cell.id} projectId={context.project.id} automatic />
     {retry && <ProjectRefreshNotice error={error} cached={!!snapshot} retry={retry} />}
     {!!queueError && <Notice error>{queueError}</Notice>}

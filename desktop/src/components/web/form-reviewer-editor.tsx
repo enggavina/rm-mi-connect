@@ -67,7 +67,7 @@ export function FormReviewerEditor({ snapshot, canManage, destination, recordPan
       {saved && <p className="notice success" role="status">Avaliador confirmado. Atualizando os formulários…</p>}
       {incomplete && <p className="notice" role="status">O conjunto de formulários ou registros excede o limite desta tela. A atribuição está bloqueada; os registros existentes continuam disponíveis para consulta.</p>}
       {canManage && !snapshot.eligible_complete && <p className="notice" role="status">A lista de avaliadores desta célula excede o limite desta tela. A atribuição está bloqueada até que o conjunto completo esteja disponível.</p>}
-      {(snapshot.project.closed || ['finalizado', 'n_a'].includes(snapshot.allocation.status ?? '')) && <p className="notice">O projeto ou a célula está encerrado. As atribuições e os registros permanecem disponíveis para consulta.</p>}
+      {(snapshot.project.closed || ['finalizado', 'n_a'].includes(snapshot.allocation.status ?? '')) && <p className="notice">A célula está finalizada ou marcada como Não aplicável. As atribuições e os registros permanecem disponíveis para consulta.</p>}
     </div>
     {snapshot.forms.map(form => {
       const title = form.titulo || 'Formulário não disponível';

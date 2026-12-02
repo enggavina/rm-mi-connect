@@ -155,6 +155,7 @@ export function CellEditor({ projectId, allocation, cells, users, destination, d
     else if (url.pathname === `/projetos/${projectId}`) { url.searchParams.set('allocation', resultId.current); url.hash = `celula-${resultId.current}`; }
     return `${url.pathname}${url.search}${url.hash}`;
   });
+  const reopening = allocation?.status === 'finalizado';
   const locked = save.locked || saved;
   const captureForm = useCallback((form: HTMLFormElement | null) => { if (form) originalForm.current = formFingerprint(form); }, []);
   useEffect(() => { onInteractionChange?.(open || locked); }, [open, locked, onInteractionChange]);
@@ -177,6 +178,11 @@ export function CellEditor({ projectId, allocation, cells, users, destination, d
   const submit = (form: HTMLFormElement) => {
     if (save.uncertain) { save.retry(); return; }
     if (disabled || locked) return;
+    if (reopening && allocation) {
+      void save.send({ submissionId: crypto.randomUUID(), projeto_id: projectId, celula_id: allocation.celula_id,
+        expected_updated_at: allocation.updated_at, changes: { status: 'para_execu__o' } });
+      return;
+    }
     const data = new FormData(form); const changes: Record<string, unknown> = { bloqueada: data.get('bloqueada'), motivo_bloqueio: nullable(data, 'motivo_bloqueio'), motivo_atraso: nullable(data, 'motivo_atraso'), observacao: nullable(data, 'observacao') };
     const owner = nullable(data, 'responsavel_id');
     if (owner !== (allocation?.responsavel_id ?? null)) changes.responsavel_id = owner;
@@ -188,9 +194,9 @@ export function CellEditor({ projectId, allocation, cells, users, destination, d
     void save.send({ submissionId: crypto.randomUUID(), projeto_id: projectId, celula_id: allocation?.celula_id || String(data.get('celula_id')), expected_updated_at: allocation?.updated_at ?? null, changes });
   };
   if (allocation?.retirada === true) return null;
-  if (!open) return <button type="button" className={`button small ${allocation ? 'secondary' : ''}`} disabled={disabled || locked} onClick={() => { setDirty(false); setOpen(true); }}><Icon name={allocation ? 'edit' : 'plus'} size={14} />{allocation ? 'Planejar' : 'Alocar célula'}</button>;
+  if (!open) return <button type="button" className={`button small ${allocation ? 'secondary' : ''}`} disabled={disabled || locked} onClick={() => { setDirty(false); setOpen(true); }}><Icon name={allocation ? 'edit' : 'plus'} size={14} />{reopening ? 'Reabrir célula' : allocation ? 'Planejar' : 'Alocar célula'}</button>;
   return <div className="cell-editor" style={{ border: '1px solid #e8ebf0', background: '#fff', borderRadius: 8, padding: 23, margin: '18px 0' }}><h3 style={{ fontSize: 15, marginBottom: 20 }}>{allocation ? cells.find(cell => cell.id === allocation.celula_id)?.nome : 'Alocar célula no projeto'}</h3><form ref={captureForm} onChange={event => setDirty(formFingerprint(event.currentTarget) !== originalForm.current)} onSubmit={event => { event.preventDefault(); submit(event.currentTarget); }}>
-    <EngineeringSaveNotice state={save} reload={target} />{saved && <p className="notice success" role="status">Planejamento confirmado. Atualizando a célula…</p>}<fieldset disabled={disabled || locked} style={{ border: 0, margin: 0, padding: 0 }}><div className="form-grid">
+    <EngineeringSaveNotice state={save} reload={target} />{saved && <p className="notice success" role="status">Planejamento confirmado. Atualizando a célula…</p>}<fieldset disabled={disabled || locked} style={{ border: 0, margin: 0, padding: 0 }}>{reopening ? <p className="notice">Confirme a reabertura para voltar à execução com os formulários e fotos existentes.</p> : <div className="form-grid">
       {!allocation && <div className="field span-all"><label htmlFor="new_cell">Célula *</label><select id="new_cell" name="celula_id" required><option value="">Selecione a célula</option>{cells.map(cell => <option key={cell.id} value={cell.id}>{cell.nome}</option>)}</select></div>}
       <div className="field"><label>Status da célula *<select aria-label="Status da célula" name="status" required defaultValue={allocation?.status || 'pendente'}>{allocation?.status && !allocationStatusOptions(true).some(status => status === allocation.status) && <option value={allocation.status}>Valor atual: {allocation.status}</option>}{allocationStatusOptions(!!allocation).map(status => <option key={status} value={status}>{cellStatusLabels[status]}</option>)}</select></label></div>
       <div className="field"><label>Início previsto<input aria-label="Início previsto da célula" type="date" name="data_inicio" defaultValue={inputDay(allocation?.data_inicio)} /></label></div>
@@ -204,6 +210,6 @@ export function CellEditor({ projectId, allocation, cells, users, destination, d
       {!allocation && <label className="check-label span-all"><input type="checkbox" name="visibilidade" defaultChecked />Disponibilizar esta célula no aplicativo dos operadores autorizados</label>}
       <div className="field span-all"><label>Observação<textarea aria-label="Observação do planejamento" name="observacao" maxLength={10000} defaultValue={allocation?.observacao || ''} /></label></div>
       <p className="form-note span-all">{allocation ? <a className="text-link" href={`/projetos/${projectId}?tab=roteiro&route_allocation=${allocation.id}#configuracao-roteiro`}>Configurar fotos, formulários e aprovações no Roteiro</a> : 'Após alocar, configure fotos, formulários e aprovações na aba Roteiro do projeto.'}</p>
-    </div></fieldset><div className="form-actions"><button className="button secondary" type="button" disabled={locked} onClick={() => { setDirty(false); setOpen(false); }}>Cancelar</button><button className="button" disabled={save.busy || save.stale || save.unauthorized || saved || disabled}>{save.busy ? 'Salvando…' : save.uncertain ? 'Tentar confirmar envio' : 'Salvar planejamento'}</button></div>
+    </div>}</fieldset><div className="form-actions"><button className="button secondary" type="button" disabled={locked} onClick={() => { setDirty(false); setOpen(false); }}>Cancelar</button><button className="button" disabled={save.busy || save.stale || save.unauthorized || saved || disabled}>{save.busy ? 'Salvando…' : save.uncertain ? 'Tentar confirmar envio' : reopening ? 'Confirmar reabertura' : 'Salvar planejamento'}</button></div>
   </form></div>;
 }

@@ -34,7 +34,7 @@ import { fetchProjectPage, fetchProjectSnapshot, OFFLINE_PROJECT_FRESH_MS, proje
   type ProjectOfflineStatus, type ProjectPage, type ProjectPageQuery, type ProjectSection, type ProjectSnapshot } from './project-cache';
 import { cellIsDenied, denyCell, denyProject, loadProjectPage, loadStoredSection, projectIsDenied, projectIsPinned, pruneProjectCache, setProjectPin,
   storeProjectPage, storeSection, touchStoredProject, unpreparedPins } from './project-cache-store';
-import { canAccessCell, isActiveProject } from '../domain/journey';
+import { canAccessCell, cellInCatalog, cellWorkReason } from '../domain/journey';
 import { queueMatchesWorkshop, type QueueScope } from './workshop-queue-scope';
 import { WorkshopRestartRequired, workshopDatabaseName } from './workshop-database';
 import { TABLES, RPC_NAMES, type Answer, type AppSnapshot, type Bucket, type CatalogFilter, type CatalogTable, type Draft, type DraftContext, type MediaRow, type Operator, type OutboxRow, type Row, type RpcName } from './types';
@@ -557,8 +557,8 @@ class MobileService {
       this.list('rm_celulas_projeto', { field: 'projeto_id', value: projectId }),
     ]);
     scope.assertCurrent();
-    const allocation = allocations.find(row => row.celula_id === cellId && row.visibilidade === true);
-    if (!baseline || !project || !isActiveProject(project) || !allocation
+    const allocation = allocations.find(row => row.celula_id === cellId && cellInCatalog(row));
+    if (!baseline || !project || !allocation
       || !(Date.parse(project.updated_at) <= Date.parse(baseline)) || !(Date.parse(allocation.updated_at) <= Date.parse(baseline))) return false;
     const models = Array.isArray(allocation.forms_ids) ? allocation.forms_ids as string[] : [];
     const present = await Promise.all(models.map(id => this.database.get('rm_forms', id)));
@@ -767,10 +767,12 @@ class MobileService {
       if (await this.legacyProjectAvailable(context.celula_id, context.projeto_id)) return null;
       throw new Error('Abra o formulário com conexão para carregar as perguntas. Seu rascunho foi preservado.');
     }
-    const allocation = snapshot.tables.rm_celulas_projeto?.find(row => row.celula_id === context.celula_id && row.projeto_id === context.projeto_id && row.visibilidade);
+    const allocation = snapshot.tables.rm_celulas_projeto?.find(row => row.celula_id === context.celula_id && row.projeto_id === context.projeto_id && cellInCatalog(row));
     if (!Array.isArray(allocation?.forms_ids) || !allocation.forms_ids.includes(context.form_id)) {
       throw new Error('Este formulário não está vinculado ao projeto nesta célula. O rascunho foi preservado.');
     }
+    const reason = cellWorkReason(allocation);
+    if (reason) throw new Error(reason);
     return snapshot;
   }
   private priorLocalFormSubmission(db: ReturnType<LocalDatabase['connection']>, project: string, cell: string, form: string, protocol?: string) {
@@ -1516,6 +1518,7 @@ class MobileService {
       scope?.assertCurrent();
       if (!force && row.next_retry_at > Date.now()) {
         this.outboundRetry.schedule(row.next_retry_at);
+        if (row.result_json && JSON.parse(row.result_json)?.reason === 'cell_work_locked') continue;
         break;
       }
       const queueAge = Math.max(0, Date.now() - Date.parse(row.created_at));
@@ -1584,6 +1587,14 @@ class MobileService {
           this.scheduleCatalog();
           continue;
         }
+        if (rejection?.code === 'PT409' && rejection.details === 'cell_work_locked') {
+          await this.fail('local_rpc_outbox', row.id, row.attempts, error);
+          await this.database.write(db => db.runAsync('UPDATE local_queue_meta SET result_json=? WHERE id=?',
+            JSON.stringify({ reason: 'cell_work_locked' }), row.id));
+          if (this.projectCacheEnabled) this.projectServerRevision++;
+          this.scheduleCatalog();
+          continue;
+        }
         if (row.rpc_name === EXECUTION_RPC) {
           const nextRetryAt = Date.now() + outboundFailureDelay(row.attempts + 1, error);
           const fenced = await this.database.write(db => storeExecutionFailure(db, { owner, actor: row.actor_id, eventId: row.id, error, message: errorText(error), nextRetryAt }));
@@ -1648,12 +1659,7 @@ class MobileService {
       for (;;) {
         await this.outbox.waitUntilIdle();
         let query = this.supabase().from(table).select('*').order('updated_at').order('id').limit(250);
-        if (table === 'rm_projetos') {
-          // This schema has no `ativo`; delivered/cancelled projects leave the operational catalog.
-          query = query.is('data_real_de_entrega', null).or(after
-            ? `and(or(status_pcp.not.in.(cancelado,finalizando_para_faturar),status_pcp.is.null),or(updated_at.gt.${after.at},and(updated_at.eq.${after.at},id.gt.${after.id})))`
-            : 'status_pcp.not.in.(cancelado,finalizando_para_faturar),status_pcp.is.null');
-        } else if (after) query = query.or(`updated_at.gt.${after.at},and(updated_at.eq.${after.at},id.gt.${after.id})`);
+        if (after) query = query.or(`updated_at.gt.${after.at},and(updated_at.eq.${after.at},id.gt.${after.id})`);
         const { data, error } = await query;
         if (error) throw error;
         const rows = (data ?? []) as Row[];
@@ -1744,7 +1750,6 @@ class MobileService {
     const ids = new Set<string>(); let after = '';
     for (;;) {
       let query = this.supabase().from(table).select('id').order('id').limit(1000);
-      if (table === 'rm_projetos') query = query.is('data_real_de_entrega', null).or('status_pcp.not.in.(cancelado,finalizando_para_faturar),status_pcp.is.null');
       if (after) query = query.gt('id', after);
       const { data, error } = await query;
       if (error) throw error;

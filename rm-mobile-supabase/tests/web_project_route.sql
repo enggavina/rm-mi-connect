@@ -78,9 +78,9 @@ do $$ declare s jsonb; begin
  perform pg_temp.route_check(s::text !~ 'foto_url|forms_ids|arquivo|bubble_id|auth_user|sync_source|modified_by|token|email|posicao|prioridade','snapshot is minimum route DTO');
  perform pg_temp.route_check((public.rm_web_project_route_snapshot_v1(pg_temp.route_key('5',5))->>'total')::int=0,'empty project snapshot is complete');
  perform pg_temp.route_check(public.rm_web_project_route_snapshot_v1(gen_random_uuid()) is null,'missing project is null');
- perform pg_temp.route_check((public.rm_web_project_route_snapshot_v1(pg_temp.route_key('5',2))->'project'->>'closed')::boolean
-  and (public.rm_web_project_route_snapshot_v1(pg_temp.route_key('5',6))->'project'->>'closed')::boolean
-  and (public.rm_web_project_route_snapshot_v1(pg_temp.route_key('5',7))->'project'->>'closed')::boolean,'all existing closure conditions remain explicit');
+ perform pg_temp.route_check((select bool_and(s->'project'->>'closed'='false') from
+  (select public.rm_web_project_route_snapshot_v1(pg_temp.route_key('5',n)) s from unnest(array[2,6,7]) n) reads),
+  'business closure does not make the operational route read-only');
 end $$;
 reset role;
 do $$ declare p jsonb:=pg_temp.route_payload(); r jsonb; rid uuid:=gen_random_uuid(); before_rows jsonb; after_rows jsonb; child_photo jsonb; child_record jsonb; begin
@@ -99,7 +99,8 @@ do $$ declare p jsonb:=pg_temp.route_payload(); r jsonb; rid uuid:=gen_random_uu
  perform pg_temp.route_reject(p||jsonb_build_object('items',(p->'items')-0),'PT409');
  perform pg_temp.route_reject(jsonb_set(p,'{items,0}',p->'items'->1),'22023');
  perform pg_temp.route_reject(jsonb_set(p,'{items,0,id}',to_jsonb(pg_temp.route_key('6',6))),'22023');
- perform pg_temp.route_reject(pg_temp.route_payload(2),'22023');
+ r:=pg_temp.route_call(gen_random_uuid(),pg_temp.route_payload(2));
+ perform pg_temp.route_check(r->>'operation'='save_project_route','delivered project accepts authorized route planning');
  select jsonb_agg(to_jsonb(a) order by id) into before_rows from public.rm_celulas_projeto a where projeto_id=pg_temp.route_key('5',1);
  select to_jsonb(f) into child_photo from public.rm_fotos f where id=pg_temp.route_key('c',1);
  select to_jsonb(f) into child_record from public.rm_registros_formulario f where id=pg_temp.route_key('d',1);

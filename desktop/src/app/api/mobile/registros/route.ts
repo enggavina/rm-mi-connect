@@ -36,6 +36,10 @@ export async function POST(request: Request) {
       return Response.json({ code: 'PT409', reason: 'form_already_submitted',
         message: 'Este formulário já foi respondido neste projeto e célula. Consulte as respostas enviadas.' }, { status: 409, headers });
     }
+    if (error?.code === 'PT409' && 'details' in error && error.details === 'cell_work_locked') {
+      return Response.json({ code: 'PT409', reason: 'cell_work_locked',
+        message: 'A célula está em consulta. Reabra a célula ou confira o bloqueio do planejamento para retomar o envio.' }, { status: 409, headers });
+    }
     return error || !data ? failure(error?.code ?? 'PT503') : Response.json(data, { headers });
   } catch (error) {
     return failure(error instanceof WorkshopContextError && error.status === 401 ? '28000'

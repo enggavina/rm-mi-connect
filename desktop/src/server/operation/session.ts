@@ -15,7 +15,7 @@ import { operationCellCatalogPage, type OperationCell } from './browser-catalog'
 import { approvalsTimeline, commentTarget, commentTimeline, confirmedComment, issueCommentProof, matchesCommentProof,
   type CommentSubmission } from './project-activity';
 import { cellStatusRequirements, confirmsCellStatus, issueStatusProof, readStatusProof, type CellStatusSubmission } from './cell-status';
-import { operationProjectInformation, operationProjectSummary, projectText, readProjectContext } from './project-information';
+import { cellWorkReason, operationProjectInformation, operationProjectSummary, projectText, readProjectContext } from './project-information';
 import { projectDocuments, projectGallery, requiredProjectPhotoSlots, type GalleryType } from './project-library';
 import { browserPhotoUpload, confirmedBrowserPhoto, issuePhotoProof, openPhotoProof, readBrowserPhotoRequest } from './browser-photo';
 import { confirmedExecution, executionEntry, matchesExecutionProof, type ExecutionPath, type ExecutionSubmission } from './project-execution';
@@ -399,8 +399,7 @@ export function loadBrowserProjectPhotoEntry(path: ActivityPath) {
     if (!detail) return null;
     const { title, cell, cellId, projectId, allocation } = readProjectContext(detail);
     const binding = { ...allocationScope(scope, cellId, projectId), allocation: allocation.id };
-    const blocked = allocation.bloqueada === 'sim'
-      ? projectText(allocation.motivo_bloqueio) || 'O registro de fotos está bloqueado pelo planejamento.' : null;
+    const blocked = cellWorkReason(allocation) ?? null;
     return { title, cell, cellId, projectId, blocked, proof: blocked ? null : issuePhotoProof({ ...binding, slot: null }),
       slots: requiredProjectPhotoSlots(detail).sort((a, b) => Number(a.numero ?? 0) - Number(b.numero ?? 0)).map(slot => ({
         id: slot.id, title: projectText(slot.titulo) || 'Foto obrigatória', description: projectText(slot.descricao),
@@ -424,14 +423,14 @@ export function submitBrowserProjectPhoto(path: ActivityPath, request: Request) 
     const entry = await readProjectSection(scope, path, 'gallery');
     if (!entry || entry.tables.rm_celulas_projeto![0].id !== target.allocation
       || (target.slot && !requiredProjectPhotoSlots(entry).some(slot => slot.id === target.slot))) return null;
-    if (entry.tables.rm_celulas_projeto![0].bloqueada === 'sim') return { status: 'blocked' as const };
+    if (cellWorkReason(entry.tables.rm_celulas_projeto![0])) return { status: 'blocked' as const };
 
     const stored = await storeWorkshopMedia(scope, input, parsed.bytes, async () => (await browserAuthority()).scope);
     if (stored.error) return browserPhotoFailure(stored.error);
     const current = await readProjectSection(stored.data.scope, path, 'gallery');
     if (!current || current.tables.rm_celulas_projeto![0].id !== target.allocation
       || (target.slot && !requiredProjectPhotoSlots(current).some(slot => slot.id === target.slot))) return null;
-    if (current.tables.rm_celulas_projeto![0].bloqueada === 'sim') return { status: 'blocked' as const };
+    if (cellWorkReason(current.tables.rm_celulas_projeto![0])) return { status: 'blocked' as const };
     const result = await sendWorkshopMutation(stored.data.scope, deviceToken, input.submission, input.operation,
       { ...input.payload, p_foto_url: stored.data.url });
     if (result.error) return browserPhotoFailure(result.error);

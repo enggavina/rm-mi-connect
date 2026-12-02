@@ -22,24 +22,31 @@ export function cellSelectionPending(operator: Operator | null, cells: Row[], lo
   return operator?.celulas_vinculadas.some(link => !cachedIds.has(link.celula_id)) ?? false;
 }
 
-export function isActiveProject(project: Row): boolean {
-  return !project.data_real_de_entrega && !['cancelado', 'finalizando_para_faturar'].includes(project.status_pcp);
+export function cellInCatalog(allocation: Row): boolean {
+  return !allocation.retirada && (allocation.visibilidade === true || allocation.status === 'finalizado');
+}
+
+export function cellWorkReason(allocation: Row): string | undefined {
+  if (allocation.status === 'finalizado') return 'Célula finalizada. Reabra a célula para editar formulários e fotos.';
+  if (allocation.status === 'n_a') return 'Esta célula foi marcada como Não aplicável. Consulte os registros existentes.';
+  if (allocation.bloqueada === 'sim') return allocation.motivo_bloqueio || 'Execução bloqueada pelo planejamento.';
 }
 
 export function cellAllocations(operator: Operator | null, cellId: string | undefined, projects: Row[], allocations: Row[]): Row[] {
   if (!canAccessCell(operator, cellId)) return [];
-  const active = new Set(projects.filter(isActiveProject).map(project => project.id));
-  return allocations.filter(a => a.celula_id === cellId && a.visibilidade === true && active.has(a.projeto_id))
+  const active = new Set(projects.map(project => project.id));
+  return allocations.filter(a => a.celula_id === cellId && cellInCatalog(a) && active.has(a.projeto_id))
     .sort((a, b) => Number(b.status === 'retornado') - Number(a.status === 'retornado')
+      || Number(a.status === 'finalizado') - Number(b.status === 'finalizado')
       || (a.posicao ?? a.indice ?? 0) - (b.posicao ?? b.indice ?? 0));
 }
 
 export function cellAllocationCounts(cells: readonly Row[], projects: readonly Row[], allocations: readonly Row[]): Map<string, number> {
   const counts = new Map(cells.map(cell => [cell.id, 0]));
-  const active = new Set(projects.filter(isActiveProject).map(project => project.id));
+  const active = new Set(projects.map(project => project.id));
   for (const row of allocations) {
     const count = counts.get(row.celula_id);
-    if (count !== undefined && row.visibilidade === true && active.has(row.projeto_id)) counts.set(row.celula_id, count + 1);
+    if (count !== undefined && cellInCatalog(row) && active.has(row.projeto_id)) counts.set(row.celula_id, count + 1);
   }
   return counts;
 }
@@ -49,10 +56,10 @@ export function resolveJourneyContext(operator: Operator | null, cellId: string 
   if (!cellId || !projectId) return { ok: false, reason: 'Escolha uma célula e um projeto para continuar.' };
   if (!canAccessCell(operator, cellId)) return { ok: false, reason: 'Esta célula não está vinculada ao operador identificado.' };
   const cell = cells.find(c => c.id === cellId);
-  const project = projects.find(p => p.id === projectId && isActiveProject(p));
-  const allocation = allocations.find(a => a.celula_id === cellId && a.projeto_id === projectId && a.visibilidade === true);
+  const project = projects.find(p => p.id === projectId);
+  const allocation = allocations.find(a => a.celula_id === cellId && a.projeto_id === projectId && cellInCatalog(a));
   if (!cell || !project || !allocation) return { ok: false, reason: 'Este projeto não está disponível nesta célula. Sincronize o catálogo ou escolha outro projeto.' };
-  return { ok: true, cell, project, allocation, canEdit: allocation.bloqueada !== 'sim' };
+  return { ok: true, cell, project, allocation, canEdit: !cellWorkReason(allocation) };
 }
 
 // The project-cell allocation is the complete source of form membership.

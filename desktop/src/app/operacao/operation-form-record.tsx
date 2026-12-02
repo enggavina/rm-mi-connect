@@ -175,7 +175,7 @@ export function OperationFormRecord({ data, href, catalog, selection, correction
       </span>}<span className={s.muted}>{record ? editing && !receipt ? 'Correção de respostas' : 'Consulta do registro'
         : `${data.sections.reduce((total, section) => total + section.rows.length, 0)} questões`}</span></div>
       {record?.status === 'direcionado' && record.reviewNote && <p className={s.notice}>{record.reviewNote}</p>}
-      {data.blocked && <p className={s.errorNotice}>Execução bloqueada pelo planejamento. A consulta permanece disponível.</p>}
+      {data.blocked && <p className={s.errorNotice}>{data.blockedReason}</p>}
       {record && !editing && data.proof && !correction && <a className={s.primaryButton}
         href={operationFormHref(href, peritagem, { modo: 'corrigir' })}>Corrigir revisão</a>}
       {record && editing && !receipt && <a className={s.secondaryButton} href={currentHref}>Visualizar respostas</a>}

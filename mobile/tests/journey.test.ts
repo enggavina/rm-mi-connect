@@ -40,10 +40,10 @@ test('confirmed scoped cells are selectable before SQLite reads and never use st
   assert.equal(cellSelectionPending(revoked, [], false), false);
 });
 
-test('cell project list excludes invisible, delivered, cancelled and billing-ready projects', () => {
+test('project lifecycle never removes an otherwise accessible operational allocation', () => {
   const catalog: Row[] = [...projects, { id: 'cancelled', status_pcp: 'cancelado' }, { id: 'billing', status_pcp: 'finalizando_para_faturar' }, { id: 'delivered', data_real_de_entrega: '2026-10-20' }];
   const rows = catalog.map(p => ({ ...allocation, id: `a-${p.id}`, projeto_id: p.id, visibilidade: p.id !== 'p2' }));
-  assert.deepEqual(cellAllocations(operator, 'c1', catalog, rows).map(a => a.projeto_id), ['p1']);
+  assert.deepEqual(cellAllocations(operator, 'c1', catalog, rows).map(a => a.projeto_id), ['p1', 'cancelled', 'billing', 'delivered']);
   assert.deepEqual(cellAllocations(operator, 'c2', catalog, rows), []);
 });
 
@@ -53,7 +53,7 @@ test('card project counts use the same visibility rules and only count displayed
   const rows: Row[] = [allocation, { ...allocation, id: 'other', celula_id: 'c2' },
     { ...allocation, id: 'archived', projeto_id: 'archived' }, { ...allocation, id: 'hidden', visibilidade: false },
     { ...allocation, id: 'missing', projeto_id: 'missing' }];
-  assert.deepEqual([...cellAllocationCounts(visible, catalog, rows)], [['c1', 1], ['c3', 0]]);
+  assert.deepEqual([...cellAllocationCounts(visible, catalog, rows)], [['c1', 2], ['c3', 0]]);
   assert.equal(cellAllocationCounts(visible, catalog, rows).get('c1'), cellAllocations(operator, 'c1', catalog, rows).length);
 });
 
@@ -75,18 +75,32 @@ test('returned projects appear first within the cell while preserving the establ
   ];
   const originalOrder = rows.map(row => row.id);
   assert.deepEqual(cellAllocations(operator, 'c1', catalog, rows).map(row => row.id), [
-    'returned-earlier', 'returned-tie', 'returned-later', 'normal-earlier', 'normal-later',
+    'closed', 'returned-earlier', 'returned-tie', 'returned-later', 'normal-earlier', 'normal-later',
   ]);
   assert.deepEqual(rows.map(row => row.id), originalOrder);
   assert.deepEqual(cellAllocations(operator, 'c2', catalog, rows), []);
 });
 
-test('deep links require a permitted cell and a visible allocation of the selected active project', () => {
+test('deep links require a permitted cell and a accessible allocation of the selected project', () => {
   assert.equal(context().ok, true);
   assert.equal(resolveJourneyContext(operator, undefined, 'p1', cells, projects, [allocation]).ok, false);
   assert.equal(resolveJourneyContext(operator, 'c2', 'p1', cells, projects, [{ ...allocation, celula_id: 'c2' }]).ok, false);
   assert.equal(resolveJourneyContext(operator, 'c1', 'p2', cells, projects, [allocation]).ok, false);
   assert.equal(resolveJourneyContext(operator, 'c1', 'p1', cells, projects, [{ ...allocation, visibilidade: false }]).ok, false);
+});
+
+test('a finalized cell stays readable even if finalization hid it, and reopening restores editing', () => {
+  const closed = { ...allocation, status: 'finalizado', visibilidade: false };
+  const opened = { ...allocation, status: 'para_execu__o', visibilidade: true };
+  const delivered = [{ ...projects[0], data_real_de_entrega: '2026-12-01' }];
+  let result = resolveJourneyContext(operator, 'c1', 'p1', cells, delivered, [closed]);
+  assert.ok(result.ok);
+  assert.equal(result.canEdit, false);
+  assert.equal(canOpenForm(result, 'f1'), true);
+  assert.equal(resolveJourneyContext(operator, 'c1', 'p1', cells, delivered, [{ ...closed, retirada: true }]).ok, false);
+  result = resolveJourneyContext(operator, 'c1', 'p1', cells, delivered, [opened]);
+  assert.ok(result.ok);
+  assert.equal(result.canEdit, true);
 });
 
 test('forms come only from the project-cell forms_ids with stable order and no model fallback', () => {

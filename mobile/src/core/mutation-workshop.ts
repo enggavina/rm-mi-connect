@@ -20,6 +20,6 @@ export async function sendWorkshopMutation(input: { deviceToken: string; operato
   if (response.ok && data && typeof data === 'object' && !Array.isArray(data)) return data;
   const message = typeof data?.message === 'string' && data.message.length <= 250
     ? data.message : 'O registro original permanece salvo. Tente novamente com a oficina confirmada.';
-  const details = response.status === 409 && data?.code === 'PT409' && data?.reason === 'form_already_submitted' ? data.reason : undefined;
+  const details = response.status === 409 && data?.code === 'PT409' && ['form_already_submitted', 'cell_work_locked'].includes(data?.reason) ? data.reason : undefined;
   throw Object.assign(new Error(message), { code: codes.has(data?.code) ? data.code : 'PT503', details });
 }

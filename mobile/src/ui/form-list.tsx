@@ -5,7 +5,7 @@ import { useRows } from './state';
 import { Badge, Button, Card, Field, Notice, Screen, s } from './components';
 import { label, submittedFormRecord } from '../domain/forms';
 import { assignedForms } from '../domain/journey';
-import { JourneyUnavailable, journeyLabel, projectHref, useJourney } from './journey';
+import { CellWorkNotice, JourneyUnavailable, journeyLabel, projectHref, useJourney } from './journey';
 import { ProjectRefreshNotice, projectRows } from './project-cache';
 
 export function FormList({ peritagem = false, projectId, cellId }: { peritagem?: boolean; projectId?: string; cellId?: string }) {
@@ -24,7 +24,7 @@ export function FormList({ peritagem = false, projectId, cellId }: { peritagem?:
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   return <Screen title={peritagem ? 'Peritagem' : 'Formulários do projeto'} eyebrow={journeyLabel(context)} backHref={projectHref(context)} backLabel="Detalhe do projeto" subtitle="Modelos vinculados a este projeto e célula, com seus registros e revisões.">
     {retry && <ProjectRefreshNotice error={error} cached={!!snapshot} retry={retry} />}
-    {!context.canEdit && <Notice error>{context.allocation.motivo_bloqueio || 'Execução bloqueada pelo planejamento. Os registros continuam disponíveis para consulta.'}</Notice>}
+    <CellWorkNotice context={context} />
     <Field label="Buscar formulário ou registro" value={search} onChangeText={setSearch} />
     {(forms.error || records.error) && <Notice error>{forms.error || records.error}</Notice>}
     <Text style={s.h2}>Formulários vinculados</Text>

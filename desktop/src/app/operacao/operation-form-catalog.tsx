@@ -14,7 +14,7 @@ export function OperationFormCatalog({ data, href, peritagem }: { data: Catalog;
   const titles = new Map(data.models.map(model => [model.id, model.title]));
   const records = data.records.filter(item => matches(item.title, item.code, item.number, titles.get(item.formId ?? '')));
   return <>
-    {data.blocked && <div className={s.errorNotice} role="alert">Execução bloqueada pelo planejamento. Os registros continuam disponíveis para consulta.</div>}
+    {data.blocked && <div className={s.errorNotice} role="alert">{data.blockedReason}</div>}
     <nav aria-label="Tipo de formulário" className={s.row}>
       <a className={peritagem ? s.secondaryButton : s.primaryButton} href={href} aria-current={peritagem ? undefined : 'page'}>Todos os formulários</a>
       <a className={peritagem ? s.primaryButton : s.secondaryButton} href={`${href}?tipo=peritagem`} aria-current={peritagem ? 'page' : undefined}>Peritagem</a>

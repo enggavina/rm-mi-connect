@@ -1,6 +1,7 @@
 import { Camera, CircleCheck, Clipboard, Folder, Image as ImageIcon, Info, MessageCircle, Timer } from 'lucide-react';
 import { Icon } from '@/components/web/icons';
 import type { loadBrowserProjectInformation, loadBrowserProjectSummary } from '@/server/operation/session';
+import { OperationCellStatus } from './operation-cell-status';
 import { OperationBack, OperationHeading, OperationNotice, OperationScreen, operationIssue } from './operation-screen';
 import styles from './operation.module.css';
 
@@ -33,6 +34,7 @@ export function OperationProjectOverview({ result }: { result: Awaited<ReturnTyp
       <p>{data.client}</p>
       {data.scope && <p className={styles.muted}>{data.scope}</p>}
       {data.blocked && <OperationNotice error>{data.blocked}</OperationNotice>}
+      {data.finalized && <OperationCellStatus title={data.title} status="finalizado" endpoint={`${href}/status`} />}
     </section>
     {gallery && <div className={styles.row}>
       <span className={styles.badge}>{gallery.confirmed} de {gallery.required} fotos obrigatórias registradas</span>
