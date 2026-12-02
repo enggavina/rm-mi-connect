@@ -451,7 +451,7 @@ declare office int; protocol uuid; selection uuid; reserved jsonb; stored jsonb;
  reference text; path text; payload jsonb; resolved jsonb; receipt jsonb; replay jsonb; args jsonb;
  digest constant text:=repeat('a',64); operation constant text:='rm_record_cell_photo_v1';
 begin
- for office in 1..2 loop
+ foreach office in array array[1,2,2] loop
   protocol:=gen_random_uuid();
   selection:=case when office=1 then pg_temp.mc_id(801) end;
   reference:='file:///browser-operation/'||protocol||'.png';
@@ -502,9 +502,13 @@ begin
    and plan->>'last_retry_at' is not null and rm_private.workshop_android_protocol_v1(args,pg_temp.mc_id(3-office)) is null,
    'o painel de protocolos encontra o registro apenas na oficina de origem');
  end loop;
+ perform pg_temp.mc_check((select count(distinct f.id)=2 and count(distinct f.foto_url)=2
+  from public.rm_fotos f where f.projeto_id=pg_temp.mc_id(302) and f.celula_id=pg_temp.mc_id(102)
+   and f.categoria_foto='complementar' and f.titulo='Foto complementar'),
+  'different complementary photos with the same title each retain their own acknowledged file');
 end
 $photo_contract$;
-select 'PASS: browser photo reservation and exact replay through the scoped native protocol' result;
+select 'PASS: scoped photo upload, exact replay and distinct complementary photos with the same title' result;
 rollback to savepoint photo_contract;
 release savepoint photo_contract;
 

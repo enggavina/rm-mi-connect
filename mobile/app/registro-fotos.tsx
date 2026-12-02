@@ -27,6 +27,6 @@ export default function RegistrarFotos() {
       {!gallery.required.length && <Notice>{legacy && !photos.loaded ? 'Carregando requisitos de fotos…' : 'Nenhuma foto obrigatória definida para esta célula neste projeto.'}</Notice>}
       {gallery.required.map(photo => <PhotoEditor key={photo.id} slot={photo} context={context} queuedPhoto={pending.slots[photo.id]} />)}
     </View>
-    <View style={{ display: tab === 'complementar' ? 'flex' : 'none', gap: 20 }}><Text style={s.body}>Registre as evidências adicionais necessárias ao projeto. Digite um título para identificar cada foto.</Text><PhotoEditor key={context.allocation.id} context={context} /></View>
+    <View style={{ display: tab === 'complementar' ? 'flex' : 'none', gap: 20 }}><PhotoEditor key={context.allocation.id} context={context} /></View>
   </Screen>;
 }

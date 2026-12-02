@@ -35,6 +35,7 @@ import { fetchProjectPage, fetchProjectSnapshot, OFFLINE_PROJECT_FRESH_MS, proje
 import { cellIsDenied, denyCell, denyProject, loadProjectPage, loadStoredSection, projectIsDenied, projectIsPinned, pruneProjectCache, setProjectPin,
   storeProjectPage, storeSection, touchStoredProject, unpreparedPins } from './project-cache-store';
 import { canAccessCell, cellInCatalog, cellWorkReason } from '../domain/journey';
+import type { CellPhotoSubmission } from '../domain/photo-draft';
 import { queueMatchesWorkshop, type QueueScope } from './workshop-queue-scope';
 import { WorkshopRestartRequired, workshopDatabaseName } from './workshop-database';
 import { TABLES, RPC_NAMES, type Answer, type AppSnapshot, type Bucket, type CatalogFilter, type CatalogTable, type Draft, type DraftContext, type MediaRow, type Operator, type OutboxRow, type Row, type RpcName } from './types';
@@ -875,53 +876,69 @@ class MobileService {
     return this.enqueue(rpc, params, draft.client_submission_id, draftId);
   }
   async enqueue(rpc: RpcName, params: Record<string, unknown>, id = Crypto.randomUUID(), draftId?: string, receiving?: ReceivingDraftEntry) {
+    await this.enqueueOperations(rpc, [{ id, params }], draftId, receiving);
+    return id;
+  }
+
+  async enqueueCellPhotos(photos: readonly CellPhotoSubmission[]) {
+    if (!photos.length || (photos.length > 1 && photos.some(({ params }) =>
+      params.p_foto_id !== null || params.p_categoria_foto !== 'complementar'))) {
+      throw new Error('O envio de várias fotos está disponível apenas para fotos complementares.');
+    }
+    await this.enqueueOperations('rm_record_cell_photo_v1', photos);
+  }
+
+  private async enqueueOperations(rpc: RpcName, entries: readonly { id: string; params: Record<string, unknown> }[],
+    draftId?: string, receiving?: ReceivingDraftEntry) {
     if (!(RPC_NAMES as readonly string[]).includes(rpc)) throw new Error('Operação não permitida.');
     const trace = startPerformanceTrace('enqueue', rpc);
-    const actor = this.actor(), tokenKey = `rm.operation.${id}`, token = this.operatorToken!, owner = this.snapshot.sessionUserId;
+    const actor = this.actor(), token = this.operatorToken!, owner = this.snapshot.sessionUserId;
     const startedOffline = this.snapshot.connectionKnown && !this.snapshot.online;
     const scope = scopedCatalog ? await this.operatorWorkshop() : null;
-    const payload = {...params,p_operador_id:actor.operador_id};
     await this.database.write(async db => {
-      const already = await db.getFirstAsync<{id: string; rpc_name: string; params_json: string; actor_id: string | null}>('SELECT o.id,o.rpc_name,o.params_json,m.actor_id FROM local_rpc_outbox o LEFT JOIN local_queue_meta m USING(id) WHERE o.id=?', id);
-      if (already) {
-        if (already.rpc_name !== rpc || canonicalJson(JSON.parse(already.params_json)) !== canonicalJson(payload) || rpc === EXECUTION_RPC && already.actor_id !== actor.operador_id) throw new Error('Este protocolo já foi enviado com outros dados. Consulte o envio antes de alterar o registro.');
-        return;
-      }
-      scope?.assertCurrent();
-      if (rpc === 'rm_submit_form_inspection_v1') {
-        const { p_projeto_id: project, p_celula_id: cell, p_form_id: form } = params;
-        if (typeof project !== 'string' || typeof cell !== 'string' || typeof form !== 'string') throw new Error('Vínculo do formulário inválido.');
-        if (await this.priorLocalFormSubmission(db, project, cell, form, id)) {
-          throw new Error('Este formulário já tem um envio neste dispositivo. Consulte o registro existente.');
+      for (const { id, params } of entries) {
+        scope?.assertCurrent();
+        const payload = { ...params, p_operador_id: actor.operador_id };
+        const already = await db.getFirstAsync<{ id: string; rpc_name: string; params_json: string; actor_id: string | null }>('SELECT o.id,o.rpc_name,o.params_json,m.actor_id FROM local_rpc_outbox o LEFT JOIN local_queue_meta m USING(id) WHERE o.id=?', id);
+        if (already) {
+          if (already.rpc_name !== rpc || canonicalJson(JSON.parse(already.params_json)) !== canonicalJson(payload) || rpc === EXECUTION_RPC && already.actor_id !== actor.operador_id) throw new Error('Este protocolo já foi enviado com outros dados. Consulte o envio antes de alterar o registro.');
+          continue;
         }
-      }
-      if (receiving) {
-        if (rpc !== 'rm_submit_recebimento_v1' || receiving.data.id !== id) throw new Error('Contexto de recebimento inválido.');
-        assertReceivingDraftUnchanged(await this.readReceivingEntry(db, actor.operador_id), receiving);
-      }
-      await secureStorage.setItem(tokenKey,token);
-      if (rpc === EXECUTION_RPC) {
-        if (!owner) throw new Error('A conta do dispositivo não está disponível.');
-        await storeExecutionIntention(db, { id, owner, actor: actor.operador_id, tokenKey, params: payload, createdAt: timestamp() });
-      } else {
-        await db.runAsync(`INSERT INTO local_rpc_outbox(id,rpc_name,params_json,created_at) VALUES (?,?,?,?)`, id, rpc, JSON.stringify(payload), timestamp());
-        await db.runAsync('INSERT INTO local_queue_meta(id,actor_id,token_key,draft_id) VALUES (?,?,?,?)', id, actor.operador_id, tokenKey, draftId ?? null);
-      }
-      if (scope) {
-        scope.assertCurrent();
-        await db.runAsync('UPDATE local_queue_meta SET workshop_id=? WHERE id=?', scope.workshop, id);
-      }
-      if (draftId) await db.runAsync("UPDATE local_form_drafts SET status='ready_to_sync' WHERE draft_id=?", draftId);
-      if (receiving) await db.runAsync('INSERT INTO local_meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', `recebimento:${actor.operador_id}`, JSON.stringify({ ...receiving.data, submitted: true }));
-      if (owner && (startedOffline || (this.snapshot.connectionKnown && !this.snapshot.online))) {
-        await db.runAsync('INSERT INTO local_meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
-          syncRecoveryKey(owner, actor.operador_id, scope?.workshop ?? null), JSON.stringify(id));
+        if (rpc === 'rm_submit_form_inspection_v1') {
+          const { p_projeto_id: project, p_celula_id: cell, p_form_id: form } = params;
+          if (typeof project !== 'string' || typeof cell !== 'string' || typeof form !== 'string') throw new Error('Vínculo do formulário inválido.');
+          if (await this.priorLocalFormSubmission(db, project, cell, form, id)) {
+            throw new Error('Este formulário já tem um envio neste dispositivo. Consulte o registro existente.');
+          }
+        }
+        if (receiving) {
+          if (rpc !== 'rm_submit_recebimento_v1' || receiving.data.id !== id) throw new Error('Contexto de recebimento inválido.');
+          assertReceivingDraftUnchanged(await this.readReceivingEntry(db, actor.operador_id), receiving);
+        }
+        const tokenKey = `rm.operation.${id}`;
+        await secureStorage.setItem(tokenKey, token);
+        if (rpc === EXECUTION_RPC) {
+          if (!owner) throw new Error('A conta do dispositivo não está disponível.');
+          await storeExecutionIntention(db, { id, owner, actor: actor.operador_id, tokenKey, params: payload, createdAt: timestamp() });
+        } else {
+          await db.runAsync('INSERT INTO local_rpc_outbox(id,rpc_name,params_json,created_at) VALUES (?,?,?,?)', id, rpc, JSON.stringify(payload), timestamp());
+          await db.runAsync('INSERT INTO local_queue_meta(id,actor_id,token_key,draft_id) VALUES (?,?,?,?)', id, actor.operador_id, tokenKey, draftId ?? null);
+        }
+        if (scope) {
+          scope.assertCurrent();
+          await db.runAsync('UPDATE local_queue_meta SET workshop_id=? WHERE id=?', scope.workshop, id);
+        }
+        if (draftId) await db.runAsync("UPDATE local_form_drafts SET status='ready_to_sync' WHERE draft_id=?", draftId);
+        if (receiving) await db.runAsync('INSERT INTO local_meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', `recebimento:${actor.operador_id}`, JSON.stringify({ ...receiving.data, submitted: true }));
+        if (owner && (startedOffline || (this.snapshot.connectionKnown && !this.snapshot.online))) {
+          await db.runAsync('INSERT INTO local_meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+            syncRecoveryKey(owner, actor.operador_id, scope?.workshop ?? null), JSON.stringify(id));
+        }
       }
     }).catch(error => { trace.finish('error'); throw error; });
     trace.finish('success');
     this.scheduleOutbound();
     void this.refreshCounts().catch(() => undefined);
-    return id;
   }
   /** Execution intentions live only in the atomic outbox+author transaction.
    * There is no independent submitted marker that can get ahead of the queue. */
@@ -1001,11 +1018,15 @@ class MobileService {
     return rows.filter(row => queueMatchesWorkshop(row, scope));
   }
   async operation(id: string): Promise<(OutboxRow & { result?: unknown }) | null> {
+    return (await this.operations([id]))[0] ?? null;
+  }
+  async operations(ids: readonly string[]): Promise<(OutboxRow & { result?: unknown })[]> {
     const scope = scopedCatalog ? await this.operatorWorkshop().catch(() => null) : null;
-    if (scopedCatalog && !scope) return null;
-    const row = await this.database.connection().getFirstAsync<OutboxRow>('SELECT o.*,m.next_retry_at,m.actor_id,m.token_key,m.draft_id,m.result_json,m.workshop_id FROM local_rpc_outbox o JOIN local_queue_meta m USING(id) WHERE o.id=?', id);
+    if (scopedCatalog && !scope) return [];
+    const rows = await this.database.connection().getAllAsync<OutboxRow>(`SELECT o.*,m.next_retry_at,m.actor_id,m.token_key,m.draft_id,m.result_json,m.workshop_id
+      FROM local_rpc_outbox o JOIN local_queue_meta m USING(id) WHERE o.id IN (SELECT value FROM json_each(?))`, JSON.stringify(ids));
     scope?.assertCurrent();
-    return row && (!scope || queueMatchesWorkshop(row, scope)) ? { ...row, result: row.result_json ? JSON.parse(row.result_json) : undefined } : null;
+    return rows.filter(row => !scope || queueMatchesWorkshop(row, scope)).map(row => ({ ...row, result: row.result_json ? JSON.parse(row.result_json) : undefined }));
   }
   async commentReceipts(allocationId: string): Promise<OutboxRow[]> {
     const owner = this.snapshot.sessionUserId, actor = this.snapshot.operator?.operador_id;

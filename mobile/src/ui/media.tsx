@@ -91,25 +91,30 @@ export function ProjectPhotoPreview({ uri, height = 190, label, visible, renderC
     </SafeAreaView></Modal>}
   </>;
 }
-export function Photos({ values, onChange, disabled, beforeAfter = false, single = false, onBusyChange }: { values: string[]; onChange: (uris: string[]) => void; disabled?: boolean; beforeAfter?: boolean; single?: boolean; onBusyChange?: (busy: boolean) => void }) {
+export function Photos({ values, onChange, disabled, beforeAfter = false, single = false, onBusyChange, addLabel = 'Adicionar foto' }: { values: string[]; onChange: (uris: string[]) => void; disabled?: boolean; beforeAfter?: boolean; single?: boolean; onBusyChange?: (busy: boolean) => void; addLabel?: string }) {
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   async function pick(camera: boolean, index?: number) {
     setBusy(true); onBusyChange?.(true); setError('');
+    const saved: string[] = [];
     try {
       if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error('Autorize o acesso à câmera nas configurações do dispositivo.');
       const result = camera ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: !single && index === undefined, quality: 1 });
       if (!result.canceled) {
-        const saved: string[] = []; for (const asset of result.assets) saved.push(await service.addMedia(asset.uri, 'rm-fotos'));
+        for (const asset of result.assets) saved.push(await service.addMedia(asset.uri, 'rm-fotos'));
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar a foto.'); } finally {
+      if (saved.length) {
         if (index !== undefined) { const next = [values[0] || '',values[1] || '']; next[index] = saved[0]; onChange(next); } else onChange(single ? saved.slice(-1) : [...values, ...saved]);
       }
-    } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar a foto.'); } finally { setBusy(false); onBusyChange?.(false); }
+      setBusy(false); onBusyChange?.(false);
+    }
   }
-  function choose(index?: number) { Alert.alert('Adicionar foto', 'Selecione a origem da imagem.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Câmera', onPress: () => { void pick(true, index); } }, { text: 'Galeria', onPress: () => { void pick(false, index); } }]); }
+  function choose(index?: number) { Alert.alert(addLabel, 'Selecione a origem.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Câmera', onPress: () => { void pick(true, index); } }, { text: 'Galeria', onPress: () => { void pick(false, index); } }]); }
   const slots = beforeAfter ? [values[0] || '', values[1] || ''] : values;
   return <View style={{ gap: 12 }}>{slots.map((uri, i) => <View key={`${i}-${uri}`} style={{ gap: 8 }}>
     {beforeAfter && <Text style={s.h2}>{i === 0 ? 'Antes' : 'Depois'}</Text>}{!!uri && <MediaImage uri={uri} />}
     {!disabled && <View style={s.row}>{beforeAfter && <Button secondary busy={busy} title={uri ? 'Substituir foto' : 'Adicionar foto'} onPress={() => choose(i)} />}{!!uri && <Button secondary disabled={busy} title="Remover foto" onPress={() => { const next=beforeAfter ? values.map((v,j) => j === i ? '' : v) : values.filter((_,j) => j !== i); onChange(next.some(Boolean) ? next : []); }} />}</View>}
-  </View>)}{!beforeAfter && !disabled && <Button secondary busy={busy} title="Adicionar foto" onPress={() => choose()} />}{!!error && <Notice error>{error}</Notice>}</View>;
+  </View>)}{!beforeAfter && !disabled && <Button secondary busy={busy} title={addLabel} onPress={() => choose()} />}{!!error && <Notice error>{error}</Notice>}</View>;
 }
 export function Signature({ value, onChange, disabled }: { value?: string | null; onChange: (uri: string | null) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false); const [paths, setPaths] = useState<string[]>([]); const pathsRef = useRef<string[]>([]); const shot = useRef<ViewShot>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
