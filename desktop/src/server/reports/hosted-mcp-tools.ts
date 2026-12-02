@@ -84,7 +84,7 @@ export async function hostedWordDownload(request: Request) {
 export function hostedReportServer(session: Session, signal: AbortSignal) {
   const { origin } = hostedReportSettings();
   const server = new McpServer({ name: 'em-relatorios', version: '1.0.0' }, {
-    instructions: 'O EM valida os dados do relatório. Use os Word publicados. Só publique ou envie à OS após pedido explícito. Para repetir um envio, reutilize a mesma geração.',
+    instructions: 'Use as consultas operacionais para distinguir apontamentos ativos de etapas previstas. O EM valida os dados do relatório. Use os Word publicados. Só publique ou envie à OS após pedido explícito. Para repetir um envio, reutilize a mesma geração.',
   });
   const command = (data: object) => reportMcpCommand(session, data, signal, true);
   async function project(os: string) {

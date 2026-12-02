@@ -16,7 +16,8 @@ import client
 import word
 
 mcp = FastMCP("EM Relatórios", instructions=(
-    "Execute operações do EM somente para a OS solicitada. Abra conectar_em quando a sessão precisar de autorização. "
+    "Consulte a OS ou a célula solicitada. Abra conectar_em quando a sessão precisar de autorização. "
+    "Use consultar_projeto e consultar_fila_celula para distinguir apontamentos ativos de etapas previstas. "
     "Use gerar_relatorio para gerar arquivos locais. Use enviar_pdf somente se o usuário pedir o envio à OS. "
     "Use publicar_modelo somente se o usuário pedir a publicação da prévia revisada. "
     "Respostas e fotos ficam no processo local. Peça o ID do envio preenchido quando a ocorrência for ambígua."
