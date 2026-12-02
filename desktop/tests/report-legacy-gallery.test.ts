@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { legacyGalleryEligible, legacyGalleryRows, legacyGalleryUrl, stableReportId } from '../src/server/reports/legacy-report-gallery';
-import type { ProjectReportSources } from '../src/server/reports/project-sources';
 
-const project = '5a5a14af-7795-5d34-a24b-32b00755e57b';
-const legacy = '1780942609013x461283154813255700';
+const project = 'c9a65846-3102-44d5-a246-d5f8b20f08af';
+const legacy = '1234567890123x123456789012345678';
 const host = '5dd428bcc7becd1b94f9a1fac504e910.cdn.bubble.io';
 const original = `//${host}/f1234/photo.jpg`;
 const row = (id: string, order: number) => ({
@@ -12,16 +11,13 @@ const row = (id: string, order: number) => ({
   Numero: order, 'Modified Date': '2026-06-10T09:15:00.000Z',
 });
 const selection = { field: 'fotos', kind: 'gallery', required: true, selectedOnly: true } as const;
-const source = (patch: Record<string, unknown> = {}) => ({
-  model: { category: 'fotos' }, photos: [], blueprint: { bindings: [selection] }, ...patch,
-} as ProjectReportSources);
 
 test('usa o Bubble somente como fonte de uma galeria vazia com seleção integral', () => {
-  assert.equal(legacyGalleryEligible(source()), true);
-  assert.equal(legacyGalleryEligible(source({ photos: [{}] })), false);
-  assert.equal(legacyGalleryEligible(source({ model: { category: 'outro' } })), false);
-  for (const extra of [{ cellId: project }, { title: 'Porta' }, { stage: 'Teste' }, { selectedOnly: false }, { kind: 'comparison' }]) {
-    assert.equal(legacyGalleryEligible(source({ blueprint: { bindings: [{ ...selection, ...extra }] } })), false);
+  assert.equal(legacyGalleryEligible('fotos', 0, [selection]), true);
+  assert.equal(legacyGalleryEligible('fotos', 1, [selection]), false);
+  assert.equal(legacyGalleryEligible('outro', 0, [selection]), false);
+  for (const extra of [{ cellId: project }, { title: 'Porta' }, { stage: 'Teste' }, { selectedOnly: false }]) {
+    assert.equal(legacyGalleryEligible('fotos', 0, [{ ...selection, ...extra }]), false);
   }
 });
 

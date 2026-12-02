@@ -26,10 +26,10 @@ export function stableReportId(parts: string[]) {
   return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
 }
 
-export function legacyGalleryEligible(sources: ProjectReportSources) {
-  const bindings = sources.blueprint.bindings.filter(binding => ['gallery', 'photo', 'comparison'].includes(binding.kind));
-  return sources.model.category === 'fotos' && sources.photos.length === 0 && bindings.length > 0
-    && bindings.every(binding => binding.kind === 'gallery' && binding.selectedOnly
+export function legacyGalleryEligible(category: string, photoCount: number, bindings: ProjectReportSources['blueprint']['bindings']) {
+  const media = bindings.filter(binding => ['gallery', 'photo', 'comparison'].includes(binding.kind));
+  return category === 'fotos' && photoCount === 0 && media.length > 0
+    && media.every(binding => binding.kind === 'gallery' && binding.selectedOnly
       && !binding.cellId && !binding.title && !binding.stage);
 }
 
@@ -76,7 +76,7 @@ async function hasEmGalleryRecords(project: string) {
 }
 
 export async function legacyReportGallery(sources: ProjectReportSources, signal: AbortSignal) {
-  if (!legacyGalleryEligible(sources)) return null;
+  if (!legacyGalleryEligible(sources.model.category, sources.photos.length, sources.blueprint.bindings)) return null;
   const token = process.env.EM_REPORT_LEGACY_BUBBLE_TOKEN?.trim();
   if (!token) return null;
   const project = sources.project.id;
@@ -92,7 +92,7 @@ export async function legacyReportGallery(sources: ProjectReportSources, signal:
   if (!legacy.success) return null;
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(55_000)]);
   const bubble = new BubbleClient({
-    baseUrl: bubbleApi, token, syncIdField: '', webhookAllowlist: [], endpointOverrides: {},
+    baseUrl: bubbleApi, token, syncIdField: '', webhookAllowlist: [], webhookToken: undefined, endpointOverrides: {},
   }, (input, init) => {
     const url = typeof input === 'string' ? new URL(input) : null;
     if (!url || url.origin !== 'https://rm.miconnect.app.br' || (init?.method ?? 'GET') !== 'GET'
