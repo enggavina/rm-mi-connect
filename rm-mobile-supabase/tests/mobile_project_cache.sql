@@ -570,6 +570,16 @@ begin
   protocol:=gen_random_uuid();
   receipt:=pg_temp.mc_write_status(office,protocol,400+office,'para_execu__o');
   replay:=pg_temp.mc_write_status(office,protocol,400+office,'para_execu__o');
+  if office=1 then
+   perform pg_temp.mc_check((select bloqueada='sim' from public.rm_celulas_projeto where id=allocation),
+    'reopening keeps an independent planning block');
+   begin
+    perform rm_private.assert_cell_work_writable_v1(pg_temp.mc_id(300+office),pg_temp.mc_id(100+office),allocation);
+    raise exception 'Independent planning block was bypassed.';
+   exception when sqlstate 'PT409' then null;
+   end;
+   update public.rm_celulas_projeto set bloqueada='n_o' where id=allocation;
+  end if;
   perform rm_private.assert_cell_work_writable_v1(pg_temp.mc_id(300+office),pg_temp.mc_id(100+office),allocation);
   perform pg_temp.mc_check(replay=receipt||'{"idempotent_replay":true}'::jsonb
    and (select status='para_execu__o' and visibilidade and data_fim_real is null
