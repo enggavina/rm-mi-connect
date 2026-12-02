@@ -29,7 +29,7 @@ export const reportJobSchema = z.object({
   revision: z.number().int().positive(), status, created_at: z.string(), completed_at: z.string().nullable(),
   error: jobError.nullable(), sha256: digest.nullable(), document_id: uuid.nullable(),
   technical_acceptance: technicalAcceptance.optional(),
-  origin: z.literal('word-local').optional(), word_version: z.number().int().positive().optional(), created_by: uuid.optional(),
+  origin: z.enum(['word-local', 'word-hosted']).optional(), word_version: z.number().int().positive().optional(), created_by: uuid.optional(),
 });
 export type ReportJob = z.infer<typeof reportJobSchema>;
 const claimedJob = reportJobSchema.extend({

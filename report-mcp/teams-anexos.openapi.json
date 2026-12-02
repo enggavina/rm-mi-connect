@@ -1,0 +1,70 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "Anexos Word do EM", "version": "1.0.0" },
+  "host": "em-web-production.up.railway.app",
+  "basePath": "/mcp/relatorios",
+  "schemes": ["https"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "securityDefinitions": {
+    "EMUser": {
+      "type": "oauth2",
+      "flow": "accessCode",
+      "authorizationUrl": "https://em-web-production.up.railway.app/mcp/relatorios/oauth/authorize",
+      "tokenUrl": "https://em-web-production.up.railway.app/mcp/relatorios/oauth/token",
+      "scopes": { "em.reports": "Acesso aos relatórios com as permissões do usuário" }
+    }
+  },
+  "security": [{ "EMUser": ["em.reports"] }],
+  "paths": {
+    "/anexos": {
+      "post": {
+        "summary": "Cadastrar Word como rascunho",
+        "operationId": "CadastrarWordComoRascunho",
+        "parameters": [{
+          "name": "rascunho",
+          "in": "body",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "required": ["modelo", "versao_fontes", "revisao", "nome", "conteudo_base64"],
+            "properties": {
+              "modelo": { "type": "string", "format": "uuid" },
+              "versao_fontes": { "type": "integer", "format": "int32", "minimum": 1 },
+              "revisao": { "type": "integer", "format": "int32", "minimum": 0 },
+              "nome": { "type": "string", "maxLength": 140 },
+              "conteudo_base64": { "type": "string", "format": "byte" }
+            }
+          }
+        }],
+        "responses": {
+          "200": {
+            "description": "Rascunho salvo",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "status": { "type": "string" },
+                "catalogo": { "type": "string" },
+                "draft": {
+                  "type": "object",
+                  "properties": {
+                    "revision": { "type": "integer", "format": "int32" },
+                    "source_version": { "type": "integer", "format": "int32" },
+                    "spec": {
+                      "type": "object",
+                      "properties": {
+                        "file": { "type": "string" },
+                        "fields": { "type": "array", "items": { "type": "string" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": { "description": "Pedido recusado pelo EM" }
+        }
+      }
+    }
+  }
+}

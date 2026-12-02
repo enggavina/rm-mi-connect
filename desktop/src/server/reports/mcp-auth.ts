@@ -17,7 +17,8 @@ const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const pairParameters = z.object({
   challenge: secret, state: secret, port: z.coerce.number().int().min(1024).max(65535),
 }).strict();
-const scope = z.object({ hash: digest, subject: z.uuid(), workshop: z.uuid() });
+export const reportMcpScope = z.object({ hash: digest, subject: z.uuid(), workshop: z.uuid() });
+const scope = reportMcpScope;
 const permission = scope.extend({ purpose: z.literal('access'), expires: z.number().int() });
 const pairGrant = scope.extend({ purpose: z.literal('pair'), challenge: secret, expires: z.number().int() });
 
@@ -29,7 +30,7 @@ export function requireMcpEnabled() {
 
 const reject = () => new ReportCatalogError(401, 'Conecte o MCP à sua sessão Microsoft do EM.');
 
-function reportAccess(access: Awaited<ReturnType<typeof readSsoWebAccessByHash>>): ReportAccess {
+export function reportAccess(access: Awaited<ReturnType<typeof readSsoWebAccessByHash>>): ReportAccess {
   if (access.state !== 'authenticated' || !access.sso) throw reject();
   if (!hasWebCapability(access, 'em.portal.read') || !hasWebCapability(access, 'em.projects.read')
     || !hasWebCapability(access, 'em.documents.read')) {
@@ -39,7 +40,7 @@ function reportAccess(access: Awaited<ReturnType<typeof readSsoWebAccessByHash>>
 }
 
 function html(content: string, port?: number) {
-  return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="referrer" content="same-origin"><title>Conectar Codex ao EM</title><main><h1>Conectar Codex ao EM</h1>${content}</main></html>`, {
+  return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="referrer" content="same-origin"><title>Conectar aos Relatórios do EM</title><main><h1>Conectar aos Relatórios do EM</h1>${content}</main></html>`, {
     headers: { ...mcpHeaders, 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'same-origin',
       'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         + (port ? ` http://127.0.0.1:${port}` : '') },
@@ -65,7 +66,7 @@ export async function pairPage(request: Request) {
   if (request.method === 'GET') {
     return html('<p>Confirme somente se você acabou de solicitar a conexão neste computador.</p>'
       + `<form method="post" action="/api/reports/mcp?challenge=${challenge}&amp;state=${state}&amp;port=${port}">`
-      + '<button type="submit">Autorizar relatórios no Codex</button></form>', port);
+      + '<button type="submit">Autorizar relatórios</button></form>', port);
   }
   const context = await readSsoWorkshopContext(user.sso);
   const code = opaqueToken();
@@ -102,7 +103,7 @@ function openGrant<T>(value: string, schema: z.ZodType<T>): T {
   catch { throw reject(); }
 }
 
-async function checkScope(grant: z.infer<typeof scope>) {
+export async function checkScope(grant: z.infer<typeof scope>) {
   const access = reportAccess(await readSsoWebAccessByHash(grant.hash));
   if (access.sso.subject !== grant.subject) throw reject();
   const context = await readSsoWorkshopContext(access.sso);
