@@ -12,6 +12,7 @@ import { hostedAccess, hostedReportSettings } from './hosted-mcp-auth';
 import { inspectHostedWord, renderHostedWord } from './hosted-word-renderer';
 import { reportAccess, mcpHeaders } from './mcp-auth';
 import { reportMcpCommand } from './mcp';
+import { cellQueueFields, operationalPage } from './operational-context';
 import { canIssueProjectReports } from './project-report-jobs';
 import { projectReportErrorResponse, validateProjectReportWorkshop } from './project-report-data';
 
@@ -83,7 +84,7 @@ export async function hostedWordDownload(request: Request) {
 export function hostedReportServer(session: Session, signal: AbortSignal) {
   const { origin } = hostedReportSettings();
   const server = new McpServer({ name: 'em-relatorios', version: '1.0.0' }, {
-    instructions: 'O EM valida os dados do relatório. Use os Word publicados. Só publique ou envie à OS após pedido explícito. Para repetir um envio, reutilize a mesma geração.',
+    instructions: 'Use as consultas operacionais para distinguir apontamentos ativos de etapas previstas. O EM valida os dados do relatório. Use os Word publicados. Só publique ou envie à OS após pedido explícito. Para repetir um envio, reutilize a mesma geração.',
   });
   const command = (data: object) => reportMcpCommand(session, data, signal, true);
   async function project(os: string) {
@@ -132,6 +133,11 @@ export function hostedReportServer(session: Session, signal: AbortSignal) {
     async input => z.object({ word: z.array(z.unknown()), workshop: z.string() }).parse(await command({
       action: 'list', project: await project(input.os), record: input.ocorrencia,
     })), true);
+  tool('consultar_projeto', 'Consulta a OS, células com apontamento ativo, roteiro, agenda, dependências e aprovações pendentes permitidas.',
+    { os: occurrence.os, pagina: operationalPage.optional() },
+    async input => Object(await command({ action: 'project_operations', ...input })), true);
+  tool('consultar_fila_celula', 'Consulta a fila da célula, apontamentos, bloqueios, chegadas previstas e reservas dos recursos compartilhados.',
+    cellQueueFields, async input => Object(await command({ action: 'cell_queue', ...input })), true);
   tool('conferir_emissao_os', 'Confere quais relatórios Word podem ser gerados e aponta pendências por modelo. Use proxima_pagina se houver.',
     { ...occurrence, modelo: uuid.optional(), versao_word: version.optional(), pagina: z.number().int().min(1).max(1000).optional() },
     async input => Object(await command({ action: 'word_readiness', project: await project(input.os),

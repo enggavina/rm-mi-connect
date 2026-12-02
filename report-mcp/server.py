@@ -5,7 +5,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 import httpx
@@ -16,7 +16,8 @@ import client
 import word
 
 mcp = FastMCP("EM Relatórios", instructions=(
-    "Execute operações do EM somente para a OS solicitada. Abra conectar_em quando a sessão precisar de autorização. "
+    "Consulte a OS ou a célula solicitada. Abra conectar_em quando a sessão precisar de autorização. "
+    "Use consultar_projeto e consultar_fila_celula para distinguir apontamentos ativos de etapas previstas. "
     "Use gerar_relatorio para gerar arquivos locais. Use enviar_pdf somente se o usuário pedir o envio à OS. "
     "Use publicar_modelo somente se o usuário pedir a publicação da prévia revisada. "
     "Respostas e fotos ficam no processo local. Peça o ID do envio preenchido quando a ocorrência for ambígua."
@@ -210,6 +211,20 @@ def listar_modelos(os: str, ocorrencia: str | None = None) -> dict:
     for item in result["word"]:
         item["disponibilidade"] = "pasta local" if matching_file(item["file"], item["sha256"]) else "download privado do EM"
     return result
+
+
+@mcp.tool()
+def consultar_projeto(os: str, pagina: Annotated[int, Field(ge=1, le=1000)] = 1) -> dict:
+    """Consulta a OS, células com apontamento ativo, roteiro, agenda, dependências e aprovações pendentes permitidas."""
+    return client.request("project_operations", os=os, pagina=pagina)
+
+
+@mcp.tool()
+def consultar_fila_celula(celula: str, dias: Annotated[int, Field(ge=1, le=28)] = 5,
+                        visao: Literal["todas", "em_execucao", "pausadas", "previstas", "bloqueadas", "sem_data"] = "todas",
+                        pagina: Annotated[int, Field(ge=1, le=1000)] = 1) -> dict:
+    """Consulta a fila pelo nome completo ou UUID da célula, incluindo reservas por dia nos próximos dias corridos."""
+    return client.request("cell_queue", celula=celula, dias=dias, visao=visao, pagina=pagina)
 
 
 @mcp.tool()
