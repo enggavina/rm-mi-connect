@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { test } from 'node:test';
+import { promisify } from 'node:util';
 import { processReceivingNotifications, receivingMailConfiguration } from '../src/server/mail/receiving-delivery';
 import { makeReceivingEmail, parseReceivingAttachment, RECEIVING_ATTACHMENT, RECEIVING_ATTACHMENT_BREVO, RECEIVING_ATTACHMENT_V2, RECEIVING_EVENT,
   RECEIVING_PHOTO_PATH, RECEIVING_SUBJECT, type ReceivingSnapshot, type ReceivingSnapshotV2 } from '../src/server/mail/receiving-template';
@@ -154,4 +158,34 @@ test('um contrato incompleto da versão anterior não aciona o provedor', async 
     return true;
   }, async () => assert.fail('Rede indisponível para os testes'), 1);
   assert.deepEqual(stats, { accepted: 0, retried: 0, failed: 1, review: 0 });
+});
+
+test('o comando da imagem inicia o worker, consulta a fila e mantém a ponte desligada', async () => {
+  const requests: string[] = [];
+  const db = createServer((request, response) => {
+    requests.push(`${request.method} ${request.url}`);
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end('null');
+  });
+  db.listen(0, '127.0.0.1');
+  await once(db, 'listening');
+  const binding = db.address();
+  assert.ok(binding && typeof binding !== 'string');
+  try {
+    const { stdout, stderr } = await promisify(execFile)(process.execPath,
+      ['--import', 'tsx', 'src/server/bridge/worker.ts', '--once'], {
+        timeout: 12_000,
+        env: { ...process.env,
+          NODE_ENV: 'production', RAILWAY_ENVIRONMENT_NAME: 'production',
+          SUPABASE_URL: `http://127.0.0.1:${binding.port}`, SUPABASE_SERVICE_ROLE_KEY: 'local-test-key',
+          BREVO_API_KEY: 'local-test-key', EM_RECEIVING_MAIL_ONLY: 'true', EM_RECEIVING_MAIL_ENABLED: 'true',
+          EM_RECEIVING_MAIL_FROM: options.routes.BMA.from, EM_RECEIVING_MAIL_FROM_NAME: options.routes.BMA.fromName,
+          EM_RECEIVING_MAIL_PORTAL_ORIGIN: origin, EM_RECEIVING_MAIL_RECIPIENTS: JSON.stringify({ BMA: { to, cc } }),
+        },
+      });
+    assert.deepEqual(requests, ['POST /rest/v1/rpc/rm_claim_receiving_notification_v1']);
+    assert.deepEqual(JSON.parse(stdout), { event: 'receiving_mail_ready', provider: 'brevo', workshops: ['BMA'] });
+    assert.equal(stderr, '');
+  } finally {
+    await promisify(db.close.bind(db))();
+  }
 });
