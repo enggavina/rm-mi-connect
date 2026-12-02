@@ -256,14 +256,18 @@ function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap
   historical: ReadonlyMap<string, Answer | null>, includeUnit: boolean) {
   const answers: Answer[] = [];
   const calculationInputs = new Set<string>();
+  const notApplicable = new Map<string, boolean>();
+  for (const cell of rows.flat()) {
+    if (typeof cell !== 'object' || !('legacyTag' in cell)) continue;
+    const source = historicalTableAnswer(cell, historical);
+    notApplicable.set(cell.legacyTag, notApplicable.get(cell.legacyTag) !== false && source != null && isNotApplicable(answerValue(source)));
+  }
   let missing = 0;
   let required = 0;
   const values = rows.map(row => row.map(cell => {
     if (typeof cell === 'string') return cell;
-    const requiredHere = cell.required !== false && !('legacyTag' in cell && cell.optionalWhenAllNotApplicable?.every(tag => {
-      const source = historical.get(tag);
-      return source != null && isNotApplicable(answerValue(source));
-    }));
+    const requiredHere = cell.required !== false && !('legacyTag' in cell
+      && cell.optionalWhenAllNotApplicable?.every(tag => notApplicable.get(tag) === true));
     if (requiredHere) required++;
     if ('calculation' in cell) {
       const inputs = cell.questionIds.map(id => byQuestion.get(id));

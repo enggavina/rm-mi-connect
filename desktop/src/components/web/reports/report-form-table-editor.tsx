@@ -89,7 +89,7 @@ export function ReportFormTableEditor({ columns, rows, questions, onChange }: {
           </select></label>}
         <label className={s.checkbox}><input type="checkbox" checked={cell.required !== false}
           onChange={event => updateCell(historical && !event.target.checked
-            ? { legacyTag: historical.legacyTag, required: false }
+            ? { ...historical, optionalWhenAllNotApplicable: undefined, required: false }
             : { ...cell, required: event.target.checked })} />
           {calculation ? 'Resultado obrigatório nesta célula' : 'Resposta obrigatória nesta célula'}</label>
         {historical && historical.required !== false && historicalTags.size > 0 && <details open={applicabilityTags.length > 0}>

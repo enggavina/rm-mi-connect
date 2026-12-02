@@ -571,6 +571,11 @@ test('a calibração só deixa de ser exigida com todas as respostas históricas
   const [used] = result.references.ensaios;
   assert.ok(used.kind === 'form');
   assert.deepEqual(used.answers.map(a => a.id), [reading.id, outcome.id]);
+  const alias = 'hipot_alternativo_u1';
+  const aliased = projectReportSourcesSchema.parse({ ...sources, blueprint: { definition, bindings: [{ ...binding,
+    formRows: [['Hipot U1', { legacyTag: reading.legacy_tag, legacyAliases: [alias] }], ...formRows.slice(1)],
+  }] }, records: [{ ...record, answers: [{ ...reading, legacy_tag: alias }, outcome] }] });
+  assert.equal(resolveProjectReport(aliased, new Map()).checks[0].state, 'ready');
 
   const resolve = (answers: (typeof record.answers)[number][]) =>
     resolveProjectReport({ ...sources, records: [{ ...record, answers }] }, new Map());
