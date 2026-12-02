@@ -169,8 +169,13 @@ type SourceRef =
 export type ReportCheck = {
   field: string; label: string; state: 'ready' | 'warning' | 'blocked'; message: string; href: string;
 };
+type MissingInput = {
+  row?: number; column?: number; questionIds?: string[]; legacyTags?: string[];
+  calculation?: ReportCalculatedTableCell['calculation'];
+};
 type ResolvedBinding = {
   field: string; label: string; value: ReportValue; notice?: string; warning?: string; href: string; required: boolean; references: SourceRef[];
+  missingInputs?: MissingInput[];
 };
 
 function measurementUnit(answer: Answer) {
@@ -262,9 +267,9 @@ function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap
     const source = historicalTableAnswer(cell, historical);
     notApplicable.set(cell.legacyTag, notApplicable.get(cell.legacyTag) !== false && source != null && isNotApplicable(answerValue(source)));
   }
-  let missing = 0;
+  const missing: MissingInput[] = [];
   let required = 0;
-  const values = rows.map(row => row.map(cell => {
+  const values = rows.map((row, rowIndex) => row.map((cell, column) => {
     if (typeof cell === 'string') return cell;
     const requiredHere = cell.required !== false && !('legacyTag' in cell
       && cell.optionalWhenAllNotApplicable?.every(tag => notApplicable.get(tag) === true));
@@ -277,13 +282,14 @@ function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap
         answers.push(answer);
       }
       const value = calculateTableValue(cell, inputs);
-      if (value === null && requiredHere) missing++;
+      if (value === null && requiredHere) missing.push({ row: rowIndex, column, calculation: cell.calculation, questionIds: cell.questionIds });
       return value ?? '';
     }
     const item = 'legacyTag' in cell ? historicalTableAnswer(cell, historical) : byQuestion.get(cell.questionId);
     const value = item ? answerValue(item) : null;
     if (!item || value === null) {
-      if (requiredHere) missing++;
+      if (requiredHere) missing.push({ row: rowIndex, column,
+        ...('legacyTag' in cell ? { legacyTags: [cell.legacyTag, ...(cell.legacyAliases ?? [])] } : { questionIds: [cell.questionId] }) });
       return '';
     }
     answers.push(item);
@@ -361,7 +367,8 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
     const grid = resolveFormTable(tableRows, byQuestion, historical, Boolean(checklistRows));
     const subject = checklistRows ? 'itens do checklist' : 'campos obrigatórios da tabela';
     return { ...base, warning, value: grid.values, references: [reference(grid.answers)],
-      notice: grid.missing ? `${grid.missing} de ${grid.required} ${subject} sem resposta no ${sourceLabel}.` : undefined };
+      missingInputs: grid.missing,
+      notice: grid.missing.length ? `${grid.missing.length} de ${grid.required} ${subject} sem resposta no ${sourceLabel}.` : undefined };
   }
   const entries = questionIds
     ? questionIds.flatMap(id => { const item = byQuestion.get(id); return item ? [item] : []; })
@@ -372,9 +379,11 @@ function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kin
   });
   const value = binding.kind === 'answer' ? resolved[0]?.value ?? null : resolved.map(({ item, value: reading }) =>
     [(item.label || 'Resposta do formulário').slice(0, valueLength), String(reading), measurementUnit(item)]);
-  const missing = questionIds ? questionIds.length - resolved.length : 0;
+  const answered = new Set(resolved.map(({ item }) => item.question_id));
+  const missing = questionIds?.filter(id => !answered.has(id)) ?? [];
   return { ...base, value, warning, references: [reference(resolved.map(({ item }) => item))],
-    notice: missing ? `Faltam respostas para ${missing} de ${questionIds?.length} perguntas selecionadas no ${sourceLabel}.`
+    missingInputs: missing.map(id => ({ questionIds: [id] })),
+    notice: missing.length ? `Faltam respostas para ${missing.length} de ${questionIds?.length} perguntas selecionadas no ${sourceLabel}.`
       : resolved.length ? undefined : `Resposta ausente no ${sourceLabel}.` };
 }
 
@@ -486,5 +495,6 @@ export function resolveProjectReport(sources: Sources, assets: ReadonlyMap<strin
   }));
   const references = Object.fromEntries(resolved.map(item => [item.field, item.references]));
   const digest = createHash('sha256').update(JSON.stringify({ project: sources.project.id, model: sources.model, values, references, checks })).digest('hex');
-  return { values, checks, references, digest };
+  const missingInputs = Object.fromEntries(resolved.flatMap(item => item.missingInputs?.length ? [[item.field, item.missingInputs] as const] : []));
+  return { values, checks, references, digest, missingInputs };
 }

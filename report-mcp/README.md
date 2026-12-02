@@ -18,6 +18,8 @@ Use `-Client Codex,ClaudeCode` para registrar ambos pelo PowerShell. `-Templates
 3. Peça para gerar o relatório. O MCP valida as fontes e grava o Word editável e o PDF na pasta de saída. Confira tabelas, valores, unidades, fontes, imagens e paginação. Em caso de pendência, corrija a fonte oficial ou o mapeamento e gere novamente.
 4. Peça o envio explicitamente, indicando o identificador da geração. Uma retentativa com esse identificador devolve a revisão registrada. Para reemitir, faça nova geração e solicite o envio da nova revisão. A Engenharia pode revisar o PDF e registrar o aceite daquela revisão na aba Relatórios da OS. O histórico e o dossiê usam os mesmos documentos privados do portal.
 
+Antes de gerar, peça “Confira quais relatórios Word posso gerar para a OS 2026-06-16987”. A ferramenta `conferir_emissao_os` usa a mesma validação da geração, indica a versão Word e mostra quais fontes ou campos ainda precisam de revisão. Informe `ocorrencia` para conferir um envio específico. A ferramenta devolve até três modelos por página e indica `proxima_pagina` quando houver mais.
+
 ## Emitir um modelo PDF do EM
 
 Use `conferir_relatorio_em` para consultar as fontes e `emitir_relatorio_em` para enviar um PDF ao projeto após solicitação explícita. O EM usa a fila e o armazenamento privados do portal. A retentativa com a mesma edição e as mesmas fontes devolve a revisão existente. Use `baixar_pdf` para salvar a revisão localmente.
@@ -32,6 +34,8 @@ Para um modelo de galeria com seleção obrigatória na BMA, uma OS com zero reg
 2. Use `cadastrar_modelo` com um caminho absoluto `.docx` ou com um link direto HTTPS autorizado. Adicione o domínio do acervo a `EM_REPORTS_WORD_HOSTS` quando for externo ao EM. Use um link assinado vigente para arquivos privados. Se o Word legado tiver um objeto OLE com imagem de prévia interna ou referência ao template do computador de origem, `fixar_aparencia_legada` grava uma cópia com a imagem estática e registra o hash do original.
 3. Use `mapear_campos` para relacionar as variáveis DocxTemplate a campos vinculados da versão EM. Use `cell` com linha e coluna de base zero para extrair uma célula de tabela ou `column` para uma lista. Para uma imagem, escolha `as: "image"` e, se necessário, `width_mm`. Reserve `null` para um campo dispensado após revisão. O documento pode usar condições Jinja e laços simples sobre tabelas e galerias.
 4. Gere a prévia com uma OS autorizada e confira o Word e o PDF. Solicite a publicação da revisão com os tipos de equipamento e o identificador da prévia. Os tipos escolhidos precisam ter a versão das fontes atribuída. Cada revisão publicada mantém o seu Word e os vínculos originais.
+
+Antes de salvar os vínculos, use `sugerir_vinculos_word` com o ID do modelo. A ferramenta propõe correspondências exatas e mostra ambiguidades, o tipo e a unidade cadastrados nas perguntas. Os vínculos e as dispensas existentes ficam registrados na consulta. Para conferir o impacto de uma alteração, informe o ID do rascunho ou da versão publicada em `formulario_novo`. Quando houver mais de uma origem possível, informe também `formulario_origem`. Use `mapear_campos` após revisar as sugestões.
 
 O conversor usa a exportação nativa do Microsoft Word. A credencial local fica protegida pelo Windows DPAPI e expira com a sessão corporativa. Use `desconectar_em` para remover a credencial desta instalação.
 
