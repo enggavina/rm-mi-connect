@@ -31,7 +31,9 @@ test('sugere tags inequívocas preservando o vínculo existente, a dispensa e a 
   assert.deepEqual(result.tags.map(tag => tag.status), [
     'vinculado', 'sugerido', 'sugerido', 'sugerido', 'sugerido', 'dispensado', 'sem_vinculo', 'revisar',
   ]);
-  assert.equal(result.tags[1].fonte?.unidade, 'mega_ohms');
+  const isolation = result.tags[1];
+  assert.ok('fonte' in isolation);
+  assert.equal(isolation.fonte?.unidade, 'mega_ohms');
 });
 
 test('tags iguais em duas fontes ou um campo de tabela inteiro exigem seleção humana', () => {
@@ -54,5 +56,7 @@ test('revisão de formulário identifica troca de unidade e tags ausentes ou amb
   ]);
   assert.deepEqual(impact.map(item => item.perguntas.map(question => question.status)), [['revisar'], ['tag_ambigua', 'tag_ausente']]);
   assert.deepEqual(impact[0].tags_word, ['isolamento']);
-  assert.deepEqual(impact[0].perguntas[0].alteracoes, ['unidade']);
+  const changed = impact[0].perguntas[0];
+  assert.ok('alteracoes' in changed);
+  assert.deepEqual(changed.alteracoes, ['unidade']);
 });
