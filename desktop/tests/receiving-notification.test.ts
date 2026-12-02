@@ -173,17 +173,22 @@ test('o comando da imagem inicia o worker, consulta a fila e mantém a ponte des
   try {
     const { stdout, stderr } = await promisify(execFile)(process.execPath,
       ['--import', 'tsx', 'src/server/bridge/worker.ts', '--once'], {
-        timeout: 12_000,
+        timeout: 30_000,
         env: { ...process.env,
           NODE_ENV: 'production', RAILWAY_ENVIRONMENT_NAME: 'production',
           SUPABASE_URL: `http://127.0.0.1:${binding.port}`, SUPABASE_SERVICE_ROLE_KEY: 'local-test-key',
           BREVO_API_KEY: 'local-test-key', EM_RECEIVING_MAIL_ONLY: 'true', EM_RECEIVING_MAIL_ENABLED: 'true',
+          EM_BUDGET_MAIL_ENABLED: 'true', EM_BUDGET_MAIL_RECIPIENTS: JSON.stringify({ BMA: { to, cc } }),
           EM_RECEIVING_MAIL_FROM: options.routes.BMA.from, EM_RECEIVING_MAIL_FROM_NAME: options.routes.BMA.fromName,
           EM_RECEIVING_MAIL_PORTAL_ORIGIN: origin, EM_RECEIVING_MAIL_RECIPIENTS: JSON.stringify({ BMA: { to, cc } }),
         },
       });
-    assert.deepEqual(requests, ['POST /rest/v1/rpc/rm_claim_receiving_notification_v1']);
-    assert.deepEqual(JSON.parse(stdout), { event: 'receiving_mail_ready', provider: 'brevo', workshops: ['BMA'] });
+    assert.deepEqual(requests, ['POST /rest/v1/rpc/rm_claim_receiving_notification_v1',
+      'POST /rest/v1/rpc/rm_claim_budget_release_notification_v1']);
+    assert.deepEqual(stdout.trim().split('\n').map(line => JSON.parse(line)), [
+      { event: 'receiving_mail_ready', provider: 'brevo', workshops: ['BMA'] },
+      { event: 'budget_release_mail_ready', provider: 'brevo', workshops: ['BMA'] },
+    ]);
     assert.equal(stderr, '');
   } finally {
     await promisify(db.close.bind(db))();

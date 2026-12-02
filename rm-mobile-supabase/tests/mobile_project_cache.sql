@@ -290,6 +290,7 @@ $approval_contract$;
 select 'PASS: browser stage approvals use the Android decisions, history and exact retries' result;
 rollback to savepoint approval_contract;
 release savepoint approval_contract;
+\ir budget_release_contract.sql
 
 savepoint execution_contract;
 insert into auth.users(id) values(pg_temp.mc_id(18));
