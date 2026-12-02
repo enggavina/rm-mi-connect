@@ -1,3 +1,5 @@
+import { display } from '../ui';
+
 export type WordOccurrence = {
   id: string; cell_id: string; form_id: string;
   status: string | null; submitted_at: string | null;
@@ -29,7 +31,7 @@ export function WordFormOccurrences({ sources, occurrences, chosen, disabled, on
           <select value={chosen[key] ?? ''} disabled={disabled || !options.length} onChange={event => onChange(key, event.target.value)}>
             <option value="">{source.ocorrencia ? 'Seleção automática do EM' : 'Sem envio preenchido'}</option>
             {options.map(item => <option value={item.id} key={item.id}>{item.submitted_at ? date.format(new Date(item.submitted_at)) : item.id.slice(0, 8)}
-              {item.status ? ` · ${item.status.replaceAll('_', ' ')}` : ''}</option>)}
+              {item.status ? ` · ${display(item.status)}` : ''}</option>)}
           </select>
         </label>
         {count && <p>{count.validados} de {count.obrigatorios} campos validados</p>}
