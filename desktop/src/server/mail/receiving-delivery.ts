@@ -1,12 +1,19 @@
 import { z } from 'zod';
-import { makeReceivingEmail, receivingSnapshot } from './receiving-template';
+import { makeReceivingEmail, receivingSnapshotV2 } from './receiving-template';
 
 const mailbox = z.string().trim().toLowerCase().pipe(z.email());
 const portalOrigin = z.url({ protocol: /^https$/ }).refine(value => new URL(value).origin === value);
 const recipients = z.strictObject({ to: z.array(mailbox).min(1).max(30), cc: z.array(mailbox).max(20) })
   .refine(value => new Set([...value.to, ...value.cc]).size === value.to.length + value.cc.length);
-const delivery = recipients.safeExtend({ from: mailbox, portalOrigin });
-const job = z.strictObject({ submission_id: z.uuid(), lease: z.uuid(), snapshot: receivingSnapshot, delivery });
+const linkDays = z.number().int().min(1).max(30);
+const storedOrigin = z.string().refine(value => {
+  try {
+    const parsed = new URL(value);
+    return parsed.origin === value && (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && parsed.hostname === '127.0.0.1'));
+  } catch { return false; }
+});
+const delivery = recipients.safeExtend({ from: mailbox, portalOrigin: storedOrigin, linkDays: linkDays.optional() });
+const job = z.strictObject({ submission_id: z.uuid(), lease: z.uuid(), snapshot: receivingSnapshotV2, delivery });
 
 type Outcome = { state: 'accepted'; providerId: string } | { state: 'retry' | 'failed'; code: string };
 type Rpc = (name: string, parameters: Record<string, unknown>) => Promise<unknown>;
@@ -18,10 +25,11 @@ export function receivingMailConfiguration(env: NodeJS.ProcessEnv) {
     const auth = z.string().trim().min(1).parse(env.EM_RECEIVING_MAIL_API_KEY);
     const from = mailbox.parse(env.EM_RECEIVING_MAIL_FROM);
     const origin = portalOrigin.parse(env.EM_RECEIVING_MAIL_PORTAL_ORIGIN);
+    const days = linkDays.parse(Number(env.EM_RECEIVING_PHOTO_LINK_DAYS ?? 7));
     const addresses = z.record(z.string().regex(/^[A-Z][A-Z0-9_-]{1,19}$/), recipients).parse(JSON.parse(env.EM_RECEIVING_MAIL_RECIPIENTS ?? '{}'));
     if (!Object.keys(addresses).length) throw new Error('Missing recipients');
     return { auth, routes: Object.fromEntries(Object.entries(addresses).map(([office, route]) =>
-      [office, { ...route, from, portalOrigin: origin }])) };
+      [office, { ...route, from, portalOrigin: origin, ...(days !== 7 && { linkDays: days }) }])) };
   } catch {
     throw new Error('Configuração de e-mail do Recebimento incompleta ou inválida.');
   }

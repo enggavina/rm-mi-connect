@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { processReceivingNotifications, receivingMailConfiguration } from '../src/server/mail/receiving-delivery';
-import { makeReceivingEmail, parseReceivingAttachment, RECEIVING_ATTACHMENT, RECEIVING_EVENT, RECEIVING_SUBJECT, type ReceivingSnapshot } from '../src/server/mail/receiving-template';
+import { makeReceivingEmail, parseReceivingAttachment, RECEIVING_ATTACHMENT, RECEIVING_ATTACHMENT_V2, RECEIVING_EVENT,
+  RECEIVING_PHOTO_PATH, RECEIVING_SUBJECT, type ReceivingSnapshot, type ReceivingSnapshotV2 } from '../src/server/mail/receiving-template';
+import { openReceivingPhoto } from '../src/server/mail/receiving-photo-link';
 
 const id = (n: number) => '16800000-0000-4000-8000-' + String(n).padStart(12, '0');
 const origin = 'https://em.example.invalid';
@@ -18,7 +20,10 @@ const event: ReceivingSnapshot = {
 const to = Array.from({ length: 7 }, (_, i) => `para${i + 1}@example.invalid`);
 const cc = Array.from({ length: 3 }, (_, i) => `copia${i + 1}@example.invalid`);
 const options = { auth: 'test-only', routes: { BMA: { to, cc, from: 'em@example.invalid', portalOrigin: origin } } };
-const item = { submission_id: id(1), lease: id(7), snapshot: event, delivery: options.routes.BMA };
+const photoToken = id(18) + '.' + 'a'.repeat(64);
+const complete: ReceivingSnapshotV2 = { ...event, schema_version: 2, solicitacao: { ...event.solicitacao, anexos_pendentes: false },
+  fotos: [{ titulo: 'Foto frontal <teste>', token: photoToken, expira_em: '2026-12-08T14:02:00Z' }] };
+const item = { submission_id: id(1), lease: id(7), snapshot: complete, delivery: options.routes.BMA };
 
 test('HTML, texto e anexo representam a mesma solicitação, com link para o projeto e dados opcionais', () => {
   const email = makeReceivingEmail(event, origin);
@@ -38,6 +43,41 @@ test('HTML, texto e anexo representam a mesma solicitação, com link para o pro
   assert.throws(() => parseReceivingAttachment(RECEIVING_ATTACHMENT, source.replace('"schema_version": 1', '"schema_version": 2'), origin));
 });
 
+test('V2 includes labeled photo links in HTML, text and the versioned attachment', () => {
+  const email = makeReceivingEmail(complete, origin);
+  const url = origin + RECEIVING_PHOTO_PATH + photoToken;
+  assert.equal(email.attachment.filename, RECEIVING_ATTACHMENT_V2);
+  assert.match(email.html, /Foto frontal &lt;teste&gt;/);
+  assert.ok(email.html.includes(`href="${url}"`));
+  assert.ok(email.text.includes(url));
+  const raw = Buffer.from(email.attachment.content, 'base64').toString('utf8');
+  const parsed = parseReceivingAttachment(RECEIVING_ATTACHMENT_V2, raw, origin);
+  assert.equal(parsed.schema_version, 2);
+  if (parsed.schema_version === 2) assert.deepEqual(parsed.fotos, [{ titulo: complete.fotos[0].titulo,
+    expira_em: complete.fotos[0].expira_em, url }]);
+  assert.throws(() => parseReceivingAttachment(RECEIVING_ATTACHMENT_V2, raw.replace(url, 'https://outside.example.invalid' + RECEIVING_PHOTO_PATH + photoToken), origin));
+  assert.throws(() => parseReceivingAttachment(RECEIVING_ATTACHMENT, raw, origin));
+});
+
+test('public photo route redirects only the exact verified private image', async () => {
+  const path = `mobile-oficina/${id(2)}/${id(1)}/${id(19)}.png`;
+  const signed = `${origin}/storage/v1/object/sign/rm-documentos/${path}?token=short-storage-credential`;
+  const dependencies = { storageOrigin: origin, lookup: async () => path, sign: async () => signed };
+  const response = await openReceivingPhoto(photoToken, dependencies);
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('Location'), signed);
+  assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store, max-age=0');
+  assert.equal((await openReceivingPhoto('invalid', { ...dependencies, lookup: async () => assert.fail() })).status, 404);
+  assert.equal((await openReceivingPhoto(photoToken, { ...dependencies, lookup: async () => null })).status, 404);
+  assert.equal((await openReceivingPhoto(photoToken, { ...dependencies, lookup: async () => path.replace('.png', '.pdf'),
+    sign: async () => assert.fail() })).status, 404);
+  assert.equal((await openReceivingPhoto(photoToken, { ...dependencies,
+    sign: async () => signed.replace(origin, 'https://outside.example.invalid') })).status, 404);
+  assert.equal((await openReceivingPhoto(photoToken, { ...dependencies,
+    sign: async () => signed.replace(id(19), id(20)) })).status, 404);
+});
+
 test('gate impede envio real em desenvolvimento, teste e worker desativado', () => {
   const config: NodeJS.ProcessEnv = { EM_RECEIVING_MAIL_ENABLED: 'true', RAILWAY_ENVIRONMENT_NAME: 'production', NODE_ENV: 'production',
     EM_RECEIVING_MAIL_API_KEY: options.auth, EM_RECEIVING_MAIL_FROM: options.routes.BMA.from,
@@ -48,6 +88,7 @@ test('gate impede envio real em desenvolvimento, teste e worker desativado', () 
   assert.equal(receivingMailConfiguration({ ...config, NODE_ENV: 'development' }), null);
   assert.equal(receivingMailConfiguration({ ...config, EM_RECEIVING_MAIL_ENABLED: 'false' }), null);
   assert.throws(() => receivingMailConfiguration({ ...config, EM_RECEIVING_MAIL_RECIPIENTS: '{"BMA":{"to":[],"cc":[]}}' }), /inválida/);
+  assert.throws(() => receivingMailConfiguration({ ...config, EM_RECEIVING_PHOTO_LINK_DAYS: '0' }), /inválida/);
 });
 
 test('retry temporário conserva corpo, Para, Cc e ID do evento após renovação da reserva', async () => {
@@ -66,12 +107,13 @@ test('retry temporário conserva corpo, Para, Cc e ID do evento após renovaçã
   assert.equal(sends[0].key, `em-recebimento-v1/${id(1)}`);
   assert.deepEqual(JSON.parse(sends[0].body).to, to);
   assert.deepEqual(JSON.parse(sends[0].body).cc, cc);
+  assert.equal(JSON.parse(sends[0].body).attachments[0].filename, RECEIVING_ATTACHMENT_V2);
   assert.deepEqual(outcomes.map(o => (o as { p_outcome: string }).p_outcome), ['retry', 'accepted']);
 });
 
-test('um contrato inválido não aciona o provedor e a falha é registrada', async () => {
+test('um contrato incompleto da versão anterior não aciona o provedor', async () => {
   const stats = await processReceivingNotifications(options, async (name, params) => {
-    if (name === 'rm_claim_receiving_notification_v1') return { ...item, snapshot: { invalid: true } };
+    if (name === 'rm_claim_receiving_notification_v1') return { ...item, snapshot: event };
     assert.equal(params.p_error, 'invalid_event_or_delivery');
     return true;
   }, async () => assert.fail('Rede indisponível para os testes'), 1);

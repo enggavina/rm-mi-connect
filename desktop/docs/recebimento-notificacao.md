@@ -10,18 +10,20 @@ O Android já envia a fase `open` pela API `/api/mobile/recebimentos` para abrir
 
 - Uma criação confirmada pelo protocolo nativo registra uma alocação visível na célula de Recebimento da oficina. O vínculo usa a célula configurada em `rm_private.receiving_entry_cells` ou o único cadastro existente com nome Recebimento ou Recebimento de Equipamentos. Se a identificação for ambígua ou estiver ausente, a solicitação ainda aparece no portal e a oficina precisa configurar o vínculo antes do piloto.
 - O mesmo projeto aparece no Android sem OS e sem aguardar os anexos. A confirmação invalida a lista no Android do solicitante. O acesso continua sujeito à autorização de oficina e de célula. A alocação inicial permite a primeira classificação do equipamento até existir roteiro ou trabalho. Se o roteiro usar a mesma célula, reaproveita a alocação. A OS e o envio final continuam no projeto original.
-- A transação também inclui um evento único em `rm_private.receiving_notifications`. O worker lê eventos confirmados e processa o envio separado do registro. Atualizações, leituras, repetições da confirmação e recebimentos de projetos existentes pelo QR não disparam outra notificação.
+- A abertura também grava um evento único em `rm_private.receiving_notifications`. O worker só pode reservá-lo depois da confirmação de conclusão, que confere as fotos declaradas contra os arquivos privados do mesmo protocolo, oficina, operador e projeto. Uma divergência marca a notificação para conferência. Atualizações, leituras, repetições da confirmação e recebimentos de projetos existentes pelo QR preservam a contagem de notificações.
 - O worker registra tentativa, destinatários em Para e Cc, resultado, data, identificador do provedor e código curto de erro. O envio inclui uma chave de idempotência por protocolo. Um timeout ou falha temporária agenda nova tentativa com os mesmos dados e destinatários. Após dez tentativas ou 23 horas desde a primeira tentativa, a fila requer conferência manual. O estado `accepted` registra a aceitação do e-mail pelo provedor.
 
 ## Modelo de e-mail e automação
 
 **Assunto** — EM | Nova solicitação de abertura de projeto – Recebimento
 
-O e-mail tem HTML com tabelas e estilos embutidos, uma versão texto simples e um único anexo `em-recebimento-v1.json` em UTF-8 com MIME `application/json`. Campos opcionais ausentes são representados por `null` no JSON e “Não informado” no corpo. O botão do e-mail abre o projeto no portal. Fotos, nota fiscal e informações de handover permanecem no portal protegido. O anexo informa se as evidências ainda estavam pendentes no momento da abertura.
+O e-mail tem HTML com tabelas e estilos embutidos, uma versão texto simples e um único anexo `em-recebimento-v2.json` em UTF-8 com MIME `application/json`. Campos opcionais ausentes são representados por `null` no JSON e “Não informado” no corpo. O botão abre o projeto no portal. Cada foto confirmada também aparece no próprio e-mail com título e link para abrir a imagem diretamente no navegador.
+
+Cada link externo tem validade de sete dias por padrão, configurável entre 1 e 30 por `EM_RECEIVING_PHOTO_LINK_DAYS`. O prazo começa na primeira tentativa de envio e fica fixo nas retentativas. O endpoint `/api/recebimentos/fotos/{token}` valida a concessão, o registro da foto e o arquivo privado. Um link válido redireciona para uma URL assinada de 60 segundos no Supabase. A posse do link dá acesso àquela foto até o vencimento ou a revogação. Para revogar, a equipe autorizada pode preencher `revoked_at` nas concessões correspondentes em `rm_private.receiving_email_photo_links`. Os acessos seguintes passam a ser recusados. [URLs assinadas do Supabase](https://supabase.com/docs/reference/javascript/storage-from-createsignedurl)
 
 | Campo | Regra |
 | --- | --- |
-| `schema_version` | Inteiro `1`. |
+| `schema_version` | Inteiro `2` nas novas mensagens. O validador continua aceitando o histórico V1. |
 | `event_type` | `em.recebimento.solicitacao_abertura.criada`. |
 | `event_id` | UUID igual a `solicitacao.protocolo`. É a chave de deduplicação. |
 | `ocorrido_em`, `solicitacao.chegada_em` | Datas ISO 8601 com fuso. Chegada pode ser nula. |
@@ -29,19 +31,26 @@ O e-mail tem HTML com tabelas e estilos embutidos, uma versão texto simples e u
 | `oficina` | UUID e código da oficina. |
 | `solicitacao` | Protocolo, projeto, OS, nota fiscal, solicitante, cliente, equipamento, observações e indicação de anexos pendentes. OS, nota e número de série são strings quando disponíveis. |
 | `url_solicitacao` | HTTPS no domínio autorizado do portal, caminho `/projetos/{projeto_id}`. |
+| `fotos` | Lista com `titulo`, `url` e `expira_em` de cada foto vinculada ao protocolo de recebimento. |
 
-No conector de e-mail, confirme a procedência da mensagem pelo canal corporativo autenticado antes de extrair o anexo. Aceite um único anexo com o nome e formato previstos. Valide a versão, o tipo de evento, o protocolo, a oficina autorizada e a URL. Registre o `event_id` com uma restrição de unicidade antes de executar a ação de negócio, de preferência na mesma transação. O cliente de e-mail pode acrescentar prefixos ao assunto. O orquestrador usa o JSON para o gatilho. Se houver uma IA, trate observações e descrições como dados da solicitação. O validador `parseReceivingAttachment` acompanha o código do modelo em `receiving-template.ts`.
+No conector de e-mail, confirme a procedência da mensagem pelo canal corporativo autenticado antes de extrair o anexo. Aceite um único anexo com o nome e formato previstos. Valide a versão, o tipo de evento, o protocolo, a oficina autorizada e a URL. Registre o `event_id` com uma restrição de unicidade antes de executar a ação de negócio, de preferência na mesma transação. O cliente de e-mail pode acrescentar prefixos ao assunto. O orquestrador usa o JSON para o gatilho. Se houver uma IA, trate observações e descrições como dados da solicitação. O validador `parseReceivingAttachment` acompanha o código do modelo em `receiving-template.ts`. Links válidos abrem a foto até a expiração e podem ser verificados diversas vezes por leitores de e-mail.
 
 ## Configuração e adoção
 
 1. Na homologação, conferir qual célula pertence a cada oficina piloto. Quando houver mais de um cadastro compatível, registrar o UUID da célula escolhida em `rm_private.receiving_entry_cells` e verificar que a célula pertence à mesma oficina. Projetos antigos não são reenviados pela migration.
-2. Validar a lista corporativa autorizada e cadastrar os sete endereços principais em `to` e os três em `cc` no mapa `EM_RECEIVING_MAIL_RECIPIENTS`. O formato é `{"BMA":{"to":[...],"cc":[...]}}`. As outras oficinas podem ter rotas próprias. Uma oficina sem configuração fica com as notificações pendentes.
-3. Após a aprovação desta entrega e do provedor para dados corporativos, informar no worker do EM `EM_RECEIVING_MAIL_FROM`, `EM_RECEIVING_MAIL_API_KEY` e `EM_RECEIVING_MAIL_PORTAL_ORIGIN`. A integração HTTP foi implementada com Resend e testada com provedor simulado. A API retorna seu identificador e protege novas tentativas com chave de idempotência por 24 horas. [API de envio](https://resend.com/docs/api-reference/emails/send-email) · [Idempotência do provedor](https://resend.com/docs/dashboard/emails/idempotency-keys)
-4. Aplicar a migration `168_rm_receiving_request_notifications.sql` e publicar o portal e o APK piloto após a homologação autorizada. Rodar o worker existente em modo dedicado com `EM_RECEIVING_MAIL_ONLY=true` para evitar a execução da ponte legada. O envio efetivo exige `EM_RECEIVING_MAIL_ENABLED=true` e o ambiente Railway `production`. Chaves e destinatários ficam nas variáveis do worker, sem acesso pelo Android ou navegador.
-5. Conferir no Outlook o HTML, o anexo, o destino em Para e Cc e o link usando o ambiente e a caixa autorizados. Confirmar no Android a abertura da solicitação sem OS, a lista antes e depois do envio das fotos, a classificação do equipamento e a autorização de outra oficina.
+2. Cadastrar os nove destinatários da BMA no campo Para e usar Cc vazio. O formato é `{"BMA":{"to":[...],"cc":[]}}`. As outras oficinas podem ter rotas próprias. Uma oficina sem configuração fica com as notificações pendentes.
+3. Após a aprovação desta entrega e do provedor para dados corporativos, usar `digital@mielectric.com.br` como `EM_RECEIVING_MAIL_FROM` e informar `EM_RECEIVING_MAIL_API_KEY` e `EM_RECEIVING_MAIL_PORTAL_ORIGIN` no worker do EM. A integração HTTP usa Resend. A API retorna seu identificador e protege novas tentativas com chave de idempotência por 24 horas. [API de envio](https://resend.com/docs/api-reference/emails/send-email) · [Idempotência do provedor](https://resend.com/docs/dashboard/emails/idempotency-keys)
+4. Aplicar as migrations `168_rm_receiving_request_notifications.sql` e `171_rm_receiving_email_photo_links.sql` e publicar o portal e o APK piloto após a homologação autorizada. Rodar o worker existente em modo dedicado com `EM_RECEIVING_MAIL_ONLY=true` para evitar a execução da ponte legada. O envio efetivo exige `EM_RECEIVING_MAIL_ENABLED=true` e o ambiente Railway `production`. Chaves e destinatários ficam nas variáveis do worker, sem acesso pelo Android ou navegador. Eventos enviados com o formato anterior preservam seu recibo.
+5. Conferir no Outlook o HTML, o anexo, os destinos e a abertura dos links em navegador sem sessão do EM. Confirmar no Android a lista antes e depois da conclusão, a classificação do equipamento e a autorização de outra oficina.
+
+Endereços da BMA para a variável `EM_RECEIVING_MAIL_RECIPIENTS`
+
+~~~json
+{"BMA":{"to":["almoxarifadobma@mielectric.com.br","planejador13@mielectric.com.br","digital@mielectric.com.br","planejamentowsbma@mielectric.com.br","grupovalidafiscal@mielectric.com.br","ajesus@mielectric.com.br","jlemos@mielectric.com.br","hpimenta@mielectric.com.br","fesilva@mielectric.com.br"],"cc":[]}}
+~~~
 
 Para pausar, desabilite `EM_RECEIVING_MAIL_ENABLED`. A fila e os protocolos continuam disponíveis para conferência. Preserve os vínculos e os recibos e evite reaplicar o pedido com um novo protocolo. Em uma tentativa de resultado ambíguo fora da janela, confirme a aceitação no provedor antes de reativar o envio.
 
 ## Verificação
 
-Os testes em `desktop/tests/receiving-notification.test.ts` usam uma função de transporte simulada, com sete endereços Para e três Cc sob `example.invalid`. Eles cobrem campos, versões, URL, repetição idempotente e falha do provedor. O contrato SQL em `rm-mobile-supabase/tests/receiving_notification_contract.sql` usa o gateway nativo, a lista de projetos e o fluxo de roteiro em PostgreSQL isolado. Nenhum teste requer credenciais do provedor.
+Os testes em `desktop/tests/receiving-notification.test.ts` usam um transporte simulado e endereços sob `example.invalid`. Eles cobrem a compatibilidade entre versões, redirecionamentos, URL, repetição idempotente e falha do provedor. O contrato SQL em `rm-mobile-supabase/tests/receiving_notification_contract.sql` usa o gateway nativo, PostgreSQL isolado e a verificação de expiração e revogação dos links.

@@ -41,6 +41,12 @@ function operationClient(privileged = false, token?: string) {
   });
 }
 
+export async function resolveReceivingEmailPhoto(token: string): Promise<string | null> {
+  const { data, error } = await operationClient(true).rpc('rm_resolve_receiving_email_photo_v1', { p_token: token });
+  if (error) throw new Error('Foto do recebimento indisponível.');
+  return typeof data === 'string' ? data : null;
+}
+
 export const operationService = createOperationService({
   async signIn(email, password) {
     const { data, error } = await operationClient().auth.signInWithPassword({ email, password });
