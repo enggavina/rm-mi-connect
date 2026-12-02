@@ -61,8 +61,8 @@ async function query(access: ReportAccess, projectId: string, selection?: Dossie
   return { data: result.data as unknown, workshop: context.workshop.id };
 }
 
-export async function getDossierSources(access: ReportAccess, projectId: string) {
-  const { data } = await query(access, projectId);
+export async function getDossierSources(access: ReportAccess, projectId: string, expectedWorkshop?: string) {
+  const { data } = await query(access, projectId, undefined, expectedWorkshop);
   return z.object({ project, sources: z.array(candidate) }).parse(data);
 }
 

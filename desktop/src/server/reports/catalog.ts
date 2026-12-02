@@ -92,14 +92,15 @@ function initialDraft({ title, category, useStarter }: Extract<ReportCatalogComm
   } }) };
 }
 
-export function runReportCatalogCommand(session: SsoContext, command: ReportCatalogCommand) {
+export function runReportCatalogCommand(session: SsoContext, command: ReportCatalogCommand, expectedWorkshop?: string) {
   if (command.operation === 'import') {
     const { id, title, category, draft, workshop } = command;
+    if (expectedWorkshop && workshop !== expectedWorkshop) throw new ReportCatalogError(403, 'A oficina do rascunho foi alterada.');
     return reportCatalogOperation(session, 'create', { id, title, category, draft }, workshop);
   }
   const { operation, ...data } = command;
   return reportCatalogOperation(session, operation, command.operation === 'create'
-    ? { ...data, draft: initialDraft(command) } : data);
+    ? { ...data, draft: initialDraft(command) } : data, expectedWorkshop);
 }
 
 export function catalogErrorResponse(error: unknown) {

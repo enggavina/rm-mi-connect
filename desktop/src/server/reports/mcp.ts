@@ -1,0 +1,340 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { PDFDocument } from '@pdfme/pdf-lib';
+import { z } from 'zod';
+import { hasWebCapability } from '@/server/web/auth-policy';
+import { readSsoWorkshopContext } from '@/server/web/sso-bridge';
+import { openSso, sealSso } from '@/server/web/sso-crypto';
+import { readStoredWordReportModel, signProjectReport, storeProjectReport, storeWordReportModel } from '@/server/web/project-dossier-storage';
+import { reportAuthoringSchema, reportCatalogCommandSchema, reportSourcesSchema } from './authoring';
+import { ReportCatalogError, reportCatalogOperation, runReportCatalogCommand } from './catalog';
+import { reportDatabase } from './database';
+import { mcpHeaders, type readMcpAccess } from './mcp-auth';
+import { canIssueProjectReports, getProjectReportReceipt, projectReportJobOperation, reportJobSchema } from './project-report-jobs';
+import { getProjectReportModels, getProjectReportSnapshot, reportApprovalContext } from './project-report-data';
+import { getDossierSources } from './project-dossier-data';
+import type { ReportValue } from './definition';
+
+type Session = Awaited<ReturnType<typeof readMcpAccess>>;
+const uuid = z.uuid().transform(value => value.toLowerCase());
+const version = z.number().int().positive().max(2147483647);
+const revision = z.number().int().min(0).max(2147483647);
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const base64 = z.string().min(4).regex(/^[A-Za-z0-9+/]+={0,2}$/);
+const fileName = z.string().min(6).max(140).regex(/^[\p{L}\p{N}][\p{L}\p{N} _().-]*\.docx$/iu)
+  .refine(value => !/^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])\./i.test(value));
+const name = z.string().regex(/^[\p{L}_][\p{L}\p{N}_]{0,99}$/u).refine(value => !value.startsWith('_') && value !== 'constructor');
+const column = z.number().int().min(0).max(11);
+const cell = z.object({ row: z.number().int().min(0).max(249), column }).strict();
+const from = z.object({
+  field: z.string().min(1).max(100),
+  cell: cell.optional(),
+  column: column.optional(),
+  as: z.enum(['text', 'number', 'image']).optional(),
+  width_mm: z.number().min(5).max(190).optional(),
+  first_line: z.boolean().optional(),
+}).strict().refine(value => !(value.cell && value.column !== undefined) && (!value.width_mm || value.as === 'image')
+  && (!value.first_line || !value.as || value.as === 'text'));
+const mapping = z.record(name, from.nullable());
+const spec = z.object({ file: fileName, sha256: digest, original_sha256: digest.optional(),
+  fields: z.array(name).min(1).max(120), mapping }).strict()
+  .refine(value => new Set(value.fields).size === value.fields.length
+    && Object.keys(value.mapping).every(field => value.fields.includes(field)));
+const catalogEntry = z.object({ workshop_id: uuid, template_id: uuid, source_version: version, spec });
+const draftEntry = catalogEntry.extend({ revision });
+const wordEntry = catalogEntry.extend({ version, draft_revision: revision, equipment_types: z.array(uuid) });
+const project = { project: uuid };
+const model = { model: uuid };
+const selection = { ...project, ...model, record: uuid.optional() };
+const word = { ...project, ...model, version };
+const proof = z.string().min(60).max(1500);
+const command = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('project'), os: z.string().trim().min(1).max(80) }).strict(),
+  z.object({ action: z.literal('list'), ...project, record: uuid.optional() }).strict(),
+  z.object({ action: z.literal('occurrences'), ...project }).strict(),
+  z.object({ action: z.literal('sources') }).strict(),
+  z.object({ action: z.literal('questions'), cellId: uuid, formId: uuid }).strict(),
+  z.object({ action: z.literal('em_model'), ...model, version }).strict(),
+  z.object({ action: z.literal('em_catalog_write'), command: reportCatalogCommandSchema }).strict(),
+  z.object({ action: z.literal('draft'), ...model }).strict(),
+  z.object({ action: z.literal('save'), ...model, revision, source_version: version,
+    spec, content: base64.optional() }).strict(),
+  z.object({ action: z.literal('publish'), ...model, revision, preview: proof,
+    types: z.array(uuid).min(1).max(100) }).strict(),
+  z.object({ action: z.literal('preview'), ...selection, revision }).strict(),
+  z.object({ action: z.literal('generate'), ...selection, version }).strict(),
+  z.object({ action: z.literal('download_word'), ...word }).strict(),
+  z.object({ action: z.literal('download_draft'), ...model, revision }).strict(),
+  z.object({ action: z.literal('issue'), ticket: proof, content: base64 }).strict(),
+  z.object({ action: z.literal('history'), ...project, record: uuid.optional() }).strict(),
+  z.object({ action: z.literal('receipt'), ...project, job: uuid }).strict(),
+  z.object({ action: z.literal('dossier'), ...project, job: uuid }).strict(),
+  z.object({ action: z.literal('download_pdf'), ...project, job: uuid }).strict(),
+]);
+
+const maxPdf = 20 * 1024 * 1024;
+const maxWord = 12 * 1024 * 1024;
+export const reportMcpBodyLimit = Math.ceil(maxPdf / 3) * 4 + 8192;
+const sha256 = (value: Uint8Array | string) => createHash('sha256').update(value).digest('hex');
+
+const scope = z.object({ workshop: uuid, subject: uuid, expires: z.number().int() });
+const issueTicket = scope.extend({ purpose: z.literal('issue'), project: uuid, model: uuid, version,
+  record: uuid.optional(), id: uuid, digest });
+const previewTicket = scope.extend({ purpose: z.literal('preview'), model: uuid, revision, spec_hash: digest });
+
+function readTicket<T extends z.infer<typeof scope>>(session: Session, ticket: string, schema: z.ZodType<T>) {
+  let data: T;
+  try { data = schema.parse(openSso(ticket, 'reports-mcp')); }
+  catch { throw new ReportCatalogError(409, 'Comprovante inválido. Execute novamente a geração ou a prévia.'); }
+  if (data.subject !== session.access.sso.subject || data.workshop !== session.context.workshop.id) {
+    throw new ReportCatalogError(403, 'O comprovante pertence a outra identidade ou oficina.');
+  }
+  return data;
+}
+
+function managing(session: Session) {
+  return session.access.profile.perfil === 'administrador' && hasWebCapability(session.access, 'em.form_templates.manage');
+}
+
+function requireManage(session: Session) {
+  if (!managing(session)) throw new ReportCatalogError(403, 'Seu perfil não pode gerenciar modelos.');
+}
+
+function rpcError(error: { code: string }) {
+  switch (error.code) {
+    case 'PT404': throw new ReportCatalogError(404, 'Registro indisponível nesta oficina ou nesta OS.');
+    case '42501': throw new ReportCatalogError(403, 'Operação indisponível para esta conta ou oficina.');
+    case 'PT409': case '23505': throw new ReportCatalogError(409, 'O pedido, a revisão ou as fontes mudaram. Confira os dados novamente.');
+    case '22023': throw new ReportCatalogError(400, 'Confira os dados informados.');
+    default: throw new ReportCatalogError(503, 'A API de Relatórios está indisponível.');
+  }
+}
+
+async function catalog(session: Session, action: string, data: object = {}) {
+  const context = await readSsoWorkshopContext(session.access.sso);
+  if (context.workshop.id !== session.context.workshop.id) throw new ReportCatalogError(403, 'A oficina da sessão foi alterada.');
+  const result = await reportDatabase().rpc('rm_sso_report_word_catalog_v1', {
+    p_session_hash: session.access.sso.sessionHash, p_context: context, p_action: action, p_data: data,
+    p_manage: managing(session), p_forms: hasWebCapability(session.access, 'em.forms.read'),
+  });
+  if (result.error) rpcError(result.error);
+  return result.data as unknown;
+}
+
+async function readDraft(session: Session, model: string, expected?: number) {
+  const draft = draftEntry.nullable().parse(await catalog(session, 'draft', { model }));
+  if (expected === undefined) return draft;
+  if (!draft || draft.revision !== expected) throw new ReportCatalogError(409, 'O rascunho mudou. Consulte a revisão atual.');
+  return draft;
+}
+
+async function readWord(session: Session, input: { project: string; model: string; version: number }) {
+  return wordEntry.parse(await catalog(session, 'version', { project: input.project, model: input.model, version: input.version }));
+}
+
+async function readEmModel(session: Session, model: string, version: number) {
+  requireManage(session);
+  const definition = reportAuthoringSchema.parse(
+    await reportCatalogOperation(session.access.sso, 'version', { id: model, version }, session.context.workshop.code));
+  return { definition, version };
+}
+
+function decode(content: string, limit: number) {
+  if (content.length > Math.ceil(limit / 3) * 4) throw new ReportCatalogError(413, 'Arquivo excede o limite.');
+  const bytes = Buffer.from(content, 'base64');
+  if (bytes.length > limit || bytes.toString('base64') !== content) throw new ReportCatalogError(400, 'Arquivo inválido.');
+  return bytes;
+}
+
+function bytesResponse(content: Uint8Array, type: string) {
+  return new Response(new Uint8Array(content), { headers: { ...mcpHeaders, 'Content-Type': type } });
+}
+
+const wordMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+function entryPath(item: Pick<z.infer<typeof catalogEntry>, 'workshop_id' | 'template_id' | 'spec'>) {
+  return `web-reports/word/${item.workshop_id}/${item.template_id}/${item.spec.sha256}.docx`;
+}
+
+async function downloadWord(item: z.infer<typeof catalogEntry>) {
+  const content = await readStoredWordReportModel(entryPath(item), item.spec.sha256);
+  if (!content) throw new ReportCatalogError(404, 'O arquivo Word da versão está indisponível.');
+  return bytesResponse(content, wordMime);
+}
+
+function ensureMapping(item: z.infer<typeof spec>, source: z.infer<typeof reportAuthoringSchema>) {
+  const fields = new Set(source.bindings.map(binding => binding.field));
+  if (Object.values(item.mapping).some(link => link && !fields.has(link.field))) {
+    throw new ReportCatalogError(400, 'O mapeamento aponta para um campo sem vínculo na versão EM selecionada.');
+  }
+}
+
+function wordValues(item: z.infer<typeof spec>, snapshot: Awaited<ReturnType<typeof getProjectReportSnapshot>>) {
+  const pending = snapshot.checks.filter(check => check.state === 'blocked')
+    .map(({ field, label, message }) => ({ field, label, message }));
+  const checks = new Map(snapshot.checks.map(check => [check.field, check]));
+  const values: Record<string, ReportValue> = {};
+  if (!Object.values(item.mapping).some(Boolean)) {
+    pending.push({ field: 'modelo', label: 'Modelo Word', message: 'Vincule ao menos um campo às fontes da OS.' });
+  }
+  for (const field of item.fields) {
+    if (!Object.hasOwn(item.mapping, field)) {
+      pending.push({ field, label: field, message: 'Revise o vínculo do campo Word.' });
+      continue;
+    }
+    const link = item.mapping[field];
+    if (!link || !checks.has(link.field)) {
+      values[field] = null;
+      continue;
+    }
+    const original = snapshot.values[link.field];
+    const value = link.cell ? (Array.isArray(original) ? original[link.cell.row]?.[link.cell.column] : null)
+      : link.column !== undefined ? (Array.isArray(original) ? original.map(row => [row[link.column!] ?? '']) : null)
+      : original;
+    if ((link.cell || link.column !== undefined) && !Array.isArray(original)) {
+      pending.push({ field, label: field, message: 'Confira a tabela vinculada ao campo Word.' });
+    }
+    values[field] = value ?? null;
+  }
+  return { values, pending };
+}
+
+function scopeFor(session: Session, ttl: number) {
+  return { workshop: session.context.workshop.id, subject: session.access.sso.subject, expires: Date.now() + ttl };
+}
+
+async function wordSnapshot(session: Session, input: { project: string; model: string; record?: string },
+  item: z.infer<typeof catalogEntry>, signal: AbortSignal) {
+  const snapshot = await getProjectReportSnapshot(session.access, input.project, input.model, signal, input.record);
+  if (snapshot.workshop !== session.context.workshop.id || snapshot.model.version !== item.source_version) {
+    throw new ReportCatalogError(409, 'A versão atribuída às fontes não é a versão usada pelo Word.');
+  }
+  const data = wordValues(item.spec, snapshot);
+  return { ...data, references: snapshot.references, digest: sha256(JSON.stringify([snapshot.digest, item.spec.sha256, item.spec.mapping, input.record ?? null])) };
+}
+
+async function issuePdf(session: Session, input: { ticket: string; content: string }, signal: AbortSignal) {
+  if (!canIssueProjectReports(session.access)) throw new ReportCatalogError(403, 'Seu perfil não pode emitir relatórios.');
+  const ticket = readTicket(session, input.ticket, issueTicket);
+  const pdf = decode(input.content, maxPdf);
+  if (pdf.subarray(0, 5).toString('ascii') !== '%PDF-') throw new ReportCatalogError(400, 'Envie o PDF gerado pelo Word.');
+  const data = { ...ticket, word_version: ticket.version, sha256: sha256(pdf), bytes: pdf.length };
+  const query = async (finish: boolean, sources?: unknown) => {
+    const context = await readSsoWorkshopContext(session.access.sso);
+    if (context.workshop.id !== session.context.workshop.id) throw new ReportCatalogError(403, 'A oficina da sessão foi alterada.');
+    const result = await reportDatabase().rpc('rm_sso_report_word_issue_v1', {
+      p_session_hash: session.access.sso.sessionHash, p_context: reportApprovalContext(session.access, context),
+      p_project: ticket.project, p_finish: finish, p_manage: true, p_data: { ...data, sources },
+      p_forms: hasWebCapability(session.access, 'em.forms.read'), p_photos: hasWebCapability(session.access, 'em.photos.read'),
+    });
+    if (result.error) rpcError(result.error);
+    return reportJobSchema.nullable().parse(result.data);
+  };
+  const existing = await query(false);
+  if (existing) return { job: existing, dossier: `/projetos/${ticket.project}?tab=relatorios` };
+  if (ticket.expires <= Date.now()) throw new ReportCatalogError(409, 'Prazo de envio vencido. Gere novamente com as fontes atuais.');
+  try {
+    const pdfDocument = await PDFDocument.load(pdf);
+    if (!pdfDocument.getPageCount() || pdfDocument.getPageCount() > 250) throw new Error();
+  } catch { throw new ReportCatalogError(400, 'PDF inválido ou fora do limite de páginas.'); }
+  const item = await readWord(session, ticket);
+  const snapshot = await wordSnapshot(session, ticket, item, signal);
+  if (snapshot.digest !== ticket.digest || snapshot.pending.length) {
+    throw new ReportCatalogError(409, 'As fontes da OS mudaram ou têm pendências. Gere novamente.');
+  }
+  await storeProjectReport(ticket.project, ticket.id, pdf);
+  return { job: await query(true, snapshot.references), dossier: `/projetos/${ticket.project}?tab=relatorios` };
+}
+
+export async function reportMcpCommand(session: Session, raw: unknown, signal: AbortSignal) {
+  const parsed = command.safeParse(raw);
+  if (!parsed.success) throw new ReportCatalogError(400, 'Confira a operação e os dados informados.');
+  const input = parsed.data;
+  const { access } = session;
+  switch (input.action) {
+    case 'project':
+      return { project: uuid.parse(await catalog(session, 'project', { os: input.os })), workshop: session.context.workshop.code };
+    case 'list': {
+      const models = await getProjectReportModels(access, input.project, input.record);
+      const published = z.array(z.object({ template_id: uuid, file: fileName, sha256: digest, source_version: version,
+        version, title: z.string(), current_source: z.boolean() })).parse(await catalog(session, 'list', { project: input.project }));
+      return { models, workshop: session.context.workshop.code,
+        word: published.filter(item => !input.record || models.some(model => model.id === item.template_id)) };
+    }
+    case 'sources':
+      requireManage(session);
+      return reportSourcesSchema.parse(await reportCatalogOperation(access.sso, 'sources', {}, session.context.workshop.code));
+    case 'occurrences':
+      return { occurrences: await catalog(session, 'occurrences', { project: input.project }) };
+    case 'questions':
+      requireManage(session);
+      return reportCatalogOperation(access.sso, 'questions', { cellId: input.cellId, formId: input.formId }, session.context.workshop.code);
+    case 'em_model':
+      return readEmModel(session, input.model, input.version);
+    case 'em_catalog_write':
+      requireManage(session);
+      return runReportCatalogCommand(access.sso, input.command, session.context.workshop.code);
+    case 'draft':
+      return { draft: await readDraft(session, input.model) };
+    case 'save': {
+      const em = await readEmModel(session, input.model, input.source_version);
+      ensureMapping(input.spec, em.definition);
+      const path = entryPath({ workshop_id: session.context.workshop.id, template_id: input.model, spec: input.spec });
+      if (input.content) await storeWordReportModel(path, decode(input.content, maxWord), input.spec.sha256);
+      else if (!await readStoredWordReportModel(path, input.spec.sha256)) throw new ReportCatalogError(404, 'Envie o Word desta versão.');
+      return { draft: draftEntry.parse(await catalog(session, 'save', { model: input.model, revision: input.revision,
+        source_version: input.source_version, spec: input.spec })) };
+    }
+    case 'preview': {
+      const draft = await readDraft(session, input.model, input.revision);
+      if (!draft) throw new ReportCatalogError(404, 'Rascunho Word indisponível.');
+      const snapshot = await wordSnapshot(session, input, draft, signal);
+      const preview = snapshot.pending.length ? null : sealSso({ ...scopeFor(session, 60 * 60_000), purpose: 'preview',
+        model: input.model, revision: draft.revision, spec_hash: sha256(JSON.stringify(draft.spec)) }, 'reports-mcp');
+      return { spec: draft.spec, values: snapshot.values, pending: snapshot.pending, preview };
+    }
+    case 'publish': {
+      const token = readTicket(session, input.preview, previewTicket);
+      const draft = await readDraft(session, input.model, input.revision);
+      if (!draft || token.model !== input.model || token.revision !== input.revision || token.expires <= Date.now()
+        || token.spec_hash !== sha256(JSON.stringify(draft.spec))) throw new ReportCatalogError(409, 'Gere uma prévia atualizada do rascunho.');
+      return { word: wordEntry.parse(await catalog(session, 'publish', { model: input.model, revision: input.revision,
+        types: input.types, spec: draft.spec })) };
+    }
+    case 'generate': {
+      const item = await readWord(session, input);
+      const snapshot = await wordSnapshot(session, input, item, signal);
+      const ticket = snapshot.pending.length ? null : sealSso({ ...scopeFor(session, 7 * 24 * 60 * 60_000), purpose: 'issue',
+        project: input.project, model: input.model, version: input.version, record: input.record,
+        id: randomUUID(), digest: snapshot.digest }, 'reports-mcp');
+      return { spec: item.spec, values: snapshot.values, pending: snapshot.pending, ticket };
+    }
+    case 'download_word':
+      return downloadWord(await readWord(session, input));
+    case 'download_draft': {
+      const draft = await readDraft(session, input.model, input.revision);
+      if (!draft) throw new ReportCatalogError(404, 'Rascunho indisponível.');
+      return downloadWord(draft);
+    }
+    case 'issue':
+      return issuePdf(session, input, signal);
+    case 'history':
+      return { jobs: z.array(reportJobSchema).parse(await projectReportJobOperation(access, input.project, 'list',
+        input.record ? { recordId: input.record } : {}, session.context.workshop.id)) };
+    case 'receipt':
+      return getProjectReportReceipt(access, input.project, input.job, session.context.workshop.id);
+    case 'dossier': {
+      const result = await getDossierSources(access, input.project, session.context.workshop.id);
+      const source = result.sources.find(item => item.id === input.job && item.source === 'report');
+      if (!source) throw new ReportCatalogError(404, 'Esta revisão não está disponível para o dossiê da OS.');
+      return { source };
+    }
+    case 'download_pdf': {
+      const job = reportJobSchema.parse(await projectReportJobOperation(access, input.project, 'download',
+        { jobId: input.job }, session.context.workshop.id));
+      if (job.document_id !== input.job) throw new ReportCatalogError(404, 'PDF indisponível.');
+      const signed = await signProjectReport(input.project, input.job);
+      if (!signed) throw new ReportCatalogError(503, 'Não foi possível abrir o PDF.');
+      return { url: signed, sha256: job.sha256 };
+    }
+  }
+}

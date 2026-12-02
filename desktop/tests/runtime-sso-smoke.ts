@@ -26,6 +26,7 @@ async function main() {
     NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '',
     BUBBLE_API_BASE_URL: '', BUBBLE_API_TOKEN: '', BUBBLE_WEBHOOK_SECRET: '',
     EM_SSO_ENABLED: 'true', EM_PUBLIC_ORIGIN: publicOrigin, EM_CORPORATE_APP_SLUG: 'em',
+    EM_REPORTS_ENABLED: 'true', EM_PROJECT_REPORTS_ENABLED: 'true', EM_PROJECT_REPORT_JOBS_ENABLED: 'true', EM_REPORTS_MCP_ENABLED: 'true',
     EM_CORPORATE_SUPABASE_URL: 'https://kxoriwvzmxhatzqcgnht.supabase.co', EM_CORPORATE_PUBLISHABLE_KEY: 'sb_publishable_runtime_placeholder',
     EM_SSO_BRIDGE_SERVICE_ROLE_KEY: '', EM_SSO_ENCRYPTION_KEY: randomBytes(32).toString('base64url'),
   });
@@ -68,6 +69,21 @@ globalThis.fetch = (input, init) => {
     assert.match(html, /<meta name="referrer" content="same-origin"/);
     assert.match(html, /Entrar com Microsoft/); assert.match(html, /action="\/auth\/sso\/start"/);
     assert.doesNotMatch(html, /name="(?:email|password)"/);
+
+    const mcp = '/api/reports/mcp';
+    assert.equal((await request(mcp)).status, 401);
+    for (const suffix of ['?exchange', '?exchange=']) {
+      const denied = await request(mcp + suffix, { method: 'POST',
+        headers: { Origin: 'https://cross-site.example.invalid', 'Content-Type': 'application/json' }, body: '{}' });
+      assert.equal(denied.status, 403, 'Both exchange encodings must reach origin validation.');
+      noStore(denied);
+    }
+    const pairing = new URLSearchParams({ challenge: 'A'.repeat(43), state: 'B'.repeat(43), port: '52189' });
+    const connect = await request(`${mcp}?${pairing}`);
+    assert.equal(connect.status, 200);
+    assert.equal(connect.headers.get('referrer-policy'), 'same-origin');
+    assert.match(await connect.text(), /href="\/login"/);
+    assert.equal((await request(`${mcp}?${pairing}`, { method: 'POST', headers: { Origin: 'null' } })).status, 403);
 
     for (const headers of [{}, { Cookie: 'em-sso-session=forged' }] as Record<string, string>[]) {
       for (const path of ['/', '/painel', '/acompanhamento', '/gemeo-digital', '/projetos', '/planejamento', '/planejamento/qualidade', '/planejamento/qualidade?cell=invalid', '/planejamento/execucao', '/planejamento/execucao?session=00000000-0000-4000-8000-000000000001', '/planejamento/execucao?cell=invalid', '/planejamento/capacidade', '/planejamento/capacidade?project=00000000-0000-4000-8000-000000000001&days=28', '/planejamento/capacidade?start=invalid&days=999', '/cronograma', '/cronograma?view=gantt&scope=general', '/cronograma?view=gantt&scope=project&project=00000000-0000-4000-8000-000000000001', '/cronograma?view=gantt&scope=cell&cell=00000000-0000-4000-8000-000000000001', '/formularios', '/cadastros', '/cadastros/novo?kind=clients', '/cadastros/types/00000000-0000-4000-8000-000000000001/editar',

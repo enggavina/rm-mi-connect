@@ -186,16 +186,8 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
           </button>}
         </div>
       </>}
-      {check && <div aria-live="polite">
-        <h3>Conferência das fontes · versão {check.model.version}</h3>
-        {check.checks.some(item => item.state === 'blocked') && <p className="notice">Há fontes obrigatórias pendentes. Você pode gerar uma prévia para conferência.</p>}
-        {check.checks.length ? <div className="table-scroll"><table className="data-table">
-          <thead><tr><th>Fonte</th><th>Situação</th><th>Origem</th></tr></thead><tbody>
-            {check.checks.map(item => <tr key={item.field}><td>{item.label}</td>
-              <td><strong>{labels[item.state]}</strong><span className="table-subtitle">{item.message}</span></td>
-              <td><a className="text-link" href={item.href}>Abrir origem</a></td></tr>)}
-          </tbody></table></div> : <p>Este modelo usa somente conteúdo fixo.</p>}
-      </div>}
+      {check?.checks.some(item => item.state === 'blocked') &&
+        <p className="notice" role="status">Há fontes obrigatórias pendentes. Você pode gerar uma prévia para conferência.</p>}
       {preview && <div>
         <h3>Prévia do relatório</h3>
         <p><a className="text-link" href={preview} target="_blank" rel="noreferrer">Abrir prévia em outra aba</a></p>
@@ -204,6 +196,15 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
             onClick={() => void submitJob()}>{jobBusy === 'issue' ? 'Registrando pedido…' : 'Emitir relatório'}</button>
         </div>}
         <iframe src={preview} title="Prévia em PDF do relatório da OS" width="100%" height={650} />
+      </div>}
+      {check && <div aria-live="polite">
+        <h3>Conferência das fontes · versão {check.model.version}</h3>
+        {check.checks.length ? <div className="table-scroll"><table className="data-table">
+          <thead><tr><th>Fonte</th><th>Situação</th><th>Origem</th></tr></thead><tbody>
+            {check.checks.map(item => <tr key={item.field}><td>{item.label}</td>
+              <td><strong>{labels[item.state]}</strong><span className="table-subtitle">{item.message}</span></td>
+              <td><a className="text-link" href={item.href}>Abrir origem</a></td></tr>)}
+          </tbody></table></div> : <p>Este modelo usa somente conteúdo fixo.</p>}
       </div>}
       {showHistory && <div>
         <h3>{recordId ? 'Histórico deste envio' : 'Histórico de emissões'}</h3>
@@ -218,7 +219,7 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
         {!!history?.jobs.length && <div className="table-scroll"><table className="data-table">
           <thead><tr><th>Relatório</th><th>Situação</th><th>Arquivo</th></tr></thead>
           <tbody>{history.jobs.map(job => <tr key={job.id}>
-            <td><strong>{job.title}</strong><span className="table-subtitle">Revisão {job.revision}{job.model_version && ` · Modelo v${job.model_version}`} · {new Date(job.created_at).toLocaleString('pt-BR')}</span></td>
+            <td><strong>{job.title}</strong><span className="table-subtitle">Revisão {job.revision}{job.word_version && ` · Word local v${job.word_version}`}{job.model_version && ` · Modelo v${job.model_version}`} · {new Date(job.created_at).toLocaleString('pt-BR')}</span></td>
             <td>{jobsStatus[job.status]}{job.error && <span className="table-subtitle">{jobsError[job.error]}</span>}
               {job.technical_acceptance && <span className="table-subtitle">
                 Aceite técnico por {job.technical_acceptance.accepted_by_name} · {new Date(job.technical_acceptance.accepted_at).toLocaleString('pt-BR')}
