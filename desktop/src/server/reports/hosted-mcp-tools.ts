@@ -7,6 +7,7 @@ import { readSsoWorkshopContext } from '@/server/web/sso-bridge';
 import { openSso, sealSso } from '@/server/web/sso-crypto';
 import { readHostedWordPdf, signHostedWordOutput, storeHostedWordOutput } from '@/server/web/project-dossier-storage';
 import { ReportCatalogError } from './catalog';
+import { formExamplePath, formWorkbookFields } from './form-template-workbook';
 import { hostedAccess, hostedReportSettings } from './hosted-mcp-auth';
 import { inspectHostedWord, renderHostedWord } from './hosted-word-renderer';
 import { reportAccess, mcpHeaders } from './mcp-auth';
@@ -137,6 +138,17 @@ export function hostedReportServer(session: Session, signal: AbortSignal) {
     async input => Object(await command({ action: 'em_model', model: input.modelo, version: input.versao })), true);
   tool('consultar_rascunho', 'Consulta revisão, tags e mapeamento do rascunho Word.', { modelo: uuid },
     async input => z.object({ draft: draftEntry.nullable() }).parse(await command({ action: 'draft', model: input.modelo })), true);
+  tool('baixar_exemplo_formulario', 'Devolve a planilha XLSX de exemplo para importar perguntas de um modelo de formulário.', {},
+    async () => ({ arquivo: origin + formExamplePath }), true);
+  const formUpload = { titulo: formWorkbookFields.titulo, conteudo_base64: formWorkbookFields.content };
+  tool('validar_modelo_formulario', 'Confere um XLSX da aba Perguntas e aponta pendências por linha. O conector fornece os bytes do anexo em base64.',
+    formUpload, async input => Object(await command({ action: 'form_validate', titulo: input.titulo, content: input.conteudo_base64 })), true);
+  tool('importar_modelo_formulario', 'Importa um XLSX validado como rascunho na oficina atual quando o usuário pedir.',
+    formUpload, async input => {
+      const result = z.object({ editor: z.string().optional() }).passthrough().parse(
+        await command({ action: 'form_import', titulo: input.titulo, content: input.conteudo_base64 }));
+      return { ...result, ...(result.editor ? { editor: origin + result.editor } : {}) };
+    });
   tool('cadastrar_modelo', 'Salva o .docx recebido como rascunho do modelo. O conector de anexos deve fornecer bytes em base64.',
     hostedWordUpload.shape, input => saveHostedWordDraft(session, input, signal));
   tool('mapear_campos', 'Relaciona tags do Word aos campos do modelo. Linha e coluna começam em zero.',

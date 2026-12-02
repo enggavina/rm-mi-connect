@@ -35,6 +35,12 @@ Para um modelo de galeria com seleção obrigatória na BMA, uma OS com zero reg
 
 O conversor usa a exportação nativa do Microsoft Word. A credencial local fica protegida pelo Windows DPAPI e expira com a sessão corporativa. Use `desconectar_em` para remover a credencial desta instalação.
 
+## Importar um modelo de formulário
+
+1. Peça `baixar_exemplo_formulario`. O MCP salva o XLSX de exemplo na pasta de saída. Edite a aba **Perguntas** com a ordem, o enunciado, o tipo de entrada, a unidade quando aplicável, a obrigatoriedade, a tag e as opções de escolha.
+2. Peça `validar_modelo_formulario` com o caminho absoluto do XLSX e o título. O EM informa as pendências por linha e coluna. Use uma tag única para perguntas vinculadas a relatórios. A unidade distingue `MΩ` de `mΩ`.
+3. Peça `importar_modelo_formulario` com o mesmo arquivo e título. O EM verifica a permissão de gerenciamento e salva um rascunho na sua oficina. Abra o link devolvido, confira a prévia e use **Publicar versão** no portal quando desejar. Repetir o envio do mesmo arquivo e título recupera o rascunho da importação.
+
 [Portal EM](https://em-web-production.up.railway.app)
 
 Para Claude web e Copilot no Teams, siga a [configuração do MCP hospedado](./hospedado.md).
