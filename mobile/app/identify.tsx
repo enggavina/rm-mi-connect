@@ -23,6 +23,16 @@ export default function Identify() {
     }
     finally { setBusy(false); }
   }
+  async function leave() {
+    setBusy(true); setError('');
+    try {
+      await service.logout();
+      setPassword('');
+      router.replace('/login');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Não foi possível sair da aplicação.');
+    } finally { setBusy(false); }
+  }
   async function reopen() {
     setBusy(true);
     try { await reloadAppAsync('EM workshop changed'); }
@@ -44,8 +54,8 @@ export default function Identify() {
     <Text style={s.muted}>Seus rascunhos e envios são mantidos ao trocar de operador.</Text>
     {!state.connectionKnown && <Notice>Verificando a conexão do tablet…</Notice>}
     {state.connectionKnown && !state.online && <Notice>Você está sem conexão. Use a identificação já validada neste dispositivo.</Notice>}
-    <Pressable accessibilityRole="button" disabled={busy} onPress={() => router.push('/login')} style={{ minHeight: 48, alignSelf: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: 14, fontWeight: '600', color: C.muted }}>Renovar acesso do dispositivo</Text>
+    <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void leave(); }} style={{ minHeight: 48, alignSelf: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: C.muted }}>Sair da aplicação</Text>
     </Pressable>
   </Screen>;
 }

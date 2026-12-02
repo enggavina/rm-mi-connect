@@ -21,7 +21,7 @@ export default async function OperatorLoginPage({ searchParams }: { searchParams
     <OperationHeading eyebrow="Acesso à operação" title="Identifique o operador" description="Suas permissões definem as células disponíveis." />
     <section className={styles.card}><OperationLoginForm step="operator" error={error} /></section>
     <form action="/operacao/login/cancelar" method="post" className={styles.changeDevice}>
-      <button type="submit">Renovar acesso do dispositivo</button>
+      <button type="submit">Sair da aplicação</button>
     </form>
   </OperationScreen>;
 }

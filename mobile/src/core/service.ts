@@ -42,6 +42,8 @@ import { TABLES, RPC_NAMES, type Answer, type AppSnapshot, type Bucket, type Cat
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
+const deviceSignedOutKey = 'rm.device.signed-out';
+const deviceAuthStorageKey = () => `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
 const identifyRpcUrl = `${url.replace(/\/+$/, '')}/rest/v1/rpc/rm_authenticate_operator_v1`;
 const scopedReceiving = process.env.EXPO_PUBLIC_EM_SCOPED_RECEIVING === 'true';
 const scopedOperatorCells = process.env.EXPO_PUBLIC_EM_SCOPED_OPERATOR_CELLS === 'true';
@@ -170,7 +172,10 @@ class MobileService {
     return this.initialized;
   };
   private async start() {
-    const owner = await secureStorage.getItem('rm.device.owner');
+    const [owner, signedOut] = await Promise.all([
+      secureStorage.getItem('rm.device.owner'),
+      secureStorage.getItem(deviceSignedOutKey),
+    ]);
     const workshop = owner ? await secureStorage.getItem(`rm.workshop.device.${owner}`) : null;
     const baseOffice = owner ? await secureStorage.getItem(`rm.workshop.local-base.${owner}`) : null;
     await this.database.initialize(workshopDatabaseName(workshop, baseOffice));
@@ -181,10 +186,12 @@ class MobileService {
     if (nativeProjectCache && await this.database.local(legacyProjectSnapshotKey) === null) {
       await this.database.saveLocal(legacyProjectSnapshotKey, lastSync ?? false);
     }
-    this.update({ sessionUserId: owner, lastSync });
+    this.update({ sessionUserId: signedOut ? null : owner, lastSync });
     if (this.snapshot.configured) {
+      const storageKey = deviceAuthStorageKey();
+      if (signedOut) await secureStorage.removeItem(storageKey);
       this.client = createClient(url, anonKey, {
-        auth: { storage: secureStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+        auth: { storage: secureStorage, storageKey, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
         global: {
           headers: { 'X-Client-Info': 'rm-mi-connect-mobile/1.0' },
           fetch: (resource, options) => {
@@ -201,7 +208,7 @@ class MobileService {
       });
       this.client.channel('rm-mobile-updates').on('postgres_changes', { event: '*', schema: 'public' }, () => this.scheduleSync()).subscribe();
       AppState.addEventListener('change', state => {
-        if (state === 'active') { this.client?.auth.startAutoRefresh(); this.scheduleSync(); }
+        if (state === 'active') { if (this.snapshot.sessionUserId) this.client?.auth.startAutoRefresh(); this.scheduleSync(); }
         else { void this.syncReceivingDraft().catch(() => undefined); this.client?.auth.stopAutoRefresh(); }
       });
     }
@@ -240,7 +247,7 @@ class MobileService {
     if (error) throw error;
     if (existingOwner && existingOwner !== data.user.id) {
       await this.supabase().auth.signOut({ scope: 'local' });
-      this.update({ sessionUserId: existingOwner, operator: null });
+      this.update({ operator: null });
       throw new Error('Este dispositivo contém dados de outra conta. Entre com a conta original para preservar os rascunhos e a fila.');
     }
     const { data: rmUser, error: userError } = await this.supabase().from('rm_users').select('id,status').eq('auth_user_id', data.user.id).single();
@@ -248,8 +255,27 @@ class MobileService {
     this.tabletUserId = rmUser.id;
     await secureStorage.setItem('rm.device.owner', data.user.id);
     await secureStorage.setItem('rm.device.rm_user', rmUser.id);
+    await secureStorage.removeItem(deviceSignedOutKey);
     this.update({ sessionUserId: data.user.id, error: null });
+    void this.supabase().auth.startAutoRefresh();
     this.scheduleSync();
+  }
+  async logout() {
+    const { auth } = this.supabase();
+    // Keep the device owner and workshop keys so the same account can reopen its local database.
+    await secureStorage.setItem(deviceSignedOutKey, '1');
+    try {
+      await auth.stopAutoRefresh();
+      if (this.snapshot.online) await auth.signOut({ scope: 'local' }).catch(() => undefined);
+    } finally {
+      try { await secureStorage.removeItem(deviceAuthStorageKey()); }
+      finally {
+        this.operatorToken = null;
+        this.identifyDeviceSession = undefined;
+        this.outboundRetry.clear();
+        this.update({ sessionUserId: null, operator: null, error: null, syncRecovery: false });
+      }
+    }
   }
   async identify(matricula: string, password: string) {
     if (this.identityBusy) throw new Error('Aguarde a validação em andamento.');
