@@ -92,10 +92,11 @@ begin
   and public.rm_claim_receiving_notification_v1(routes) is null,'failure keeps the request and respects the scheduled retry');
  update rm_private.receiving_notifications set next_attempt_at=clock_timestamp(),
   first_attempt_at=first_attempt_at-interval '14 minutes' where submission_id=sid;
- perform pg_temp.rx_check(public.rm_claim_receiving_notification_v1(routes) is null
-  and exists(select 1 from rm_private.receiving_notifications n where n.submission_id=sid
-   and n.status='review' and n.last_error='delivery_confirmation_expired'),
+ perform pg_temp.rx_check(public.rm_claim_receiving_notification_v1(routes) is null,
   'no new Brevo attempt is reserved after the idempotency window');
+ perform pg_temp.rx_check(exists(select 1 from rm_private.receiving_notifications n where n.submission_id=sid
+   and n.status='review' and n.last_error='delivery_confirmation_expired'),
+  'an expired lease is retained for review');
  update rm_private.receiving_notifications set status='retry',
   first_attempt_at=(job->>'retry_until')::timestamptz-interval '14 minutes' where submission_id=sid;
  update rm_private.receiving_notifications set next_attempt_at=clock_timestamp() where submission_id=sid;
