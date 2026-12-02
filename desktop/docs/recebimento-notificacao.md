@@ -38,7 +38,7 @@ No conector de e-mail, confirme a procedência da mensagem pelo canal corporativ
 ## Configuração e adoção
 
 1. Na homologação, conferir qual célula pertence a cada oficina piloto. Quando houver mais de um cadastro compatível, registrar o UUID da célula escolhida em `rm_private.receiving_entry_cells` e verificar que a célula pertence à mesma oficina. Projetos antigos não são reenviados pela migration.
-2. Cadastrar os nove destinatários da BMA no campo Para e usar Cc vazio. O formato é `{"BMA":{"to":[...],"cc":[]}}`. As outras oficinas podem ter rotas próprias. Uma oficina sem configuração fica com as notificações pendentes.
+2. Cadastrar a lista de destinatários da BMA no campo Para e usar Cc vazio. O formato é `{"BMA":{"to":[...],"cc":[]}}`. As outras oficinas podem ter rotas próprias. Uma oficina sem configuração fica com as notificações pendentes.
 3. Usar `digital@mielectric.com.br` como `EM_RECEIVING_MAIL_FROM`, `EM | MI Electric Brasil` como `EM_RECEIVING_MAIL_FROM_NAME` e definir `EM_RECEIVING_MAIL_PORTAL_ORIGIN` no worker do EM. Configurar `BREVO_API_KEY` com a credencial de envio transacional do MI Process. O worker usa a API de mensagem individual e reaproveita o UUID do protocolo como chave de idempotência. [API do Brevo](https://developers.brevo.com/reference/send-transac-email) · [Janela de idempotência](https://developers.brevo.com/changelog/2021/11/10)
 4. Aplicar as migrations `168_rm_receiving_request_notifications.sql`, `171_rm_receiving_email_photo_links.sql` e `172_rm_receiving_notification_brevo.sql`. Publicar o serviço `em-receiving-mail` com `Dockerfile.worker` como `Dockerfile` e `railway.worker.json` como `railway.json` na raiz do pacote. Configurar `EM_RECEIVING_MAIL_ONLY=true` para manter a ponte legada desativada. O envio efetivo exige `EM_RECEIVING_MAIL_ENABLED=true` e o ambiente Railway `production`. Variáveis de e-mail ficam no serviço do worker. Eventos aceitos preservam seu recibo.
 5. Conferir no Outlook o HTML, o anexo, os destinos e a abertura dos links em navegador sem sessão do EM. Confirmar no Android a lista antes e depois da conclusão, a classificação do equipamento e a autorização de outra oficina.
@@ -46,7 +46,7 @@ No conector de e-mail, confirme a procedência da mensagem pelo canal corporativ
 Endereços da BMA para a variável `EM_RECEIVING_MAIL_RECIPIENTS`
 
 ~~~json
-{"BMA":{"to":["almoxarifadobma@mielectric.com.br","planejador13@mielectric.com.br","digital@mielectric.com.br","planejamentowsbma@mielectric.com.br","grupovalidafiscal@mielectric.com.br","ajesus@mielectric.com.br","jlemos@mielectric.com.br","hpimenta@mielectric.com.br","fesilva@mielectric.com.br"],"cc":[]}}
+{"BMA":{"to":["almoxarifadobma@mielectric.com.br","planejador13@mielectric.com.br","digital@mielectric.com.br","planejamentowsbma@mielectric.com.br","grupovalidafiscal@mielectric.com.br","ajesus@mielectric.com.br","jlemos@mielectric.com.br","hpimenta@mielectric.com.br","fesilva@mielectric.com.br","gcarvalho@mielectric.com.br"],"cc":[]}}
 ~~~
 
 Para pausar, desabilite `EM_RECEIVING_MAIL_ENABLED`. A fila e os protocolos continuam disponíveis para conferência. Preserve os vínculos e os recibos e evite reaplicar o pedido com um novo protocolo. Em uma tentativa ambígua, confirme o resultado no Brevo antes de qualquer reenvio.

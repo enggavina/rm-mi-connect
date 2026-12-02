@@ -14,10 +14,10 @@ O anexo `em-orcamento-liberacao-v1.json.txt` contém JSON em UTF-8. O consumidor
 
 1. Aplicar a migration `179_rm_budget_release_notifications.sql` no Supabase do EM. A etapa de configuração registra apenas a célula de Orçamentos da oficina autorizada.
 2. Publicar o worker dedicado `em-receiving-mail` com `Dockerfile.worker`. O envio usa a mesma credencial `BREVO_API_KEY`, o mesmo remetente `digital@mielectric.com.br` e a mesma origem do portal já configurados no worker. A fila de Orçamentos tem sua própria chave de ativação.
-3. Configurar `EM_BUDGET_MAIL_RECIPIENTS` e ativar `EM_BUDGET_MAIL_ENABLED=true`. A lista da BMA vem do e-mail legado de liberação de orçamento.
+3. Configurar `EM_BUDGET_MAIL_RECIPIENTS` com a lista vigente da BMA e ativar `EM_BUDGET_MAIL_ENABLED=true`.
 
 ~~~json
-{"BMA":{"to":["softdev05@mielectric.com.br","jlemos@mielectric.com.br","hpimenta@mielectric.com.br","gteles@mielectric.com.br","planejamentows@mielectric.com.br","mferreira@mielectric.com.br","msilva@mielectric.com.br"],"cc":["daraujo@mielectric.com.br","klima@mielectric.com.br","pgomes@mielectric.com.br"]}}
+{"BMA":{"to":["softdev05@mielectric.com.br","jlemos@mielectric.com.br","hpimenta@mielectric.com.br","gteles@mielectric.com.br","planejamentows@mielectric.com.br","mferreira@mielectric.com.br","msilva@mielectric.com.br","gcarvalho@mielectric.com.br","fesilva@mielectric.com.br"],"cc":["daraujo@mielectric.com.br","klima@mielectric.com.br","pgomes@mielectric.com.br"]}}
 ~~~
 
 A fila registra aceite do Brevo, identificador da mensagem, destinatários e códigos de erro. Falhas transitórias seguem a janela de retentativa de 14 minutos do EM. Resultado sem confirmação fora da janela ou chave repetida no Brevo fica em conferência. Para pausar o envio, desabilite `EM_BUDGET_MAIL_ENABLED`. Uma oficina só recebe pela própria rota.
