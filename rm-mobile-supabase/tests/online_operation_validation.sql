@@ -112,11 +112,11 @@ begin
   perform pg_temp.ov_check(r->>'kind'='cells' and jsonb_array_length(r->'items')=1
     and r->'items'->0->>'id'=pg_temp.ov_id(201)::text,'operational validation requires explicit grants even for an administrator');
   r := pg_temp.ov_call(pg_temp.ov_args(201));
-  perform pg_temp.ov_check(r->>'kind'='projects' and (r->>'total')::int=1
+  perform pg_temp.ov_check(r->>'kind'='projects' and (r->>'total')::int=2
     and (r->>'page_size')::int=25 and r->'items'->0->>'id'=pg_temp.ov_id(301)::text,
-    'only active, visible, nonretired and classified projects are counted');
+    'authorized visible allocations are counted even after project delivery');
   r := pg_temp.ov_call(pg_temp.ov_args(201,null,2));
-  perform pg_temp.ov_check((r->>'total')::int=1 and jsonb_array_length(r->'items')=0,'pagination counts scoped results');
+  perform pg_temp.ov_check((r->>'total')::int=2 and jsonb_array_length(r->'items')=0,'pagination counts scoped results');
   r := pg_temp.ov_call(pg_temp.ov_args(201,301));
   perform pg_temp.ov_check(r->>'kind'='project' and r->'project'->>'id'=pg_temp.ov_id(301)::text
     and jsonb_array_length(r->'forms')=1 and r->'forms'->0->>'id'=pg_temp.ov_id(401)::text
