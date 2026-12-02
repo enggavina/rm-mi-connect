@@ -41,8 +41,9 @@ function operationClient(privileged = false, token?: string) {
   });
 }
 
-export async function resolveReceivingEmailPhoto(token: string): Promise<string | null> {
-  const { data, error } = await operationClient(true).rpc('rm_resolve_receiving_email_photo_v1', { p_token: token });
+export async function resolveReceivingEmailPhoto(token: string, kind: 'equipment' | 'invoice' = 'equipment'): Promise<string | null> {
+  const rpc = kind === 'invoice' ? 'rm_resolve_receiving_email_invoice_v1' : 'rm_resolve_receiving_email_photo_v1';
+  const { data, error } = await operationClient(true).rpc(rpc, { p_token: token });
   if (error) throw new Error('Foto do recebimento indisponível.');
   return typeof data === 'string' ? data : null;
 }

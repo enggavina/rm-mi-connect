@@ -6,6 +6,7 @@ export const RECEIVING_ATTACHMENT_V2 = 'em-recebimento-v2.json';
 export const RECEIVING_ATTACHMENT_BREVO = 'em-recebimento-v2.json.txt';
 export const RECEIVING_SUBJECT = 'EM | Nova solicitação de abertura de projeto – Recebimento';
 export const RECEIVING_PHOTO_PATH = '/api/recebimentos/fotos/';
+export const RECEIVING_INVOICE_PHOTO_PATH = '/api/recebimentos/nota-fiscal/';
 export const receivingPhotoToken = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}[.][0-9a-f]{64}$/);
 const timestamp = z.iso.datetime({ offset: true });
 const field = z.string().trim().min(1).max(4000).nullable();
@@ -44,7 +45,10 @@ const withPhotos = commonSnapshot.extend({
   schema_version: z.literal(2),
   solicitacao: commonSnapshot.shape.solicitacao.extend({ anexos_pendentes: z.literal(false) }),
 });
-export const receivingSnapshotV2 = withPhotos.extend({ fotos: z.array(internalPhoto).max(100) })
+export const receivingSnapshotV2 = withPhotos.extend({
+  fotos: z.array(internalPhoto).max(100),
+  nota_fiscal_foto: z.strictObject({ token: receivingPhotoToken, expira_em: timestamp }).optional(),
+})
   .refine(matchProtocol, 'Identificador de evento divergente.');
 
 // HTTP only supports explicitly trusted loopback for isolated test messages.
@@ -90,11 +94,12 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, ch => (
 const localDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 
 export function makeReceivingEmail(raw: ReceivingSnapshot | ReceivingSnapshotV2, portalOrigin: string) {
-  const url_solicitacao = `${portalOrigin}/projetos/${raw.solicitacao.projeto_id}`;
-  const event = raw.schema_version === 2
-    ? emailEventV2.parse({ ...raw, url_solicitacao, fotos: raw.fotos.map(({ titulo, expira_em, token }) =>
+  const { nota_fiscal_foto: invoice, ...snapshot } = raw.schema_version === 2 ? raw : { ...raw, nota_fiscal_foto: undefined };
+  const url_solicitacao = `${portalOrigin}/projetos/${snapshot.solicitacao.projeto_id}`;
+  const event = snapshot.schema_version === 2
+    ? emailEventV2.parse({ ...snapshot, url_solicitacao, fotos: snapshot.fotos.map(({ titulo, expira_em, token }) =>
       ({ titulo, expira_em, url: portalOrigin + RECEIVING_PHOTO_PATH + token })) })
-    : emailEvent.parse({ ...raw, url_solicitacao });
+    : emailEvent.parse({ ...snapshot, url_solicitacao });
   const { solicitacao: request, oficina } = event;
   const rows: [string, string | null][] = [
     ['Protocolo', request.protocolo], ['Oficina', oficina.codigo], ['Situação', 'Aguardando validação'],
@@ -114,13 +119,20 @@ export function makeReceivingEmail(raw: ReceivingSnapshot | ReceivingSnapshotV2,
     : 'Consulte as fotos e os documentos disponíveis no EM.';
   const footer = 'Sistema EM · MI Electric Brasil\nEsta é uma mensagem automática. Por favor, não responda.';
   const photos = event.schema_version === 2 ? event.fotos : [];
-  const expiry = photos[0] && `Links disponíveis até ${localDate.format(new Date(photos[0].expira_em))} (horário de Brasília).`;
-  const photoLines = photos.length ? ['Fotos do recebimento', ...photos.map(f => `${f.titulo}: ${f.url}`), expiry] : [];
+  const invoiceUrl = invoice ? portalOrigin + RECEIVING_INVOICE_PHOTO_PATH + receivingPhotoToken.parse(invoice.token) : '';
+  const linkExpiration = (photos[0] ?? invoice)?.expira_em;
+  const expiry = linkExpiration ? `Links disponíveis até ${localDate.format(new Date(linkExpiration))} (horário de Brasília).` : '';
+  const photoLines = photos.length ? ['Fotos do recebimento', ...photos.map(f => `${f.titulo}: ${f.url}`)] : [];
   const text = ['Prezados,', intro, ...rows.map(([key, value]) => `${key}: ${value ?? 'Não informado'}`),
-    evidence, ...photoLines, `Acessar solicitação no EM: ${event.url_solicitacao}`, footer].join('\n\n');
+    evidence, ...(invoiceUrl ? [`Abrir foto da nota fiscal: ${invoiceUrl}`] : []), ...photoLines,
+    ...(expiry ? [expiry] : []), `Acessar solicitação no EM: ${event.url_solicitacao}`, footer].join('\n\n');
   const table = rows.map(([key, value]) => `<tr><th scope="row" align="left" style="padding:8px 12px;border-bottom:1px solid #e5e7eb;font-weight:600;color:#38465a">${escapeHtml(key)}</th><td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;overflow-wrap:anywhere">${escapeHtml(value ?? 'Não informado').replace(/\r?\n/g, '<br>')}</td></tr>`).join('');
   const photoHtml = photos.length ? `<h2 style="font-size:18px">Fotos do recebimento</h2><ul>${photos.map(f =>
-    `<li style="padding:5px 0"><a style="color:#a51a2a" href="${escapeHtml(f.url)}">${escapeHtml(f.titulo)}</a></li>`).join('')}</ul><p>${escapeHtml(expiry)}</p>` : '';
+    `<li style="padding:5px 0"><a style="color:#a51a2a" href="${escapeHtml(f.url)}">${escapeHtml(f.titulo)}</a></li>`).join('')}</ul>` : '';
+  const safeInvoiceUrl = escapeHtml(invoiceUrl);
+  const invoiceHtml = invoiceUrl ? `<h2 style="font-size:18px">Foto da nota fiscal</h2>
+    <img src="${safeInvoiceUrl}" alt="Foto da nota fiscal" width="520" style="display:block;width:100%;max-width:520px;height:auto;border:1px solid #e5e7eb">
+    <p><a href="${safeInvoiceUrl}" style="color:#a51a2a">Abrir foto da nota fiscal</a></p>` : '';
   const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <body style="margin:0;background:#f4f5f7;color:#142239;font-family:Arial,sans-serif">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:16px">
@@ -128,7 +140,7 @@ export function makeReceivingEmail(raw: ReceivingSnapshot | ReceivingSnapshotV2,
     <tr><td style="background:#c72031;color:#fff;padding:16px 20px;font-weight:bold">EM · MI Electric Brasil</td></tr>
     <tr><td style="padding:20px"><h1 style="font-size:22px;margin:0 0 16px">Nova solicitação de abertura de projeto</h1>
     <p>Prezados,</p><p>${intro}</p><table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;table-layout:fixed">${table}</table>
-    <p>${evidence}</p>${photoHtml}<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#c72031" style="padding:12px 16px">
+    <p>${evidence}</p>${invoiceHtml}${photoHtml}${expiry ? `<p>${escapeHtml(expiry)}</p>` : ''}<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#c72031" style="padding:12px 16px">
     <a href="${escapeHtml(event.url_solicitacao)}" style="color:#fff;font-weight:bold;text-decoration:none">Acessar solicitação no EM</a></td></tr></table>
     <p style="font-size:12px;color:#46556b">${footer.replace('\n', '<br>')}</p></td></tr>
     </table></td></tr></table></body></html>`;

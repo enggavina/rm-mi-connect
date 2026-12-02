@@ -13,7 +13,7 @@ export function receivingMailConfiguration(env: NodeJS.ProcessEnv) {
 
 export function processReceivingNotifications(options: MailOptions, rpc: NotificationRpc, request = fetch, limit = 10) {
   return processMailQueue(options, {
-    claim: 'rm_claim_receiving_notification_v1',
+    claim: 'rm_claim_receiving_notification_with_invoice_v1',
     finish: 'rm_finish_receiving_notification_v1',
     tag: 'em-recebimento',
     schema: queueJob.extend({ snapshot: receivingSnapshotV2 }),

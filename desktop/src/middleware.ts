@@ -35,5 +35,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api/health|api/sync|api/webhooks|api/reports|api/auth/totp|api/recebimentos/fotos/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  matcher: ['/((?!api/health|api/sync|api/webhooks|api/reports|api/auth/totp|api/recebimentos/(?:fotos|nota-fiscal)/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 };

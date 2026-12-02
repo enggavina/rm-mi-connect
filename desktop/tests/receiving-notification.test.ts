@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { processReceivingNotifications, receivingMailConfiguration } from '../src/server/mail/receiving-delivery';
 import { makeReceivingEmail, parseReceivingAttachment, RECEIVING_ATTACHMENT, RECEIVING_ATTACHMENT_BREVO, RECEIVING_ATTACHMENT_V2, RECEIVING_EVENT,
-  RECEIVING_PHOTO_PATH, RECEIVING_SUBJECT, type ReceivingSnapshot, type ReceivingSnapshotV2 } from '../src/server/mail/receiving-template';
+  RECEIVING_INVOICE_PHOTO_PATH, RECEIVING_PHOTO_PATH, RECEIVING_SUBJECT, type ReceivingSnapshot, type ReceivingSnapshotV2 } from '../src/server/mail/receiving-template';
 import { openReceivingPhoto } from '../src/server/mail/receiving-photo-link';
 
 const id = (n: number) => '16800000-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -28,6 +28,7 @@ const options = { auth: 'test-only', routes: { BMA: { to, cc, from: 'em@example.
 const photoToken = id(18) + '.' + 'a'.repeat(64);
 const complete: ReceivingSnapshotV2 = { ...event, schema_version: 2, solicitacao: { ...event.solicitacao, anexos_pendentes: false },
   fotos: [{ titulo: 'Foto frontal <teste>', token: photoToken, expira_em: '2026-12-08T14:02:00Z' }] };
+const invoice = { token: id(20) + '.' + 'b'.repeat(64), expira_em: complete.fotos[0].expira_em };
 const item = { submission_id: id(1), lease: id(7), snapshot: complete, delivery: options.routes.BMA,
   retry_until: new Date(Date.now() + 120_000).toISOString() };
 
@@ -66,6 +67,19 @@ test('V2 includes labeled photo links in HTML, text and the versioned attachment
   assert.throws(() => parseReceivingAttachment(RECEIVING_ATTACHMENT, raw, origin));
 });
 
+test('the invoice preview is optional and its link stays in the email body', () => {
+  const snapshot = { ...complete, fotos: [] };
+  const base = makeReceivingEmail(snapshot, origin);
+  const email = makeReceivingEmail({ ...snapshot, nota_fiscal_foto: invoice }, origin);
+  const url = origin + RECEIVING_INVOICE_PHOTO_PATH + invoice.token;
+  assert.doesNotMatch(base.html, /Foto da nota fiscal/);
+  assert.ok(email.html.includes(`<img src="${url}" alt="Foto da nota fiscal"`));
+  assert.ok(email.html.includes(`href="${url}"`));
+  assert.ok(email.text.includes(`Abrir foto da nota fiscal: ${url}`));
+  assert.match(email.html, /Links disponíveis até/);
+  assert.deepEqual(email.attachment, base.attachment);
+});
+
 test('public photo route redirects only the exact verified private image', async () => {
   const path = `mobile-oficina/${id(2)}/${id(1)}/${id(19)}.png`;
   const signed = `${origin}/storage/v1/object/sign/rm-documentos/${path}?token=short-storage-credential`;
@@ -102,7 +116,7 @@ test('retry temporário conserva corpo, Para, Cc e ID do evento após renovaçã
   const sends: string[] = [], outcomes: Record<string, unknown>[] = [];
   const providerId = '<202612020110.79327754505@smtp-relay.mailin.fr>';
   const worker = (lease: string) => processReceivingNotifications(options, async (name, input) => {
-    if (name === 'rm_claim_receiving_notification_v1') return { ...item, lease };
+    if (name === 'rm_claim_receiving_notification_with_invoice_v1') return { ...item, snapshot: { ...complete, nota_fiscal_foto: invoice }, lease };
     outcomes.push(input);
     return true;
   }, async (url, init) => {
@@ -120,6 +134,7 @@ test('retry temporário conserva corpo, Para, Cc e ID do evento após renovaçã
   assert.deepEqual(sent.to, to.map(email => ({ email })));
   assert.deepEqual(sent.cc, cc.map(email => ({ email })));
   assert.deepEqual(sent.sender, { email: options.routes.BMA.from, name: options.routes.BMA.fromName });
+  assert.ok(sent.htmlContent.includes(origin + RECEIVING_INVOICE_PHOTO_PATH + invoice.token));
   assert.equal(sent.attachment[0].name, RECEIVING_ATTACHMENT_BREVO);
   assert.equal(parseReceivingAttachment(sent.attachment[0].name, Buffer.from(sent.attachment[0].content, 'base64').toString(), origin).event_id, id(1));
   assert.deepEqual(outcomes.map(o => o.p_outcome), ['retry', 'accepted']);
@@ -134,7 +149,7 @@ test('reserva sem janela suficiente e chave duplicada são encaminhadas para con
   for (const check of checks) {
     let sends = 0;
     const stats = await processReceivingNotifications(options, async (name, params) => {
-      if (name === 'rm_claim_receiving_notification_v1') {
+      if (name === 'rm_claim_receiving_notification_with_invoice_v1') {
         return { ...item, retry_until: check.retryUntil, delivery: { ...item.delivery, cc: [] } };
       }
       assert.equal(params.p_outcome, 'review');
@@ -153,7 +168,7 @@ test('reserva sem janela suficiente e chave duplicada são encaminhadas para con
 
 test('um contrato incompleto da versão anterior não aciona o provedor', async () => {
   const stats = await processReceivingNotifications(options, async (name, params) => {
-    if (name === 'rm_claim_receiving_notification_v1') return { ...item, snapshot: event };
+    if (name === 'rm_claim_receiving_notification_with_invoice_v1') return { ...item, snapshot: event };
     assert.equal(params.p_error, 'invalid_event_or_delivery');
     return true;
   }, async () => assert.fail('Rede indisponível para os testes'), 1);
@@ -183,7 +198,7 @@ test('o comando da imagem inicia o worker, consulta a fila e mantém a ponte des
           EM_RECEIVING_MAIL_PORTAL_ORIGIN: origin, EM_RECEIVING_MAIL_RECIPIENTS: JSON.stringify({ BMA: { to, cc } }),
         },
       });
-    assert.deepEqual(requests, ['POST /rest/v1/rpc/rm_claim_receiving_notification_v1',
+    assert.deepEqual(requests, ['POST /rest/v1/rpc/rm_claim_receiving_notification_with_invoice_v1',
       'POST /rest/v1/rpc/rm_claim_budget_release_notification_v1']);
     assert.deepEqual(stdout.trim().split('\n').map(line => JSON.parse(line)), [
       { event: 'receiving_mail_ready', provider: 'brevo', workshops: ['BMA'] },
