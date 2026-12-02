@@ -227,7 +227,10 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
         {!!history?.jobs.length && <div className="table-scroll"><table className="data-table">
           <thead><tr><th>Relatório</th><th>Situação</th><th>Arquivo</th></tr></thead>
           <tbody>{history.jobs.map(job => <tr key={job.id}>
-            <td><strong>{job.title}</strong><span className="table-subtitle">Revisão {job.revision}{job.word_version && ` · Word local v${job.word_version}`}{job.model_version && ` · Modelo v${job.model_version}`} · {new Date(job.created_at).toLocaleString('pt-BR')}</span></td>
+            <td><strong>{job.title}</strong><span className="table-subtitle">Revisão {job.revision}
+              {job.word_version && ` · ${job.origin === 'word-hosted' ? 'Word hospedado' : 'Word local'} v${job.word_version}`}
+              {job.model_version && ` · Modelo v${job.model_version}`} · {new Date(job.created_at).toLocaleString('pt-BR')}
+            </span></td>
             <td>{jobsStatus[job.status]}{job.error && <span className="table-subtitle">{jobsError[job.error]}</span>}
               {job.technical_acceptance && <span className="table-subtitle">
                 Aceite técnico por {job.technical_acceptance.accepted_by_name} · {new Date(job.technical_acceptance.accepted_at).toLocaleString('pt-BR')}
