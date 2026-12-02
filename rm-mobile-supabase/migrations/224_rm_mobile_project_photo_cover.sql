@@ -103,5 +103,20 @@ begin
 end
 $cache$;
 
+-- A finalized allocation remains readable in the cell list. Let its photo
+-- use the same private reader without changing access to other file types.
+do $media$
+declare
+ definition text:=replace(pg_get_functiondef('public.rm_mobile_workshop_media_v1(uuid,uuid,text,jsonb,text[])'::regprocedure),chr(13),'');
+ visible_project text:='exists(select 1 from visible_projects p where p.id=f.projeto_id)';
+begin
+ if cardinality(string_to_array(definition,visible_project))<>2 then raise exception 'Unexpected photo media contract';end if;
+ execute replace(definition,visible_project,$photo$(exists(select 1 from visible_projects p where p.id=f.projeto_id)
+    or (rm_private.workshop_project_owned_v1(f.projeto_id,office_id) and exists(
+     select 1 from public.rm_celulas_projeto a join visible_cells c on c.cell_id=a.celula_id
+     where a.projeto_id=f.projeto_id and not a.retirada and a.status='finalizado')))$photo$);
+end
+$media$;
+
 notify pgrst,'reload schema';
 commit;

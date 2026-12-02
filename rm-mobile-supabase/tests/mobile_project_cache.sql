@@ -547,6 +547,14 @@ begin
   and (select count(*)=2 from jsonb_array_elements(media->'files') f where f->>'source'='document')
   and (select count(*)=1 from jsonb_array_elements(media->'files') f where f->>'source'='project_photo')
   and foreign_media->'files'='[]'::jsonb,'somente a oficina de origem pode resolver os arquivos e as fotos');
+ begin
+  update public.rm_celulas_projeto set status='finalizado',visibilidade=false where id=pg_temp.mc_id(401);
+  media:=public.rm_mobile_workshop_media_v1(pg_temp.mc_id(11),pg_temp.mc_id(21),repeat('1',64),pg_temp.mc_context(1),urls);
+  perform pg_temp.mc_check(jsonb_array_length(media->'files')=1 and media->'files'->0->>'source'='project_photo'
+   and media->'files'->0->>'url'=urls[3],'photos stay readable in finalized cells without broadening document access');
+  raise exception 'Rollback the test change' using errcode='P0002';
+ exception when sqlstate 'P0002' then null;
+ end;
 end
 $details$;
 select 'PASS: native project details and media signing sources scoped in two offices' result;
