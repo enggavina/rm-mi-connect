@@ -45,6 +45,12 @@ O conversor usa a exportação nativa do Microsoft Word. A credencial local fica
 2. Peça `validar_modelo_formulario` com o caminho absoluto do XLSX e o título. O EM informa as pendências por linha e coluna. Use uma tag única para perguntas vinculadas a relatórios. A unidade distingue `MΩ` de `mΩ`.
 3. Peça `importar_modelo_formulario` com o mesmo arquivo e título. O EM verifica a permissão de gerenciamento e salva um rascunho na sua oficina. Abra o link devolvido, confira a prévia e use **Publicar versão** no portal quando desejar. Repetir o envio do mesmo arquivo e título recupera o rascunho da importação.
 
+## Consultar projetos e células
+
+- Peça “Em que célula está a OS 2026-06-16987, quais etapas faltam e quais estão bloqueadas?”. `consultar_projeto` mostra as células com apontamentos em execução ou pausados, o roteiro em ordem, a agenda, as dependências do Gantt e as aprovações pendentes que você pode consultar. Quando faltar um apontamento válido, a ferramenta informa o estado da leitura.
+- Peça “Mostre as entradas previstas na Peritagem Mecânica nos próximos cinco dias e os dias com sobrecarga”. `consultar_fila_celula` aceita o nome completo ou o UUID. A janela começa hoje em São Paulo e inclui dias corridos. Use os filtros `em_execucao`, `pausadas`, `previstas`, `bloqueadas` ou `sem_data` e siga `proxima_pagina`. O início planejado é a referência para as chegadas previstas.
+- A capacidade diária cobre os recursos com reserva em etapas abertas da célula naquele dia. A sobrecarga compara o calendário de cada recurso com todas as reservas dele na oficina. A consulta separa pessoas e máquinas, mostra a cobertura e sinaliza quando o período está sem reservas registradas. As duas ferramentas exigem acesso a Projetos e Planejamento no EM.
+
 [Portal EM](https://em-web-production.up.railway.app)
 
 Para Claude web e Copilot no Teams, siga a [configuração do MCP hospedado](./hospedado.md).

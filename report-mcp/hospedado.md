@@ -21,6 +21,8 @@ No Claude Team ou Enterprise, o responsável pelo workspace adiciona `Relatório
 
 Use `conferir_emissao_os` para verificar o catálogo e as pendências por modelo. Para revisar os vínculos do Word ou o impacto de uma nova versão do formulário, use `sugerir_vinculos_word` com permissão de gestão do catálogo. Consulte `proxima_pagina` para percorrer a lista de conferência.
 
+Use `consultar_projeto` e `consultar_fila_celula` para acompanhar roteiro, apontamentos, fila do PCP e reservas. O EM aplica as permissões de Projetos, Planejamento e aprovações à sessão de cada usuário. O [guia do MCP](./README.md#consultar-projetos-e-células) traz exemplos e a definição de sobrecarga usada na consulta.
+
 ## Configuração do EM
 
 Defina `EM_REPORTS_HOSTED_ENABLED=true` e `EM_REPORTS_OAUTH_CLIENTS` no serviço Railway `em-web` após o teste isolado e a conferência do conversor. A lista de clientes contém `id`, `label`, `redirectUris` e, para clientes confidenciais, `secretSha256`. Registre apenas os redirecionamentos exatos exibidos pelos clientes. O token dura cinco minutos. O refresh rotativo deve ser usado em até nove minutos e segue a validade da sessão corporativa. O acesso do usuário é verificado novamente na geração, no envio e no download.
