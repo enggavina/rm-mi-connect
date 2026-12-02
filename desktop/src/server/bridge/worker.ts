@@ -8,6 +8,7 @@ export async function runWorker() {
   if (existsSync('.env')) process.loadEnvFile('.env');
   const once = process.argv.includes('--once');
   let stopping = false;
+  let mailReady = false;
   process.once('SIGTERM', () => { stopping = true; });
   process.once('SIGINT', () => { stopping = true; });
   const interval = Math.max(5000, Number(process.env.SYNC_POLL_INTERVAL_MS) || 15000);
@@ -21,8 +22,12 @@ export async function runWorker() {
           if (error) throw new Error('Falha na fila de notificações do Recebimento.');
           return data;
         });
-        if (stats.accepted || stats.retried || stats.failed) console.info(JSON.stringify({ event: 'receiving_mail_cycle', ...stats }));
-        if (once && (stats.failed || stats.retried)) process.exitCode = 1;
+        if (!mailReady) {
+          console.info(JSON.stringify({ event: 'receiving_mail_ready', provider: 'brevo', workshops: Object.keys(settings.routes) }));
+          mailReady = true;
+        }
+        if (stats.accepted || stats.retried || stats.failed || stats.review) console.info(JSON.stringify({ event: 'receiving_mail_cycle', ...stats }));
+        if (once && (stats.failed || stats.retried || stats.review)) process.exitCode = 1;
       }
     } catch (error) {
       console.error(JSON.stringify({ event: 'receiving_mail_failure', message: error instanceof Error ? error.message : 'falha' }));

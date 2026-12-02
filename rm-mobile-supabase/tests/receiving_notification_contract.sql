@@ -24,7 +24,7 @@ declare
  open_args jsonb; complete_args jsonb; reserved jsonb; object_path text; link text; expiry timestamptz;
  reference text:='file:///qa/'||asset::text||'.png';
  digest constant text:=repeat('a',64);
- addresses constant jsonb:='{"to":["example@example.invalid"],"cc":[],"from":"em@example.invalid","portalOrigin":"https://em.example.invalid"}';
+ addresses constant jsonb:='{"to":["example@example.invalid"],"cc":[],"from":"em@example.invalid","fromName":"EM","portalOrigin":"https://em.example.invalid"}';
  routes constant jsonb:=jsonb_build_object('BMA',addresses);
 begin
  perform pg_temp.rx_check(not exists(select 1 from rm_private.receiving_notifications where submission_id=pg_temp.rx_id(30)),
@@ -78,6 +78,7 @@ begin
  perform pg_temp.rx_check(job->>'submission_id'=sid::text and job->'snapshot'->'solicitacao'->>'nota_fiscal'='NF-066'
   and job->'snapshot'->>'schema_version'='2' and job->'snapshot'->'solicitacao'->>'anexos_pendentes'='false'
   and jsonb_array_length(job->'snapshot'->'fotos')=1
+  and (job->>'retry_until')::timestamptz>statement_timestamp()+interval '13 minutes'
   and expiry>statement_timestamp()+interval '6 days'
   and public.rm_claim_receiving_notification_v1(routes) is null,'one complete job exposes one labeled expiring photo link');
  perform pg_temp.rx_check(public.rm_resolve_receiving_email_photo_v1(link)=object_path
@@ -89,15 +90,25 @@ begin
  perform pg_temp.rx_check(not public.rm_finish_receiving_notification_v1(sid,gen_random_uuid(),'accepted','provider-1',null)
   and public.rm_finish_receiving_notification_v1(sid,(job->>'lease')::uuid,'retry',null,'provider_http_503')
   and public.rm_claim_receiving_notification_v1(routes) is null,'failure keeps the request and respects the scheduled retry');
+ update rm_private.receiving_notifications set next_attempt_at=clock_timestamp(),
+  first_attempt_at=first_attempt_at-interval '14 minutes' where submission_id=sid;
+ perform pg_temp.rx_check(public.rm_claim_receiving_notification_v1(routes) is null
+  and exists(select 1 from rm_private.receiving_notifications n where n.submission_id=sid
+   and n.status='review' and n.last_error='delivery_confirmation_expired'),
+  'no new Brevo attempt is reserved after the idempotency window');
+ update rm_private.receiving_notifications set status='retry',
+  first_attempt_at=(job->>'retry_until')::timestamptz-interval '14 minutes' where submission_id=sid;
  update rm_private.receiving_notifications set next_attempt_at=clock_timestamp() where submission_id=sid;
  retry:=public.rm_claim_receiving_notification_v1(jsonb_build_object('BMA',addresses||'{"to":["changed@example.invalid"],"linkDays":1}'));
  perform pg_temp.rx_check(retry->'snapshot'=job->'snapshot' and retry->'delivery'=job->'delivery'
    and retry->>'lease'<>job->>'lease'
-   and public.rm_finish_receiving_notification_v1(sid,(retry->>'lease')::uuid,'accepted','provider-1',null),
-  'retry freezes recipients and accepts only the new lease');
+   and retry->>'retry_until'=job->>'retry_until'
+   and public.rm_finish_receiving_notification_v1(sid,(retry->>'lease')::uuid,'accepted','<202612020110.79327754505@smtp-relay.mailin.fr>',null),
+  'retry freezes recipients and deadline and stores the Brevo message identifier');
  perform pg_temp.rx_check(public.rm_claim_receiving_notification_v1(routes) is null
   and exists(select 1 from rm_private.receiving_notifications n where n.submission_id=sid
-   and n.status='accepted' and n.accepted_at is not null and n.provider_id='provider-1' and n.attempts=2),
+   and n.status='accepted' and n.accepted_at is not null
+   and n.provider_id='<202612020110.79327754505@smtp-relay.mailin.fr>' and n.attempts=2),
   'accepted mail is audited and cannot be sent again');
  response:=pg_temp.rx_call(sid,'complete',complete_args);
  update public.rm_projetos set numero='OS-TESTE' where id=project;

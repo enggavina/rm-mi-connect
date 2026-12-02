@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const RECEIVING_EVENT = 'em.recebimento.solicitacao_abertura.criada';
 export const RECEIVING_ATTACHMENT = 'em-recebimento-v1.json';
 export const RECEIVING_ATTACHMENT_V2 = 'em-recebimento-v2.json';
+export const RECEIVING_ATTACHMENT_BREVO = 'em-recebimento-v2.json.txt';
 export const RECEIVING_SUBJECT = 'EM | Nova solicitação de abertura de projeto – Recebimento';
 export const RECEIVING_PHOTO_PATH = '/api/recebimentos/fotos/';
 export const receivingPhotoToken = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}[.][0-9a-f]{64}$/);
@@ -75,9 +76,10 @@ export type ReceivingEmailEvent = z.infer<typeof emailEvent> | z.infer<typeof em
 
 /** The mailbox connector verifies the sender and supplies only the decoded attachment. */
 export function parseReceivingAttachment(filename: string, text: string, trustedOrigin: string): ReceivingEmailEvent {
-  if ((filename !== RECEIVING_ATTACHMENT && filename !== RECEIVING_ATTACHMENT_V2)
+  const isV2 = filename === RECEIVING_ATTACHMENT_V2 || filename === RECEIVING_ATTACHMENT_BREVO;
+  if ((filename !== RECEIVING_ATTACHMENT && !isV2)
     || Buffer.byteLength(text, 'utf8') > 256_000) throw new Error('Anexo EM inválido.');
-  const event = (filename === RECEIVING_ATTACHMENT_V2 ? emailEventV2 : emailEvent).parse(JSON.parse(text));
+  const event = (isV2 ? emailEventV2 : emailEvent).parse(JSON.parse(text));
   if (new URL(event.url_solicitacao).origin !== trustedOrigin) throw new Error('Endereço EM não autorizado.');
   return event;
 }
