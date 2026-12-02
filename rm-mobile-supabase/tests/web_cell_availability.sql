@@ -129,7 +129,8 @@ do $$ declare p jsonb:=pg_temp.ca_payload('retire'); n int; begin
  for n in 2..17 loop perform pg_temp.ca_reject(pg_temp.ca_payload('retire',n),'PT409'); end loop;
  for n in 19..21 loop perform pg_temp.ca_reject(pg_temp.ca_payload('retire',n),'PT409'); end loop;
  perform pg_temp.ca_reject(pg_temp.ca_payload('retire',23),'PT409');
- perform pg_temp.ca_reject(pg_temp.ca_payload('retire',22),'22023');
+ perform pg_temp.ca_check((pg_temp.ca_call(gen_random_uuid(),pg_temp.ca_payload('retire',22))->'record'->>'retirada')::boolean,
+  'unused allocation can be managed independently of project closure');
  perform pg_temp.ca_check(not(public.rm_web_cell_availability_snapshot_v1(pg_temp.ca_key('5',17),pg_temp.ca_key('6',172))->>'can_retire')::boolean,'ambiguous server draft protects every compatible cell');
  perform pg_temp.ca_check((public.rm_web_cell_availability_snapshot_v1(pg_temp.ca_key('5',4),pg_temp.ca_key('6',41))->>'can_set_visibility')::boolean,'finalized work can remain visible for existing approvals');
  perform pg_temp.ca_check(not(public.rm_web_cell_availability_snapshot_v1(pg_temp.ca_key('5',3),pg_temp.ca_key('6',31))->>'can_set_visibility')::boolean,'N/A origin is not operationally reactivated');

@@ -89,7 +89,13 @@ do $$ declare p jsonb:=pg_temp.fa_payload(); rid uuid:=gen_random_uuid(); r json
  perform pg_temp.fa_reject(p||jsonb_build_object('celula_projeto_id',pg_temp.fa_key('6',2)),'P0002');
  perform pg_temp.fa_reject(pg_temp.fa_payload(1,1),'22023'); perform pg_temp.fa_reject(pg_temp.fa_payload(1,6),'22023');
  perform pg_temp.fa_reject(pg_temp.fa_payload(2),'22023'); perform pg_temp.fa_reject(pg_temp.fa_payload(4),'22023');
- perform pg_temp.fa_reject(pg_temp.fa_payload(1,2,true,3,3),'22023'); perform pg_temp.fa_reject(pg_temp.fa_payload(1,6,true,1,4),'22023');
+ begin
+  r:=pg_temp.fa_call(gen_random_uuid(),pg_temp.fa_payload(1,2,true,3,3));
+  perform pg_temp.fa_check(r->>'operation'='assign_form_reviewer','project closure does not block assignment on an open cell');
+  raise sqlstate 'P2028';
+ exception when sqlstate 'P2028' then null;
+ end;
+ perform pg_temp.fa_reject(pg_temp.fa_payload(1,6,true,1,4),'22023');
  perform pg_temp.fa_reject(pg_temp.fa_payload(1,2,false),'22023');
  select jsonb_agg(to_jsonb(q) order by id) into original from public.rm_registros_formulario q where projeto_id=pg_temp.fa_key('5',1) and form_id=pg_temp.fa_key('a',1);
  select jsonb_build_object('p',to_jsonb(proj),'a',to_jsonb(alloc)) into before_context from public.rm_projetos proj join public.rm_celulas_projeto alloc on alloc.projeto_id=proj.id where alloc.id=pg_temp.fa_key('6',1);
