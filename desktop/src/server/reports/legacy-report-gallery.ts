@@ -29,7 +29,7 @@ export function stableReportId(parts: string[]) {
 export function legacyGalleryEligible(category: string, photoCount: number, bindings: ProjectReportSources['blueprint']['bindings']) {
   const media = bindings.filter(binding => ['gallery', 'photo', 'comparison'].includes(binding.kind));
   return category === 'fotos' && photoCount === 0 && media.length > 0
-    && media.every(binding => binding.kind === 'gallery' && binding.selectedOnly
+    && media.every(binding => binding.kind === 'gallery' && binding.required && binding.selectedOnly
       && !binding.cellId && !binding.title && !binding.stage);
 }
 

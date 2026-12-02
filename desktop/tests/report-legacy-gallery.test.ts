@@ -16,7 +16,7 @@ test('usa o Bubble somente como fonte de uma galeria vazia com seleção integra
   assert.equal(legacyGalleryEligible('fotos', 0, [selection]), true);
   assert.equal(legacyGalleryEligible('fotos', 1, [selection]), false);
   assert.equal(legacyGalleryEligible('outro', 0, [selection]), false);
-  for (const extra of [{ cellId: project }, { title: 'Porta' }, { stage: 'Teste' }, { selectedOnly: false }]) {
+  for (const extra of [{ cellId: project }, { title: 'Porta' }, { stage: 'Teste' }, { required: false }, { selectedOnly: false }]) {
     assert.equal(legacyGalleryEligible('fotos', 0, [{ ...selection, ...extra }]), false);
   }
 });
