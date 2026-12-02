@@ -276,7 +276,7 @@ function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap
       if (value === null && requiredHere) missing++;
       return value ?? '';
     }
-    const item = 'legacyTag' in cell ? historical.get(cell.legacyTag) : byQuestion.get(cell.questionId);
+    const item = 'legacyTag' in cell ? historicalTableAnswer(cell, historical) : byQuestion.get(cell.questionId);
     const value = item ? answerValue(item) : null;
     if (!item || value === null) {
       if (requiredHere) missing++;
@@ -286,6 +286,16 @@ function resolveFormTable(rows: ReportFormTableCell[][], byQuestion: ReadonlyMap
     return includeUnit ? [String(value), measurementUnit(item)].filter(Boolean).join(' ').slice(0, valueLength) : String(value);
   }));
   return { values, answers, missing, required };
+}
+
+function historicalTableAnswer(cell: Extract<ReportFormTableCell, { legacyTag: string }>, historical: ReadonlyMap<string, Answer | null>) {
+  if (!cell.legacyAliases) return historical.get(cell.legacyTag);
+  const sources = [cell.legacyTag, ...cell.legacyAliases].map(tag => historical.get(tag));
+  if (sources.includes(null)) return null;
+  const populated = sources.filter((item): item is Answer => !!item && answerValue(item) !== null);
+  const [first] = populated;
+  return first && populated.every(item => answerValue(item) === answerValue(first) && measurementUnit(item) === measurementUnit(first))
+    ? first : null;
 }
 
 function readFormBinding(sources: Sources, binding: Extract<ReportBinding, { kind: 'answer' | 'measurements' }>): ResolvedBinding {

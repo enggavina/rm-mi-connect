@@ -510,7 +510,9 @@ insert into public.rm_respostas (id,bubble_id,registro_formulario_id,questao_id,
   (pg_temp.report_id(232),'legacy-other-order',pg_temp.report_id(33),null,'{{ohmica_desequilibrio}}','texto_curto','0,71','bubble'),
   (pg_temp.report_id(233),'legacy-other-version',pg_temp.report_id(34),null,'{{versao_diferente}}','texto_curto','0,34','bubble'),
   (pg_temp.report_id(234),'legacy-pending',pg_temp.report_id(35),null,'{{pendente}}','texto_curto','0,35','bubble'),
-  (pg_temp.report_id(235),'legacy-not-requested',pg_temp.report_id(38),null,'{{outra_resposta}}','texto_curto','0,38','bubble');
+  (pg_temp.report_id(235),'legacy-not-requested',pg_temp.report_id(38),null,'{{outra_resposta}}','texto_curto','0,38','bubble'),
+  (pg_temp.report_id(183001),'legacy-alias-approved',pg_temp.report_id(32),null,'{{ohmica_desiquilibrio}}','texto_curto','0,41','bubble'),
+  (pg_temp.report_id(183002),'legacy-alias-submitted',pg_temp.report_id(35),null,'{{ohmica_desiquilibrio}}','texto_curto','N/A','bubble');
 
 set local role service_role;
 do $historical$
@@ -544,6 +546,17 @@ begin
   perform pg_temp.report_check(jsonb_array_length(record_answers)=1 and not (record_answers->0 ? 'legacy_tag'),
     'other templates continue to receive linked answers only');
   perform pg_temp.report_deny('select pg_temp.report_occurrence(2,30,38,236)','PT404');
+  payload:=payload||jsonb_build_object('revision',1);
+  draft:=jsonb_set(draft,'{bindings,0,formRows,0,1,legacyAliases}','["versao_diferente"]');
+  perform pg_temp.report_deny(format('select pg_temp.report_call(1,''save'',%L)',payload||jsonb_build_object('draft',draft)),'42501');
+  draft:=jsonb_set(draft,'{bindings,0,formRows,0,1,legacyAliases}','["ohmica_desiquilibrio"]');
+  perform pg_temp.report_call(1,'save',payload||jsonb_build_object('draft',draft));
+  perform pg_temp.report_call(1,'publish',jsonb_build_object('id',model_id,'revision',2));
+  perform pg_temp.report_call(1,'assign',jsonb_build_object('id',model_id,'typeId',pg_temp.report_id(21),'version',2));
+  record_answers:=public.rm_sso_project_report_submitted_v1(repeat('9',64),pg_temp.report_context(1),pg_temp.report_id(30),model_id,
+    true,true,pg_temp.report_id(35),false)->'records'->0->'answers';
+  perform pg_temp.report_check(record_answers @> '[{"legacy_tag":"ohmica_desiquilibrio","answer":"N/A"}]',
+    'the alias is read only from the selected submitted occurrence and keeps its own tag');
 end;
 $historical$;
 reset role;

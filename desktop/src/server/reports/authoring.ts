@@ -55,10 +55,12 @@ const reportApplicabilityTags = z.array(reportLegacyAnswerTag).min(1).max(maxRep
   .refine(tags => new Set(tags).size === tags.length);
 const historicalTableCell = z.object({
   legacyTag: reportLegacyAnswerTag,
+  legacyAliases: z.array(reportLegacyAnswerTag).min(1).max(4).optional(),
   required: z.boolean().optional(),
   optionalWhenAllNotApplicable: reportApplicabilityTags.optional(),
-}).strict().refine(cell => !cell.optionalWhenAllNotApplicable
-  || (cell.required !== false && !cell.optionalWhenAllNotApplicable.includes(cell.legacyTag)));
+}).strict().refine(cell => !cell.legacyAliases || new Set([cell.legacyTag, ...cell.legacyAliases]).size === cell.legacyAliases.length + 1)
+  .refine(cell => !cell.optionalWhenAllNotApplicable || (cell.required !== false
+    && !cell.optionalWhenAllNotApplicable.some(tag => tag === cell.legacyTag || cell.legacyAliases?.includes(tag))));
 const formTableCell = z.union([z.string().max(8000), z.object({
   questionId: uuid.toLowerCase(),
   required: z.boolean().optional(),

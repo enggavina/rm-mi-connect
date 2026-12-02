@@ -517,6 +517,21 @@ test('vincula a resposta histórica apenas pela tag dentro do envio aprovado', (
   assert.deepEqual(reference.answers, [{ id: historical.id, questionId: null, legacyTag: historical.legacy_tag, updatedAt: updated }]);
   const duplicate = resolveProjectReport({ ...sources, records: [{ ...record, answers: [historical, { ...historical, id: id(61) }] }] }, new Map());
   assert.equal(duplicate.checks[0].state, 'blocked');
+  const alias = 'ohmica_desiquilibrio';
+  const alternative = { ...historical, id: id(62), legacy_tag: alias };
+  const withAliases = projectReportSourcesSchema.parse({ ...sources,
+    blueprint: { definition, bindings: [{ ...binding, formRows: [['Desequilíbrio encontrado', {
+      legacyTag: historical.legacy_tag, legacyAliases: [alias],
+    }, '%']] }] } });
+  const resolve = (answers: (typeof record.answers)[number][]) => resolveProjectReport({ ...withAliases,
+    records: [{ ...record, answers }] }, new Map());
+  const viaAlias = resolve([alternative]);
+  assert.deepEqual(viaAlias.values.ensaios, result.values.ensaios);
+  const [aliasReference] = viaAlias.references.ensaios;
+  assert.ok(aliasReference.kind === 'form');
+  assert.equal(aliasReference.answers[0].legacyTag, alias);
+  assert.equal(resolve([historical, alternative]).checks[0].state, 'ready');
+  assert.equal(resolve([historical, { ...alternative, answer: 'N/A' }]).checks[0].state, 'blocked');
   const pending = resolveProjectReport({ ...sources, records: [{ ...record, approved: null }] }, new Map());
   assert.equal(pending.checks[0].state, 'blocked');
   const implicit = projectReportSourcesSchema.parse({ ...sources, blueprint: { definition, bindings: [binding] } });

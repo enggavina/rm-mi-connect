@@ -137,7 +137,9 @@ export async function loadReportLegacyForms(sources: ProjectReportSources, signa
       for (const binding of sources.blueprint.bindings) {
         if (binding.kind !== 'measurements' || binding.cellId !== form.cell_id || binding.formId !== form.form_id) continue;
         for (const cell of binding.formRows?.flat() ?? []) {
-          if (cell && typeof cell === 'object' && 'legacyTag' in cell) historical.add(cell.legacyTag);
+          if (cell && typeof cell === 'object' && 'legacyTag' in cell) {
+            for (const key of [cell.legacyTag, ...(cell.legacyAliases ?? [])]) historical.add(key);
+          }
         }
       }
       loaded.set(form, await readForm(sources.project, legacy, form, upper, historical, options));
