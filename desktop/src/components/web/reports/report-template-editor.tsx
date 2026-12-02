@@ -17,7 +17,7 @@ const tableFormats = {
   comparison: { head: ['Ponto e legendas', 'Antes', 'Depois'], widths: [42, 29, 29], photos: [1, 2] },
 };
 
-function configureBlock(block: ReportLayoutBlock, binding: ReportBinding | null, columns?: string[], photoGrid?: boolean): ReportLayoutBlock {
+export function configureBlock(block: ReportLayoutBlock, binding: ReportBinding | null, columns?: string[], photoGrid?: boolean): ReportLayoutBlock {
   const gridEnabled = binding?.kind === 'gallery' && photoGrid === true;
   const height = gridEnabled && !block.photoGrid ? Math.max(block.height, 66) : block.height;
   block = { ...block, height, photoGrid: gridEnabled ? true : undefined };

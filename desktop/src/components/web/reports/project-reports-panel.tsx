@@ -5,6 +5,7 @@ import { reportCategories, type reportCategorySchema } from '@/server/reports/au
 import type { ReportCheck } from '@/server/reports/project-sources';
 import type { ReportJob } from '@/server/reports/project-report-jobs';
 import { ProjectDossierPanel } from './project-dossier-panel';
+import { ProjectWordReports } from './project-word-reports';
 import type { z } from 'zod';
 
 type Model = { id: string; title: string; category: z.infer<typeof reportCategorySchema>; version: number };
@@ -40,6 +41,7 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
   const [reload, setReload] = useState(0);
   const [history, setHistory] = useState<History | null>(null);
   const [historyRefresh, setHistoryRefresh] = useState(0);
+  const [dossierRefresh, setDossierRefresh] = useState(0);
   const [historyError, setHistoryError] = useState('');
   const [jobNotice, setJobNotice] = useState('');
   const [jobBusy, setJobBusy] = useState('');
@@ -156,7 +158,13 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
     }
   }
 
-  return <><section className="panel" aria-labelledby="project-reports-title">
+  return <>
+  {showHistory && <ProjectWordReports projectId={projectId} recordId={recordId} canIssue={canIssue} onIssued={() => {
+    setCursor(null);
+    setHistoryRefresh(version => version + 1);
+    setDossierRefresh(version => version + 1);
+  }} />}
+  <section className="panel" aria-labelledby="project-reports-title">
     <div className="panel-header"><h2 id="project-reports-title">Relatórios da OS</h2></div>
     <div className="panel-content">
       {recordId && <p>Relatórios para o <a className="text-link" href={`/formularios/${recordId}`}>registro selecionado</a>.
@@ -246,7 +254,7 @@ export function ProjectReportsPanel({ projectId, recordId, canManage, showHistor
       </div>}
     </div>
   </section>
-  {!recordId && showDossier && canIssue && <ProjectDossierPanel projectId={projectId} onQueued={() => {
+  {!recordId && showDossier && canIssue && <ProjectDossierPanel projectId={projectId} refresh={dossierRefresh} onQueued={() => {
     setCursor(null);
     setHistoryRefresh(version => version + 1);
   }} />}

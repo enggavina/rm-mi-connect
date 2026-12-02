@@ -21,8 +21,10 @@ import { ReportSourceLimitError } from './project-sources';
 import { stableReportId } from './legacy-report-gallery';
 import type { ReportValue } from './definition';
 import { boundFormIds, compareWordFormVersion, suggestWordBindings } from './word-mapping-suggestions';
+import { wordCoverage } from './word-coverage';
 
-type Session = Awaited<ReturnType<typeof readMcpAccess>>;
+export type ReportWordSession = Awaited<ReturnType<typeof readMcpAccess>>;
+type Session = ReportWordSession;
 const uuid = z.uuid().transform(value => value.toLowerCase());
 const version = z.number().int().positive().max(2147483647);
 const revision = z.number().int().min(0).max(2147483647);
@@ -56,15 +58,26 @@ const project = { project: uuid };
 const model = { model: uuid };
 const selection = { ...project, ...model, record: uuid.optional() };
 const word = { ...project, ...model, version };
-const proof = z.string().min(60).max(1500);
+export const wordRecordSelection = {
+  record: uuid.optional(),
+  records: z.array(uuid).min(1).max(120)
+    .refine(ids => new Set(ids).size === ids.length, 'Informe cada envio uma vez.')
+    .transform(ids => ids.sort()).optional(),
+};
+const wordSelection = { ...project, ...model, ...wordRecordSelection };
+type WordSelection = { project: string; model: string; record?: string; records?: string[] };
+const oneSelection = (input: Pick<WordSelection, 'record' | 'records'>) => !(input.record && input.records);
+export const wordEquipmentTypes = z.array(uuid).min(1).max(100)
+  .refine(ids => new Set(ids).size === ids.length).transform(ids => ids.sort());
+const proof = z.string().min(60).max(10000);
 const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('project'), os: z.string().trim().min(1).max(80) }).strict(),
   z.object({ action: z.literal('project_operations'), os: z.string().trim().min(1).max(80), pagina: operationalPage.optional() }).strict(),
   z.object({ action: z.literal('cell_queue'), ...cellQueueFields }).strict(),
   z.object({ action: z.literal('list'), ...project, record: uuid.optional() }).strict(),
-  z.object({ action: z.literal('word_readiness'), ...project, record: uuid.optional(), model: uuid.optional(),
+  z.object({ action: z.literal('word_readiness'), ...project, ...wordRecordSelection, model: uuid.optional(),
     version: version.optional(), page: z.number().int().min(1).max(1000).optional() }).strict()
-    .refine(input => input.version === undefined || input.model !== undefined),
+    .refine(input => oneSelection(input) && (!(input.version || input.records) || input.model !== undefined)),
   z.object({ action: z.literal('word_suggestions'), ...model, project: uuid.optional(), version: version.optional(),
     revision: revision.optional(), next_form: uuid.optional(), previous_form: uuid.optional() }).strict()
     .refine(input => (input.version === undefined || (input.project && input.revision === undefined))
@@ -79,9 +92,9 @@ const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('save'), ...model, revision, source_version: version,
     spec, content: base64.optional() }).strict(),
   z.object({ action: z.literal('publish'), ...model, revision, preview: proof,
-    types: z.array(uuid).min(1).max(100) }).strict(),
-  z.object({ action: z.literal('preview'), ...selection, revision }).strict(),
-  z.object({ action: z.literal('generate'), ...selection, version }).strict(),
+    types: wordEquipmentTypes }).strict(),
+  z.object({ action: z.literal('preview'), ...wordSelection, revision, types: wordEquipmentTypes.optional() }).strict().refine(oneSelection),
+  z.object({ action: z.literal('generate'), ...wordSelection, version }).strict().refine(oneSelection),
   z.object({ action: z.literal('download_word'), ...word }).strict(),
   z.object({ action: z.literal('download_draft'), ...model, revision }).strict(),
   z.object({ action: z.literal('issue'), ticket: proof, content: base64 }).strict(),
@@ -102,8 +115,8 @@ const sha256 = (value: Uint8Array | string) => createHash('sha256').update(value
 
 const scope = z.object({ workshop: uuid, subject: uuid, expires: z.number().int() });
 const issueTicket = scope.extend({ purpose: z.literal('issue'), project: uuid, model: uuid, version,
-  record: uuid.optional(), id: uuid, digest, origin: z.literal('word-hosted').optional() });
-const previewTicket = scope.extend({ purpose: z.literal('preview'), model: uuid, revision, spec_hash: digest });
+  ...wordRecordSelection, id: uuid, digest, origin: z.literal('word-hosted').optional() }).refine(oneSelection);
+const previewTicket = scope.extend({ purpose: z.literal('preview'), model: uuid, revision, spec_hash: digest, types: wordEquipmentTypes.optional() });
 
 function readTicket<T extends z.infer<typeof scope>>(session: Session, ticket: string, schema: z.ZodType<T>) {
   let data: T;
@@ -281,16 +294,17 @@ function scopeFor(session: Session, ttl: number) {
   return { workshop: session.context.workshop.id, subject: session.access.sso.subject, expires: Date.now() + ttl };
 }
 
-async function wordSnapshot(session: Session, input: { project: string; model: string; record?: string },
-  item: z.infer<typeof catalogEntry>, signal: AbortSignal) {
+async function wordSnapshot(session: Session, input: WordSelection,
+  item: z.infer<typeof catalogEntry>, signal: AbortSignal, draft?: { revision: number; types: string[] }) {
   const snapshot = await getProjectReportSnapshot(session.access, input.project, input.model, signal, input.record,
-    { allowLegacyGallery: true, expectedWorkshop: session.context.workshop.id, submitted: true });
+    { allowLegacyGallery: true, expectedWorkshop: session.context.workshop.id, submitted: true, records: input.records,
+      draft: draft && { ...draft, version: item.source_version } });
   if (snapshot.workshop !== session.context.workshop.id || snapshot.model.version !== item.source_version) {
     throw new ReportCatalogError(409, 'A versão atribuída às fontes não é a versão usada pelo Word.');
   }
   const data = wordValues(item.spec, snapshot);
-  return { ...data, source: snapshot, references: snapshot.references,
-    digest: sha256(JSON.stringify([snapshot.digest, item.spec.sha256, item.spec.mapping, input.record ?? null])) };
+  return { ...data, source: snapshot, references: snapshot.references, coverage: wordCoverage(item.spec, snapshot, data.values),
+    digest: sha256(JSON.stringify([snapshot.digest, item.spec.sha256, item.spec.mapping, input.records ?? input.record ?? null])) };
 }
 
 async function wordReadiness(session: Session, input: Extract<z.infer<typeof command>, { action: 'word_readiness' }>, signal: AbortSignal) {
@@ -314,9 +328,9 @@ async function wordReadiness(session: Session, input: Extract<z.infer<typeof com
       arquivo: candidate.file, sha256: candidate.sha256 };
     if (!candidate.current_source) return { ...selected, status: 'versao_fontes_alterada' };
     try {
-      const target = { project: input.project, model: model.id, record: input.record, version: candidate.version };
+      const target = { project: input.project, model: model.id, record: input.record, records: input.records, version: candidate.version };
       const publication = await readWord(session, target);
-      const { pending, source, references } = await wordSnapshot(session, target, publication, deadline);
+      const { pending, source, references, coverage } = await wordSnapshot(session, target, publication, deadline);
       if (deadline.aborted) throw new ReportCatalogError(503, 'A conferência demorou demais. Tente filtrar por modelo.');
       const occurrences = new Map<string, { ocorrencia: string; formulario: string; celula: string }>();
       for (const items of Object.values(references)) for (const ref of items) {
@@ -336,7 +350,7 @@ async function wordReadiness(session: Session, input: Extract<z.infer<typeof com
           ...(origin && details ? { fonte: details } : {}),
           ...(missing ? { total_itens: missing.length, itens: missing.slice(0, 30) } : {}) };
       });
-      const resolved = { ...selected, ocorrencias: [...occurrences.values()] };
+      const resolved = { ...selected, ocorrencias: [...occurrences.values()], cobertura: coverage, fontes_formularios: source.formSources };
       if (checks.length) return { ...resolved, status: 'pendente', pendencias: checks };
       const available = await readStoredWordReportModel(entryPath(publication), publication.spec.sha256);
       return { ...resolved, status: available ? 'pronto' : 'word_indisponivel',
@@ -482,26 +496,31 @@ export async function reportMcpCommand(session: Session, raw: unknown, signal: A
     case 'preview': {
       const draft = await readDraft(session, input.model, input.revision);
       if (!draft) throw new ReportCatalogError(404, 'Rascunho Word indisponível.');
-      const snapshot = await wordSnapshot(session, input, draft, signal);
+      const snapshot = await wordSnapshot(session, input, draft, signal, input.types && { revision: input.revision, types: input.types });
       const preview = snapshot.pending.length ? null : sealSso({ ...scopeFor(session, 60 * 60_000), purpose: 'preview',
-        model: input.model, revision: draft.revision, spec_hash: sha256(JSON.stringify(draft.spec)) }, 'reports-mcp');
-      return { spec: draft.spec, values: snapshot.values, pending: snapshot.pending, preview };
+        model: input.model, revision: draft.revision, spec_hash: sha256(JSON.stringify(draft.spec)), types: input.types }, 'reports-mcp');
+      return { spec: draft.spec, values: snapshot.values, pending: snapshot.pending, preview,
+        cobertura: snapshot.coverage, fontes_formularios: snapshot.source.formSources };
     }
     case 'publish': {
       const token = readTicket(session, input.preview, previewTicket);
       const draft = await readDraft(session, input.model, input.revision);
       if (!draft || token.model !== input.model || token.revision !== input.revision || token.expires <= Date.now()
-        || token.spec_hash !== sha256(JSON.stringify(draft.spec))) throw new ReportCatalogError(409, 'Gere uma prévia atualizada do rascunho.');
+        || token.spec_hash !== sha256(JSON.stringify(draft.spec))
+        || (token.types && JSON.stringify(token.types) !== JSON.stringify(input.types))) {
+        throw new ReportCatalogError(409, 'Gere uma prévia atualizada do rascunho para os tipos selecionados.');
+      }
       return { word: wordEntry.parse(await catalog(session, 'publish', { model: input.model, revision: input.revision,
-        types: input.types, spec: draft.spec })) };
+        types: input.types, spec: draft.spec, ...(token.types ? { assign_after_preview: true } : {}) })) };
     }
     case 'generate': {
       const item = await readWord(session, input);
       const snapshot = await wordSnapshot(session, input, item, signal);
       const ticket = snapshot.pending.length ? null : sealSso({ ...scopeFor(session, 7 * 24 * 60 * 60_000), purpose: 'issue',
-        project: input.project, model: input.model, version: input.version, record: input.record,
+        project: input.project, model: input.model, version: input.version, record: input.record, records: input.records,
         id: randomUUID(), digest: snapshot.digest, ...(hosted ? { origin: 'word-hosted' } : {}) }, 'reports-mcp');
-      return { spec: item.spec, values: snapshot.values, pending: snapshot.pending, ticket };
+      return { spec: item.spec, values: snapshot.values, pending: snapshot.pending, ticket,
+        cobertura: snapshot.coverage, fontes_formularios: snapshot.source.formSources };
     }
     case 'download_word':
       return downloadWord(await readWord(session, input));
