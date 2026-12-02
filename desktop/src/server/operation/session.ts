@@ -270,7 +270,12 @@ export function loadBrowserFormEntry(path: FormModelPath) {
     const detail = await readProjectSection(scope, path, 'forms');
     const form = path.formId.toLowerCase();
     const data = detail && formModel(detail, form);
-    return detail && data && operationFormEntry(detail, data, { ...allocationScope(scope, detail.cell_id, detail.project_id), form });
+    if (!detail || !data) return null;
+    if (data.submittedRecordId) return {
+      submittedRecordId: data.submittedRecordId,
+      peritagem: operationFormCatalog(detail, true).models.some(model => model.id === form),
+    };
+    return operationFormEntry(detail, data, { ...allocationScope(scope, detail.cell_id, detail.project_id), form });
   });
 }
 

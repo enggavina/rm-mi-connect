@@ -29,3 +29,12 @@ test('a different-office denial and invalid acknowledgement stay errors eligible
   await assert.rejects(sendWorkshopMutation(input, async () => Response.json(null)), { code: 'PT503' });
   await assert.rejects(sendWorkshopMutation(input, async () => Response.json({ code: 'PT503' }, { status: 503 })), { code: 'PT503' });
 });
+
+test('a form conflict preserves its exact server reason for the offline queue', async () => {
+  const submit = { ...input, operation: 'rm_submit_form_inspection_v1' as const };
+  const rejection = { code: 'PT409', reason: 'form_already_submitted' };
+  await assert.rejects(sendWorkshopMutation(submit, async () => Response.json(rejection, { status: 409 })),
+    { code: 'PT409', details: 'form_already_submitted' });
+  await assert.rejects(sendWorkshopMutation(submit, async () => Response.json({ ...rejection, reason: 'another_conflict' }, { status: 409 })),
+    error => (error as { details?: string }).details !== 'form_already_submitted');
+});

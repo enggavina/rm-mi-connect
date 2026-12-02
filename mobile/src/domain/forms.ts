@@ -116,3 +116,10 @@ export function qrProjectValue(data: string): string {
   try { const u = new URL(data); return u.searchParams.get('projeto') || u.searchParams.get('numero') || u.pathname.split('/').filter(Boolean).at(-1) || data; }
   catch { return data.trim(); }
 }
+export function submittedFormRecord(records: readonly Row[], projectId?: string, cellId?: string, formId?: string): Row | undefined {
+  if (!projectId || !cellId || !formId) return;
+  return records.filter(record => record.projeto_id === projectId && record.celula_id === cellId
+    && record.form_id === formId && record.preenchido === true)
+    .sort((a, b) => String(b.data_conclusao ?? b.created_at ?? '').localeCompare(String(a.data_conclusao ?? a.created_at ?? ''))
+      || String(b.id).localeCompare(String(a.id)))[0];
+}

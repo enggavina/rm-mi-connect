@@ -8,6 +8,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { File } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { LocalDatabase } from './database';
+import { submittedFormRecord } from '../domain/forms';
 import { cacheIdentity, forgetCachedIdentity, offlineIdentity, prepareIdentityVerifier, refreshCachedIdentity, secureStorage } from './secure';
 import { applyOperatorContext } from './operator-policy';
 import { operatorWorkshopDenied, readWorkshopOperatorCells } from './operator-workshop';
@@ -772,21 +773,27 @@ class MobileService {
     }
     return snapshot;
   }
-  async startNewDraft(context: DraftContext): Promise<Draft> {
-    const actor = this.actor();
-    await this.draftProjectSection(context);
-    await this.database.write(async db => {
-      const old = await db.getFirstAsync<{draft_id: string; status: string}>('SELECT draft_id,status FROM local_form_drafts WHERE projeto_id=? AND celula_id=? AND form_id=? AND operador_id=?', context.projeto_id, context.celula_id, context.form_id, actor.operador_id);
-      if (old && old.status !== 'synced') throw new Error('Conclua e sincronize o rascunho atual antes de iniciar outro preenchimento.');
-      if (old) await db.runAsync('DELETE FROM local_form_drafts WHERE draft_id=?', old.draft_id);
-    });
-    return this.getDraft(context);
+  private priorLocalFormSubmission(db: ReturnType<LocalDatabase['connection']>, project: string, cell: string, form: string, protocol?: string) {
+    return db.getFirstAsync<{id: string}>(`SELECT id FROM local_rpc_outbox
+      WHERE rpc_name='rm_submit_form_inspection_v1' AND (id<>? OR ? IS NULL)
+      AND json_extract(params_json,'$.p_projeto_id')=? AND json_extract(params_json,'$.p_celula_id')=?
+      AND json_extract(params_json,'$.p_form_id')=? LIMIT 1`, protocol ?? null, protocol ?? null, project, cell, form);
   }
   async getDraft(context: DraftContext): Promise<Draft> {
     const actor = this.actor();
     const snapshot = await this.draftProjectSection(context);
     const db = this.database.connection();
     let draft = await db.getFirstAsync<Omit<Draft, 'answers'>>('SELECT d.*, c.registro_formulario_id FROM local_form_drafts d LEFT JOIN local_draft_context c USING(draft_id) WHERE projeto_id=? AND celula_id=? AND form_id=? AND operador_id=?', context.projeto_id, context.celula_id, context.form_id, actor.operador_id);
+    if (!context.registro_formulario_id) {
+      const records = snapshot ? snapshot.tables.rm_registros_formulario ?? []
+        : await this.list('rm_registros_formulario', { field: 'projeto_id', value: context.projeto_id });
+      if (submittedFormRecord(records, context.projeto_id, context.celula_id, context.form_id)) {
+        throw new Error('Este formulário já foi respondido. Consulte as respostas enviadas.');
+      }
+      if (await this.priorLocalFormSubmission(db, context.projeto_id, context.celula_id, context.form_id, draft?.client_submission_id)) {
+        throw new Error('Já existe um envio deste formulário neste dispositivo. Aguarde a confirmação para consultar as respostas.');
+      }
+    }
     const sourceRecord = context.registro_formulario_id ? snapshot
       ? snapshot.tables.rm_registros_formulario?.find(record => record.id === context.registro_formulario_id)
       : await this.get('rm_registros_formulario', context.registro_formulario_id) : null;
@@ -869,6 +876,13 @@ class MobileService {
         return;
       }
       scope?.assertCurrent();
+      if (rpc === 'rm_submit_form_inspection_v1') {
+        const { p_projeto_id: project, p_celula_id: cell, p_form_id: form } = params;
+        if (typeof project !== 'string' || typeof cell !== 'string' || typeof form !== 'string') throw new Error('Vínculo do formulário inválido.');
+        if (await this.priorLocalFormSubmission(db, project, cell, form, id)) {
+          throw new Error('Este formulário já tem um envio neste dispositivo. Consulte o registro existente.');
+        }
+      }
       if (receiving) {
         if (rpc !== 'rm_submit_recebimento_v1' || receiving.data.id !== id) throw new Error('Contexto de recebimento inválido.');
         assertReceivingDraftUnchanged(await this.readReceivingEntry(db, actor.operador_id), receiving);
@@ -960,14 +974,17 @@ class MobileService {
       return committed.view;
     }));
   }
-  private async pendingQueue(): Promise<OutboxRow[]> {
-    return this.database.connection().getAllAsync<OutboxRow>(`SELECT o.*,m.next_retry_at,m.actor_id,m.token_key,m.draft_id,m.result_json,m.workshop_id FROM local_rpc_outbox o JOIN local_queue_meta m USING(id) WHERE status<>'completed' ORDER BY o.created_at,o.rowid`);
+  private async pendingQueue(includeClosedForms = false): Promise<OutboxRow[]> {
+    return this.database.connection().getAllAsync<OutboxRow>(`SELECT o.*,m.next_retry_at,m.actor_id,m.token_key,m.draft_id,m.result_json,m.workshop_id
+      FROM local_rpc_outbox o JOIN local_queue_meta m USING(id) WHERE status<>'completed'
+      AND (? OR coalesce(json_extract(m.result_json,'$.reason'),'')<>'form_already_submitted')
+      ORDER BY o.created_at,o.rowid`, includeClosedForms ? 1 : 0);
   }
   async listQueue(): Promise<OutboxRow[]> {
-    if (!scopedCatalog) return this.pendingQueue();
+    if (!scopedCatalog) return this.pendingQueue(true);
     const scope = await this.operatorWorkshop().catch(() => null);
     if (!scope) return [];
-    const rows = await this.pendingQueue();
+    const rows = await this.pendingQueue(true);
     scope.assertCurrent();
     return rows.filter(row => queueMatchesWorkshop(row, scope));
   }
@@ -1554,6 +1571,19 @@ class MobileService {
       } catch (error) {
         trace.finish('error', queueAge);
         if (!syncing) throw error;
+        const rejection = error as { code?: string; details?: string };
+        if (row.rpc_name === 'rm_submit_form_inspection_v1' && rejection?.code === 'PT409' && rejection.details === 'form_already_submitted') {
+          await this.database.write(async db => {
+            await db.runAsync("UPDATE local_rpc_outbox SET status='failed',last_error=? WHERE id=?",
+              'Este formulário já foi respondido. As respostas deste envio foram preservadas no dispositivo.', row.id);
+            await db.runAsync('UPDATE local_queue_meta SET result_json=? WHERE id=?',
+              JSON.stringify({ reason: 'form_already_submitted' }), row.id);
+          });
+          if (this.projectCacheEnabled) this.projectServerRevision++;
+          this.update({});
+          this.scheduleCatalog();
+          continue;
+        }
         if (row.rpc_name === EXECUTION_RPC) {
           const nextRetryAt = Date.now() + outboundFailureDelay(row.attempts + 1, error);
           const fenced = await this.database.write(db => storeExecutionFailure(db, { owner, actor: row.actor_id, eventId: row.id, error, message: errorText(error), nextRetryAt }));

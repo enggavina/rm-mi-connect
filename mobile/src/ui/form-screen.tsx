@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { service, type Answer } from '../core';
-import { canCorrectAnswer, displayedRecordAnswers, emptyAnswer, firstInvalidSection, formSections, hasQuestionId, naAnswer, recordedQuestions, sectionForQuestion, storedAnswer, validateAnswer, type FormSection } from '../domain/forms';
+import { canCorrectAnswer, displayedRecordAnswers, emptyAnswer, firstInvalidSection, formSections, hasQuestionId, naAnswer, recordedQuestions, sectionForQuestion, storedAnswer, submittedFormRecord, validateAnswer, type FormSection } from '../domain/forms';
 import { canOpenForm, canReviseRecord } from '../domain/journey';
 import { useApp, useRows } from './state';
 import { Badge, Button, Card, Notice, Screen, s } from './components';
@@ -24,7 +24,9 @@ export function FormScreen({ projectId, cellId, formId, recordId, mode = 'revisi
   const users = useRows('rm_users'); const clients = useRows('rm_clientes');
   const records = useRows('rm_registros_formulario', { field: 'projeto_id', value: pId }, legacy);
   const remoteAnswers = useRows('rm_respostas', { field: 'registro_formulario_id', value: recordId }, legacy);
-  const record = projectRows(snapshot, 'rm_registros_formulario', records.rows).find(row => row.id === recordId);
+  const recordRows = projectRows(snapshot, 'rm_registros_formulario', records.rows);
+  const record = recordRows.find(row => row.id === recordId);
+  const submitted = recordId ? undefined : submittedFormRecord(recordRows, pId, cId, formId);
   const fId = formId || record?.form_id;
   const questions = useRows('rm_questoes', { field: 'form_id', value: fId }, legacy);
   const form = projectRows(snapshot, 'rm_forms', forms.rows).find(row => row.id === fId);
@@ -35,7 +37,7 @@ export function FormScreen({ projectId, cellId, formId, recordId, mode = 'revisi
   const clientRows = [...new Map([...clients.rows, ...(snapshot?.tables.rm_clientes ?? [])].map(row => [row.id, row])).values()];
   const mayOpen = canOpenForm(context, fId) && !!form && (recordId
     ? !!record && record.projeto_id === pId && record.celula_id === cId && record.form_id === fId
-    : form.ativo === true);
+    : form.ativo === true && !submitted);
   const mayCorrectRecord = context.ok && context.canEdit && canReviseRecord(context, record);
   const correctionMode = !!recordId && mode !== 'view' && mayCorrectRecord;
   const mayEdit = mayOpen && context.ok && context.canEdit && (!recordId || correctionMode);
@@ -90,10 +92,15 @@ export function FormScreen({ projectId, cellId, formId, recordId, mode = 'revisi
     const original = answersRef.current[answer.questao_id];
     if (recordId && !canCorrectAnswer(record, original)) return;
     const next = { ...answer, resposta_id: original?.resposta_id, revisar: original?.revisar };
-    answersRef.current = { ...answersRef.current, [answer.questao_id]: next }; setAnswers(answersRef.current); setSaving(n => n + 1);
+    answersRef.current = { ...answersRef.current, [answer.questao_id]: next }; setAnswers(answersRef.current);
+    saveChange(next);
+  }
+  function saveChange(next: Answer) {
+    setSaving(n => n + 1);
     // Call immediately so the core captures this operator before a possible operator switch.
-    const write = service.saveAnswer(draftId, next).then(() => { delete saveErrors.current[answer.questao_id]; })
-      .catch(e => { saveErrors.current[answer.questao_id] = e.message; setError(`Não foi possível salvar: ${e.message}`); })
+    const errors = saveErrors.current;
+    const write = service.saveAnswer(draftId, next).then(() => { delete errors[next.questao_id]; })
+      .catch(e => { errors[next.questao_id] = e.message; })
       .finally(() => setSaving(n => Math.max(0, n - 1)));
     pending.current = Promise.all([pending.current, write]).then(() => undefined);
   }
@@ -118,27 +125,30 @@ export function FormScreen({ projectId, cellId, formId, recordId, mode = 'revisi
       router.replace({ pathname: '/confirmacao', params: { id, tipo: recordId ? 'Revisão' : 'Formulário', projeto: pId, celula: cId } });
     } catch (e) { setError(e instanceof Error ? e.message : 'Falha ao enviar.'); } finally { submitting.current = false; setBusy(false); }
   }
-  async function newInspection() {
-    if (!pId || !cId || !fId || !mayEdit) return;
-    setBusy(true); setError('');
-    try {
-      const draft = await service.startNewDraft({ projeto_id: pId, celula_id: cId, form_id: fId });
-      setDraftId(draft.draft_id); setSubmissionId(draft.client_submission_id); setStatus(draft.status); setLoadedContext(contextKey);
-      answersRef.current = {}; setAnswers({}); saveErrors.current = {}; setValidation({}); setExpandedId(null);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Falha ao iniciar outro preenchimento.'); } finally { setBusy(false); }
-  }
   if (!context.ok) return <JourneyUnavailable context={context} error={journeyError} retry={retry} title="Formulário indisponível" />;
   const backHref = { pathname: '/formularios' as const, params: { projeto: context.project.id, celula: context.cell.id } };
+  if (submitted) return <Screen title={form?.titulo ?? 'Formulário respondido'} eyebrow={journeyLabel(context)} backHref={backHref} backLabel="Formulários do projeto">
+    <Notice>Este formulário já foi respondido neste projeto e célula.</Notice>
+    <Button title="Visualizar respostas" onPress={() => router.replace({ pathname: '/revisao-form',
+      params: { ...backHref.params, registro: submitted.id, modo: 'visualizar' } })} />
+  </Screen>;
   if (!mayOpen) return <Screen title="Formulário indisponível" eyebrow={journeyLabel(context)} backHref={backHref} backLabel="Formulários do projeto"><Notice error>{!canOpenForm(context, fId) ? 'Este formulário não está vinculado a este projeto e célula.' : 'O registro ou modelo ainda não está disponível no catálogo local. Sincronize novamente.'}</Notice></Screen>;
   const flagged = originals.filter(answer => canCorrectAnswer(record, answer)).length;
   const catalogError = forms.error || questions.error || remoteAnswers.error;
   const allErrors = { ...validation, ...saveErrors.current };
+  const unsaved = Object.keys(saveErrors.current);
+  const saveLabel = saving ? 'Salvando…' : unsaved.length ? 'Salvamento pendente'
+    : draftLoaded && Object.keys(answers).length ? 'Salvo no dispositivo' : 'Rascunho local';
   return <Screen title={correctionMode ? 'Corrigir formulário' : form?.titulo ?? 'Formulário'} eyebrow={journeyLabel(context)} backHref={backHref} backLabel="Formulários do projeto" subtitle={recordId ? `Registro ${record?.codigo_text || record?.descricao || ''} · ${correctionMode ? 'Corrija somente as questões sinalizadas.' : 'Consulte as respostas enviadas.'}` : 'Abra um subtítulo para preencher suas questões. Cada alteração é salva neste dispositivo.'}
     scrollRef={scrollRef} floatingFooter={expanded && <CollapseSection section={expanded} disabled={!!mediaBusy} onCollapse={() => toggleSection(expanded)} />}>
     {retry && <ProjectRefreshNotice error={journeyError} cached={!!snapshot} retry={retry} />}
     {!context.canEdit && <Notice error>{context.allocation.motivo_bloqueio || 'Execução bloqueada pelo planejamento. A consulta e seus rascunhos foram preservados.'}</Notice>}
     {record?.status === 'direcionado' && <Notice error>{record.parecer || (record.observacao_list ?? []).join('\n') || 'A engenharia solicitou revisão das questões sinalizadas.'}</Notice>}
-    <Card><View style={s.row}><Badge text={recordId && !correctionMode ? 'Consulta do registro' : saving ? 'Salvando…' : status !== 'in_progress' && draftLoaded ? 'Envio registrado' : 'Rascunho local'} /><Text style={s.muted}>{qs.filter(question => question.tipo !== 'subt_tulo').length} questões</Text></View>
+    <Card><View style={s.row}><Badge text={recordId && !correctionMode ? 'Consulta do registro' : status !== 'in_progress' && draftLoaded ? 'Envio registrado' : saveLabel} /><Text style={s.muted}>{qs.filter(question => question.tipo !== 'subt_tulo').length} questões</Text></View>
+      {!!unsaved.length && <><Notice error>Algumas alterações ainda precisam ser salvas neste dispositivo.</Notice>
+        <Button secondary title="Tentar salvar de novo" disabled={locked || !!saving} onPress={() => {
+          for (const id of Object.keys(saveErrors.current)) saveChange(answersRef.current[id]);
+        }} /></>}
       {sections.some(section => section.subtitle) && <Text style={s.muted}>Os subtítulos começam recolhidos. Toque em um deles para visualizar suas questões.</Text>}
       {!locked && <Button secondary title="Preencher N/A nas questões vazias" onPress={() => { for (const question of qs) {
         const answer = answersRef.current[question.id] ?? emptyAnswer(question);
@@ -148,7 +158,6 @@ export function FormScreen({ projectId, cellId, formId, recordId, mode = 'revisi
       {recordId && !correctionMode && mayCorrectRecord && !!flagged && <Button title={`Corrigir ${flagged} ${flagged === 1 ? 'questão sinalizada' : 'questões sinalizadas'}`} onPress={() => openCorrection()} />}
       {draftLoaded && status !== 'in_progress' && <><Notice>{status === 'synced' ? 'O envio foi confirmado. As respostas permanecem disponíveis para consulta.' : 'Este envio está salvo e protegido contra alterações até a confirmação.'}</Notice><Button secondary title="Consultar envio" onPress={() => router.push({ pathname: '/confirmacao', params: { id: submissionId, tipo: recordId ? 'Revisão' : 'Formulário', projeto: pId, celula: cId } })} /></>}
     </Card>
-    {status === 'synced' && !recordId && mayEdit && <Button secondary title="Iniciar novo preenchimento" busy={busy} onPress={() => { void newInspection(); }} />}
     {!!catalogError && <Notice error>{catalogError}</Notice>}
     {!sourceAvailable && <Notice>As respostas deste registro ainda não estão disponíveis neste dispositivo. Sincronize para consultá-las.</Notice>}
     {sourceAvailable && !qs.length && <Notice>Não há questões disponíveis neste dispositivo. Sincronize o catálogo.</Notice>}

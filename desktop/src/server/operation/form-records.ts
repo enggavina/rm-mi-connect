@@ -37,10 +37,18 @@ export function formCatalog(detail: OperationProjectDetail) {
     models: modelIds.map(key => models.get(key)!), records };
 }
 
+function submittedRecords(records: Row[]) {
+  return records.filter(row => row.preenchido === true)
+    .sort((a, b) => String(b.data_conclusao ?? b.created_at ?? '').localeCompare(String(a.data_conclusao ?? a.created_at ?? ''))
+      || b.id.localeCompare(a.id));
+}
+
 export function operationFormCatalog(detail: OperationProjectDetail, peritagemOnly = false) {
   const { models, records, allocation: _allocation, ...context } = formCatalog(detail);
+  const submitted = submittedRecords(records);
   const visibleModels = models.map(row => ({ id: row.id, title: text(row.titulo) ?? 'Formulário sem título',
-    description: text(row.descricao), type: text(row.tipo), active: row.ativo === true, peritagem: isPeritagemModel(row, context.cell) }))
+    description: text(row.descricao), type: text(row.tipo), active: row.ativo === true, peritagem: isPeritagemModel(row, context.cell),
+    submittedRecordId: submitted.find(record => record.form_id === row.id)?.id ?? null }))
     .filter(model => !peritagemOnly || model.peritagem);
   const visibleIds = new Set(visibleModels.map(model => model.id));
   return { ...context,
@@ -63,13 +71,14 @@ export function formRecord(detail: OperationProjectDetail, recordId: string) {
 export type FormRecord = NonNullable<ReturnType<typeof formRecord>>;
 
 export function formModel(detail: OperationProjectDetail, formId: string) {
-  const { models, records: _records, ...context } = formCatalog(detail);
+  const { models, records, ...context } = formCatalog(detail);
   const model = models.find(row => row.id === formId);
   if (!model) return null;
   const questions = (detail.tables.rm_questoes ?? []).filter(row => row.form_id === model.id);
-  return { ...context, model, questions };
+  return { ...context, model, questions,
+    submittedRecordId: submittedRecords(records).find(record => record.form_id === model.id)?.id ?? null };
 }
-export type FormModel = NonNullable<ReturnType<typeof formModel>>;
+export type FormModel = Omit<NonNullable<ReturnType<typeof formModel>>, 'submittedRecordId'>;
 
 const binding = projectAllocationBinding.extend({ record: uuid, form: uuid });
 type Target = Omit<z.infer<typeof binding>, 'allocation' | 'form'>;

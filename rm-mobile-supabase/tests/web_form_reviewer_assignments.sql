@@ -113,7 +113,13 @@ do $$ declare p jsonb:=pg_temp.fa_payload(); rid uuid:=gen_random_uuid(); r json
  perform pg_temp.fa_call(gen_random_uuid(),pg_temp.fa_payload(3,5,false));
  perform pg_temp.fa_check(not exists(select 1 from public.rm_registros_formulario where form_id=pg_temp.fa_key('a',3)),'pre-registration designation creates no artificial record');
 end $$;
-do $$ declare p jsonb; r jsonb; rid uuid:=gen_random_uuid(); created_id uuid; assignment_id uuid; begin
+do $$ declare p jsonb; r jsonb; rid uuid:=gen_random_uuid(); created_id uuid; n integer; begin
+ for n in 4..5 loop
+  insert into public.rm_projetos(id,numero) values(pg_temp.fa_key('5',n),'ASSIGNMENT-26-'||n);
+  insert into public.rm_celulas_projeto(id,projeto_id,celula_id,forms_ids)
+   values(pg_temp.fa_key('6',n+10),pg_temp.fa_key('5',n),pg_temp.fa_key('4',1),array[pg_temp.fa_key('a',3)]);
+  perform pg_temp.fa_call(gen_random_uuid(),pg_temp.fa_payload(3,5,false,n,n+10));
+ end loop;
  p:=jsonb_build_object('p_projeto_id',pg_temp.fa_key('5',1),'p_celula_id',pg_temp.fa_key('4',1),'p_form_id',pg_temp.fa_key('a',3),
   'p_avaliador_user_id',pg_temp.fa_key('2',6),'p_respostas',jsonb_build_array(jsonb_build_object('questao_id',pg_temp.fa_key('b',3),'resposta','Offline original')));
  set local role authenticated; r:=public.rm_mobile_mutate_v1(rid,'rm_submit_form_inspection_v1',p,'assignment-mobile-fixture'); reset role;
@@ -122,11 +128,13 @@ do $$ declare p jsonb; r jsonb; rid uuid:=gen_random_uuid(); created_id uuid; as
  update public.rm_users set status='inativo' where id=pg_temp.fa_key('2',5);
  set local role authenticated; r:=public.rm_mobile_mutate_v1(rid,'rm_submit_form_inspection_v1',p,'assignment-mobile-fixture'); reset role;
  perform pg_temp.fa_check((r->>'idempotent_replay')::boolean and (select avaliador_user_id=pg_temp.fa_key('2',5) from public.rm_registros_formulario where id=created_id),'completed queued UUID preserves original inheritance after revocation');
- set local role authenticated; r:=public.rm_mobile_mutate_v1(gen_random_uuid(),'rm_submit_form_inspection_v1',p,'assignment-mobile-fixture'); reset role;
+ set local role authenticated; r:=public.rm_mobile_mutate_v1(gen_random_uuid(),'rm_submit_form_inspection_v1',
+  p||jsonb_build_object('p_projeto_id',pg_temp.fa_key('5',4)),'assignment-mobile-fixture'); reset role;
  perform pg_temp.fa_check((select avaliador_user_id is null from public.rm_registros_formulario where id=(r->>'registro_formulario_id')::uuid),'inactive designation never blocks offline submission and grants no evaluator');
  perform pg_temp.fa_check((select not(x->'assignment'->>'eligible')::boolean from jsonb_array_elements(public.rm_web_form_reviewer_assignments_snapshot_v1(pg_temp.fa_key('5',1),pg_temp.fa_key('6',1),true)->'forms') x where x->>'id'=pg_temp.fa_key('a',3)::text),'stale designation explicitly flagged');
  update public.rm_users set status='ativo' where id=pg_temp.fa_key('2',5); delete from public.rm_tablet_celula_users where identidade_id=pg_temp.fa_key('2',5);
- set local role authenticated; r:=public.rm_mobile_mutate_v1(gen_random_uuid(),'rm_submit_form_inspection_v1',p,'assignment-mobile-fixture'); reset role;
+ set local role authenticated; r:=public.rm_mobile_mutate_v1(gen_random_uuid(),'rm_submit_form_inspection_v1',
+  p||jsonb_build_object('p_projeto_id',pg_temp.fa_key('5',5)),'assignment-mobile-fixture'); reset role;
  perform pg_temp.fa_check((select avaliador_user_id is null from public.rm_registros_formulario where id=(r->>'registro_formulario_id')::uuid),'removed identity grant never blocks offline or inherits target');
  insert into public.rm_tablet_celula_users(id,celula_id,identidade_id) values(pg_temp.fa_key('7',2),pg_temp.fa_key('4',1),pg_temp.fa_key('2',5));
 end $$;
@@ -241,7 +249,7 @@ create function rm_test_reviewer.key(h text,n int) returns uuid language sql imm
 $$;
 insert into auth.users(id) values(rm_test_reviewer.key('1',1));
 insert into public.rm_users(id,auth_user_id,nome,perfil) values(rm_test_reviewer.key('2',1),rm_test_reviewer.key('1',1),'Concurrent reviewer planner','administrador');
-insert into public.rm_users(id,nome) select rm_test_reviewer.key('2',n+100),'Concurrent identity '||n from generate_series(1,20) n;
+insert into public.rm_users(id,nome) select rm_test_reviewer.key('2',n+100),'Concurrent identity '||n from generate_series(1,21) n;
 insert into auth.sessions(id,user_id) values(rm_test_reviewer.key('3',1),rm_test_reviewer.key('1',1));
 insert into rm_private.sso_identity_bindings(id,issuer,subject,rm_user_id,auth_user_id,enabled,approved_by,approved_at)
  values(rm_test_reviewer.key('8',1),'https://kxoriwvzmxhatzqcgnht.supabase.co/auth/v1',rm_test_reviewer.key('9',1),rm_test_reviewer.key('2',1),rm_test_reviewer.key('1',1),true,rm_test_reviewer.key('2',1),clock_timestamp());
@@ -249,19 +257,20 @@ select public.rm_sso_session_put_v1(repeat('c7',32),rm_test_reviewer.key('8',1),
 insert into rm_private.operator_delegations(token_hash,auth_user_id,tablet_user_id,operator_id,expires_at)
  values(extensions.digest('reviewer-mobile-races','sha256'),rm_test_reviewer.key('1',1),rm_test_reviewer.key('2',1),rm_test_reviewer.key('2',1),clock_timestamp()+interval '1 day');
 update rm_private.sso_settings set require_sso=true;
-insert into public.rm_celulas(id,nome) select rm_test_reviewer.key('4',n),'Reviewer race cell '||n from generate_series(1,20) n;
-insert into public.rm_projetos(id,numero) select rm_test_reviewer.key('5',n),'REVIEWER-RACE-26-'||n from generate_series(1,20) n;
-insert into public.rm_forms(id,titulo) select rm_test_reviewer.key('a',n),'Reviewer race form '||n from generate_series(1,20) n;
-insert into public.rm_questoes(id,form_id,enunciado,tipo,obrigatorio) select rm_test_reviewer.key('b',n),rm_test_reviewer.key('a',n),'Concurrent question','texto_curto',true from generate_series(1,20) n;
+insert into public.rm_celulas(id,nome) select rm_test_reviewer.key('4',n),'Reviewer race cell '||n from generate_series(1,21) n;
+insert into public.rm_projetos(id,numero) select rm_test_reviewer.key('5',n),'REVIEWER-RACE-26-'||n from generate_series(1,21) n;
+insert into public.rm_forms(id,titulo) select rm_test_reviewer.key('a',n),'Reviewer race form '||n from generate_series(1,21) n;
+insert into public.rm_questoes(id,form_id,enunciado,tipo,obrigatorio) select rm_test_reviewer.key('b',n),rm_test_reviewer.key('a',n),'Concurrent question','texto_curto',true from generate_series(1,21) n;
 insert into public.rm_celulas_projeto(id,projeto_id,celula_id,forms_ids)
- select rm_test_reviewer.key('6',n),rm_test_reviewer.key('5',n),rm_test_reviewer.key('4',n),array[rm_test_reviewer.key('a',n)] from generate_series(1,20) n;
+ select rm_test_reviewer.key('6',n),rm_test_reviewer.key('5',n),rm_test_reviewer.key('4',n),array[rm_test_reviewer.key('a',n)] from generate_series(1,21) n;
 insert into public.rm_tablet_celula_users(id,celula_id,identidade_id)
- select rm_test_reviewer.key('7',n),rm_test_reviewer.key('4',n),rm_test_reviewer.key('2',n+100) from generate_series(1,20) n;
-insert into public.rm_registros_formulario(id,projeto_id,celula_id,form_id,status)
+ select rm_test_reviewer.key('7',n),rm_test_reviewer.key('4',n),rm_test_reviewer.key('2',n+100) from generate_series(1,21) n;
+insert into public.rm_registros_formulario(id,projeto_id,celula_id,form_id,status,preenchido)
  select rm_test_reviewer.key('c',n),rm_test_reviewer.key('5',n),rm_test_reviewer.key('4',n),rm_test_reviewer.key('a',n),
-  case when n in(7,8) then 'direcionado'::public.rm_status_registro_enum else 'em_an_lise' end from generate_series(1,20) n;
+  case when n in(7,8) then 'direcionado'::public.rm_status_registro_enum else 'em_an_lise' end,
+  n not in(3,4,11,12,13,14,21) from generate_series(1,21) n;
 insert into public.rm_respostas(id,registro_formulario_id,questao_id,resposta,revisar)
- select rm_test_reviewer.key('d',n),rm_test_reviewer.key('c',n),rm_test_reviewer.key('b',n),'Concurrent original',n in(7,8) from generate_series(1,20) n;
+ select rm_test_reviewer.key('d',n),rm_test_reviewer.key('c',n),rm_test_reviewer.key('b',n),'Concurrent original',n in(7,8) from generate_series(1,21) n;
 insert into public.rm_form_reviewer_assignments(projeto_id,celula_id,celula_projeto_id,form_id,avaliador_user_id)
  select rm_test_reviewer.key('5',n),rm_test_reviewer.key('4',n),rm_test_reviewer.key('6',n),rm_test_reviewer.key('a',n),rm_test_reviewer.key('2',n+100) from generate_series(11,14) n;
 create function rm_test_reviewer.run(mode text,rid uuid,p jsonb,hold_seconds real default 0) returns jsonb language plpgsql as $$
@@ -293,7 +302,7 @@ begin
  perform dblink_connect('reviewer_b','host=127.0.0.1 port='||current_setting('port')||' dbname='||current_database()||' user=postgres');
  select pid into pid_a from dblink('reviewer_a','select pg_backend_pid()') as t(pid int);
  select pid into pid_b from dblink('reviewer_b','select pg_backend_pid()') as t(pid int);
- for scenario in 1..20 loop
+ for scenario in 1..21 loop
   s:=public.rm_web_form_reviewer_assignments_snapshot_v1(rm_test_reviewer.key('5',scenario),rm_test_reviewer.key('6',scenario),true); f:=s->'forms'->0;
   p:=jsonb_build_object('projeto_id',rm_test_reviewer.key('5',scenario),'celula_projeto_id',rm_test_reviewer.key('6',scenario),
    'form_id',rm_test_reviewer.key('a',scenario),'avaliador_user_id',rm_test_reviewer.key('2',scenario+100),'expected_project_updated_at',s->'project'->>'updated_at',
@@ -324,9 +333,14 @@ begin
    first_mode:=case when scenario=15 then 'bootstrap' else 'assign' end; second_mode:=case when scenario=15 then 'assign' else 'bootstrap' end;
   elsif scenario=17 then other_payload:=jsonb_build_object('id',rm_test_reviewer.key('c',scenario)); first_mode:='raw_review'; second_mode:='assign';
   elsif scenario=18 then other_payload:=jsonb_build_object('projeto_id',rm_test_reviewer.key('5',scenario),'celula_id',rm_test_reviewer.key('4',scenario),'form_id',rm_test_reviewer.key('a',scenario)); first_mode:='raw_insert'; second_mode:='assign';
+  elsif scenario=21 then
+   p:=jsonb_build_object('p_projeto_id',rm_test_reviewer.key('5',scenario),'p_celula_id',rm_test_reviewer.key('4',scenario),'p_form_id',rm_test_reviewer.key('a',scenario),
+    'p_respostas',jsonb_build_array(jsonb_build_object('questao_id',rm_test_reviewer.key('b',scenario),'resposta','First submission')));
+   other_payload:=jsonb_set(p,'{p_respostas,0,resposta}','"Duplicate submission"');
+   first_mode:='create'; second_mode:='create';
   elsif scenario in(19,20) then other_payload:=jsonb_build_object('id',rm_test_reviewer.key('4',scenario)); first_mode:=case when scenario=19 then 'rename' else 'assign' end; second_mode:=case when scenario=19 then 'assign' else 'rename' end;
   end if;
-  first_payload:=case when first_mode=case when scenario in(11,12,13,14) then 'create' else 'assign' end then p else other_payload end;
+  first_payload:=case when scenario=21 then p when first_mode=case when scenario in(11,12,13,14) then 'create' else 'assign' end then p else other_payload end;
   second_payload:=case when second_mode=case when scenario in(11,12,13,14) then 'create' else 'assign' end then p else other_payload end;
   first_id:=gen_random_uuid(); second_id:=case when scenario=5 then first_id else gen_random_uuid() end;
   perform dblink_send_query('reviewer_a',format('select rm_test_reviewer.run(%L,%L,%L::jsonb,1.0)',first_mode,first_id,first_payload::text));
@@ -341,9 +355,15 @@ begin
   end loop;
   select r into a from dblink_get_result('reviewer_a') as t(r jsonb); perform r from dblink_get_result('reviewer_a') as t(r jsonb);
   select r into b from dblink_get_result('reviewer_b') as t(r jsonb); perform r from dblink_get_result('reviewer_b') as t(r jsonb);
-  expected_state:=case when scenario in(1,2,4,6,8,9,15,16,17,18,19) then 'PT409' else '00000' end;
+  expected_state:=case when scenario in(1,2,4,6,8,9,15,16,17,18,19,21) then 'PT409' else '00000' end;
   perform rm_test_reviewer.check(a->>'sqlstate'='00000',format('first reviewer scenario %s succeeds: %s',scenario,a));
   perform rm_test_reviewer.check(b->>'sqlstate'=expected_state,format('second reviewer scenario %s serializes or rejects changed complete context: %s',scenario,b));
+  if scenario=21 then
+   perform rm_test_reviewer.check((select count(*)=1 from public.rm_registros_formulario
+    where projeto_id=rm_test_reviewer.key('5',scenario) and preenchido),'two concurrent protocols yield one completed record');
+   perform rm_test_reviewer.check((select resposta='First submission' from public.rm_respostas
+    where registro_formulario_id=(a->'result'->>'registro_formulario_id')::uuid),'second submission did not overwrite the first response');
+  end if;
   if scenario=5 then perform rm_test_reviewer.check((b->'result'->>'idempotent_replay')::boolean and (select count(*)=1 from rm_private.web_mutation_receipts where client_submission_id=first_id),'same UUID has one effect and exact receipt'); end if;
   if scenario=2 then perform rm_test_reviewer.check((select status='aprovado' from public.rm_registros_formulario where id=rm_test_reviewer.key('c',scenario)) and not exists(select 1 from public.rm_form_reviewer_assignments where projeto_id=rm_test_reviewer.key('5',scenario)),'approval first prevents designation and leaves approved record intact'); end if;
   if scenario in(3,12,14) then
@@ -358,7 +378,7 @@ exception when others then
  if 'reviewer_a'=any(dblink_get_connections()) then perform dblink_disconnect('reviewer_a'); end if;
  if 'reviewer_b'=any(dblink_get_connections()) then perform dblink_disconnect('reviewer_b'); end if; raise;
 end $$;
-select 'PASS:20 real reviewer races cover approval, creation, correction, exact retry, revocation, bootstrap, raw approval/insertion and cell rename' as result;
+select 'PASS:21 real races cover reviewer changes, exact retry and one completed form across concurrent submissions' as result;
 -- Concurrent fixtures remain intact only in this disposable local cluster.
 -- The runner destroys the cluster; cleanup must not bypass protected DELETE.
 begin;

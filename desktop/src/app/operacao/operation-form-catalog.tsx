@@ -29,9 +29,12 @@ export function OperationFormCatalog({ data, href, peritagem }: { data: Catalog;
         {model.description && <p className={s.muted}>{model.description}</p>}
         <div className={s.row}>
           {(model.peritagem || model.type) && <span className={s.badge}>{model.peritagem ? 'Peritagem' : 'Inspeção'}</span>}
+          {model.submittedRecordId && <span className={s.badge}>Respondido</span>}
           {!model.active && <span className={s.alertBadge}>Modelo inativo</span>}
         </div>
-        {model.active && !data.blocked ? <a className={s.primaryButton} href={operationFormHref(`${href}/${model.id}`, peritagem)}>Abrir preenchimento</a>
+        {model.submittedRecordId
+          ? <a className={s.primaryButton} href={operationFormHref(`${href}/registros/${model.submittedRecordId}`, peritagem)}>Visualizar respostas</a>
+          : model.active && !data.blocked ? <a className={s.primaryButton} href={operationFormHref(`${href}/${model.id}`, peritagem)}>Abrir preenchimento</a>
           : <button className={s.primaryButton} disabled>Abrir preenchimento</button>}
       </li>)}</ul> : <p className={s.notice}>{data.models.length ? 'Nenhum formulário corresponde à busca.'
         : peritagem ? 'Nenhuma peritagem vinculada a esta célula no projeto.' : 'Nenhum formulário vinculado a esta célula no projeto.'}</p>}

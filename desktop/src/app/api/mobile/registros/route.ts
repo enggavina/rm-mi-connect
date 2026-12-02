@@ -31,6 +31,11 @@ export async function POST(request: Request) {
   catch { return failure('22023'); }
   try {
     const { data, error } = await sendNativeWorkshopMutation(bearer, input.operatorToken, input.submission, input.operation, input.payload, input.workshopOrigin);
+    if (input.operation === 'rm_submit_form_inspection_v1' && error?.code === 'PT409'
+      && 'details' in error && error.details === 'form_already_submitted') {
+      return Response.json({ code: 'PT409', reason: 'form_already_submitted',
+        message: 'Este formulário já foi respondido neste projeto e célula. Consulte as respostas enviadas.' }, { status: 409, headers });
+    }
     return error || !data ? failure(error?.code ?? 'PT503') : Response.json(data, { headers });
   } catch (error) {
     return failure(error instanceof WorkshopContextError && error.status === 401 ? '28000'

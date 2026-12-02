@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { confirmedFormRevision, formRecord, formRevisionSubmission, matchesRevisionProof, operationFormCatalog,
+import { confirmedFormRevision, formModel, formRecord, formRevisionSubmission, matchesRevisionProof, operationFormCatalog,
   operationFormRecord, prepareFormRevision, recordMedia } from '../src/server/operation/form-records';
 import type { OperationProjectDetail, OperationProjectRow as Row } from '../src/server/operation/project-cache';
 import { checksFormAssets, confirmedEvidenceForm, formMediaUpload, issueFormAssetReceipt, openFormPlan, prepareFormEvidence,
@@ -53,6 +53,21 @@ test('form list keeps inactive allocations, omits foreign records, and preserves
   assert.deepEqual(data.models.map(model => [model.title, model.active]), [['Peritagem', false], ['Inspeção', true]]);
   assert.deepEqual(data.records.map(record => record.code), ['REG-01']);
   assert.equal(formRecord(detail, id(9)), null);
+});
+
+test('a submitted model links to its saved record even when a historical duplicate exists', () => {
+  const detail = fixture();
+  const recorded = detail.tables.rm_registros_formulario![0];
+  recorded.preenchido = true;
+  detail.tables.rm_registros_formulario!.push(
+    row(51, { ...recorded, id: id(51), created_at: '2026-11-30T15:00:00Z' }),
+    row(52, { ...recorded, id: id(52), created_at: '2026-11-30T16:00:00Z', preenchido: false }),
+    row(53, { ...recorded, id: id(53), created_at: '2026-11-30T17:00:00Z', celula_id: id(90) }),
+  );
+  assert.equal(operationFormCatalog(detail).models.find(model => model.id === id(6))?.submittedRecordId, id(51));
+  assert.equal(formModel(detail, id(6))?.submittedRecordId, id(51));
+  assert.equal(formModel(detail, id(7))?.submittedRecordId, null);
+  assert.ok(formRecord(detail, id(8)));
 });
 
 test('peritagem keeps only assigned models and their records in the selected project and cell', () => {

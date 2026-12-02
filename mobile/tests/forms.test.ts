@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answerDisplayKey, answerHasValue, approvalActions, canApprove, canCorrectAnswer, displayedRecordAnswers, emptyAnswer, firstInvalidSection, formSections, hasQuestionId, naAnswer, qrProjectValue, recordedQuestions, sectionForQuestion, storedAnswer, validateAnswer } from '../src/domain/forms';
+import { answerDisplayKey, answerHasValue, approvalActions, canApprove, canCorrectAnswer, displayedRecordAnswers, emptyAnswer, firstInvalidSection, formSections, hasQuestionId, naAnswer, qrProjectValue, recordedQuestions, sectionForQuestion, storedAnswer, submittedFormRecord, validateAnswer } from '../src/domain/forms';
+
+test('opening a submitted form selects the existing record for the exact project and cell', () => {
+  const slot = { projeto_id: 'project', celula_id: 'cell', form_id: 'model', preenchido: true };
+  const records = [
+    { ...slot, id: 'older', created_at: '2026-11-27' },
+    { ...slot, id: 'submitted', data_conclusao: '2026-11-28' },
+    { ...slot, id: 'unfinished', created_at: '2026-11-29', preenchido: false },
+    { ...slot, id: 'other-cell', created_at: '2026-11-30', celula_id: 'another' },
+  ];
+  assert.equal(submittedFormRecord(records, 'project', 'cell', 'model')?.id, 'submitted');
+  assert.equal(submittedFormRecord(records, 'project', 'another', 'model')?.id, 'other-cell');
+  assert.equal(submittedFormRecord(records, 'another', 'cell', 'model'), undefined);
+});
 
 test('retirement blocks every approval role, including administrators, without rejecting legacy active stages', () => {
   const stage = { id: 'retired', ativo: false, aprovador_id: 'assigned', aprovadores_ids: ['listed'], aprovadores_retorno_ids: ['return-only'] };

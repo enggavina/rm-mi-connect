@@ -149,6 +149,13 @@ do $$ declare p jsonb; result jsonb; begin
   perform public.rm_mobile_mutate_v1('90000000-0000-4000-8000-000000000002','rm_submit_form_inspection_v1',p,current_setting('rm.test.token'));
   perform pg_temp.check((select count(*)=3 from public.rm_respostas where registro_formulario_id=(result->>'registro_formulario_id')::uuid),'form replay has no duplicate answers');
   begin
+    perform public.rm_mobile_mutate_v1(gen_random_uuid(),'rm_submit_form_inspection_v1',p,current_setting('rm.test.token'));
+    raise exception 'FAIL: another protocol created a second submission in the same cell';
+  exception when sqlstate 'PT409' then null; end;
+  perform pg_temp.check((select count(*)=1 from public.rm_registros_formulario
+    where projeto_id=current_setting('rm.test.project')::uuid and celula_id='30000000-0000-4000-8000-000000000001'
+      and form_id='60000000-0000-4000-8000-000000000001' and preenchido),'original completed form remains unique');
+  begin
     perform public.rm_mobile_mutate_v1(gen_random_uuid(),'rm_transition_stage_approval_v1',
       jsonb_build_object('p_aprovacao_etapa_id','a0000000-0000-4000-8000-000000000001','p_acao','aprovar'),current_setting('rm.test.token'));
     raise exception 'FAIL: unqualified operator approved a stage';

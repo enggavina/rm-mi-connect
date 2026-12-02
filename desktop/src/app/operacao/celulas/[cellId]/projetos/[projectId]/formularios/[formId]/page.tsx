@@ -1,6 +1,7 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { OperationBack, OperationHeading, OperationScreen, operationIssue } from '@/app/operacao/operation-screen';
 import { operationProjectHref } from '@/app/operacao/operation-project-overview';
+import { operationFormHref } from '@/app/operacao/operation-form-links';
 import { OperationFormRecord } from '@/app/operacao/operation-form-record';
 import { formModelPath } from '@/server/operation/form-records';
 import { loadBrowserFormEntry } from '@/server/operation/session';
@@ -16,6 +17,7 @@ export default async function OperationFormPage({ params, searchParams }: {
   const { data, operatorName, workshop } = result;
   const catalog = `${operationProjectHref(path.data)}/formularios`;
   const peritagem = data.peritagem && (await searchParams).origem === 'peritagem';
+  if ('submittedRecordId' in data) redirect(operationFormHref(`${catalog}/registros/${data.submittedRecordId}`, peritagem));
   return <OperationScreen workshop={workshop} operatorName={operatorName}>
     <OperationBack href={peritagem ? `${catalog}?tipo=peritagem` : catalog}>{peritagem ? 'Peritagem' : 'Formulários do projeto'}</OperationBack>
     <OperationHeading eyebrow={`${data.cell} · ${data.title}`} title={data.model} description={data.description ?? undefined} />
