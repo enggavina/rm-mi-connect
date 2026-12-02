@@ -112,6 +112,26 @@ export async function readStoredWordReportModel(path: string, sha256: string) {
   return createHash('sha256').update(bytes).digest('hex') === sha256 ? bytes : null;
 }
 
+function hostedWordPath(project: string, generation: string, format: 'docx' | 'pdf') {
+  return reportObjectPath(project, generation).replace('.pdf', `/relatorio.${format}`).replace('web-reports/', 'web-reports/hosted/');
+}
+
+export async function storeHostedWordOutput(project: string, generation: string, documents: { docx: Uint8Array; pdf: Uint8Array }) {
+  await Promise.all((['docx', 'pdf'] as const).map(format => storeWorkshopObject(hostedWordPath(project, generation, format),
+    documents[format], format === 'docx' ? wordMime : 'application/pdf', createHash('sha256').update(documents[format]).digest('hex'))));
+}
+
+export async function readHostedWordPdf(project: string, generation: string) {
+  const { data, error } = await workshopStorage().download(hostedWordPath(project, generation, 'pdf'));
+  if (error || !data || data.size < 5 || data.size > 20 * 1024 * 1024) return null;
+  return new Uint8Array(await data.arrayBuffer());
+}
+
+export async function signHostedWordOutput(project: string, generation: string, format: 'docx' | 'pdf') {
+  const { data, error } = await workshopStorage().createSignedUrl(hostedWordPath(project, generation, format), 60, { download: `relatorio.${format}` });
+  return error ? undefined : data?.signedUrl;
+}
+
 async function storeWorkshopObject(path: string, bytes: Uint8Array, mime: string, sha256: string) {
   const bucket = workshopStorage();
   const result = await bucket.upload(path, bytes, { upsert: false, contentType: mime, metadata: { sha256 } });

@@ -82,7 +82,7 @@ const sha256 = (value: Uint8Array | string) => createHash('sha256').update(value
 
 const scope = z.object({ workshop: uuid, subject: uuid, expires: z.number().int() });
 const issueTicket = scope.extend({ purpose: z.literal('issue'), project: uuid, model: uuid, version,
-  record: uuid.optional(), id: uuid, digest });
+  record: uuid.optional(), id: uuid, digest, origin: z.literal('word-hosted').optional() });
 const previewTicket = scope.extend({ purpose: z.literal('preview'), model: uuid, revision, spec_hash: digest });
 
 function readTicket<T extends z.infer<typeof scope>>(session: Session, ticket: string, schema: z.ZodType<T>) {
@@ -276,7 +276,7 @@ async function nativeReport(session: Session,
   return { ...result, job };
 }
 
-export async function reportMcpCommand(session: Session, raw: unknown, signal: AbortSignal) {
+export async function reportMcpCommand(session: Session, raw: unknown, signal: AbortSignal, hosted = false) {
   const parsed = command.safeParse(raw);
   if (!parsed.success) throw new ReportCatalogError(400, 'Confira a operação e os dados informados.');
   const input = parsed.data;
@@ -338,7 +338,7 @@ export async function reportMcpCommand(session: Session, raw: unknown, signal: A
       const snapshot = await wordSnapshot(session, input, item, signal);
       const ticket = snapshot.pending.length ? null : sealSso({ ...scopeFor(session, 7 * 24 * 60 * 60_000), purpose: 'issue',
         project: input.project, model: input.model, version: input.version, record: input.record,
-        id: randomUUID(), digest: snapshot.digest }, 'reports-mcp');
+        id: randomUUID(), digest: snapshot.digest, ...(hosted ? { origin: 'word-hosted' } : {}) }, 'reports-mcp');
       return { spec: item.spec, values: snapshot.values, pending: snapshot.pending, ticket };
     }
     case 'download_word':

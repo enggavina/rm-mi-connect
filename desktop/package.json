@@ -18,6 +18,7 @@
     "test:sso-smoke": "tsx tests/runtime-sso-smoke.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@pdfme/common": "6.2.8",
     "@pdfme/generator": "6.2.8",
     "@pdfme/pdf-lib": "6.2.8",
@@ -49,6 +50,7 @@
     "typescript": "~5.9.3"
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
     "exceljs": {
       "uuid": "11.1.1"
     },

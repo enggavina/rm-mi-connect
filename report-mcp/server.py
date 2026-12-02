@@ -19,7 +19,7 @@ mcp = FastMCP("EM Relatórios", instructions=(
     "Execute operações do EM somente para a OS solicitada. Abra conectar_em quando a sessão precisar de autorização. "
     "Use gerar_relatorio para gerar arquivos locais. Use enviar_pdf somente se o usuário pedir o envio à OS. "
     "Use publicar_modelo somente se o usuário pedir a publicação da prévia revisada. "
-    "Respostas e fotos ficam no processo local. Peça o ID do envio aprovado quando a ocorrência for ambígua."
+    "Respostas e fotos ficam no processo local. Peça o ID do envio preenchido quando a ocorrência for ambígua."
 ))
 templates = Path(os.environ.get("EM_REPORTS_TEMPLATES", client.LOCAL / "Modelos")).expanduser().resolve()
 output = Path(os.environ.get("EM_REPORTS_OUTPUT", client.LOCAL / "Saida")).expanduser().resolve()
@@ -284,7 +284,7 @@ def publicar_modelo(modelo: str, revisao: int, geracao_previa: str, tipos_equipa
 
 @mcp.tool()
 def gerar_relatorio(os: str, modelo: str, versao_word: int, ocorrencia: str | None = None) -> dict:
-    """Gera Word editável e PDF local com as fontes aprovadas da OS. Informe a ocorrência exata quando indicada. Não envia arquivos."""
+    """Gera Word editável e PDF local com as fontes validadas da OS. Informe a ocorrência exata quando indicada. Não envia arquivos."""
     return document_run("generate", os, modelo, versao_word, ocorrencia)
 
 

@@ -72,7 +72,7 @@ def read_token():
     import win32crypt
     with _pair_lock:
         if _pair_thread and _pair_thread.is_alive() and not _pair_cancel.is_set():
-            raise ValueError("Aguardando autorização Microsoft na aba Conectar Codex ao EM.")
+            raise ValueError("Aguardando autorização Microsoft na aba de conexão ao EM.")
         if _pair_error:
             raise ValueError(_pair_error)
     try:
@@ -142,7 +142,7 @@ def connect(open_browser=webbrowser.open, *, cancel=None):
             self.end_headers()
             if accepted:
                 code = candidate
-                self.wfile.write("Autorização recebida. Volte ao Codex.".encode())
+                self.wfile.write("Autorização recebida. Volte ao seu assistente.".encode())
             else:
                 self.wfile.write(b"Pedido de autorizacao invalido.")
 

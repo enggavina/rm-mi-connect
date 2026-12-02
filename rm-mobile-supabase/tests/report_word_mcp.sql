@@ -52,6 +52,11 @@ begin
   for i in 1..2 loop
     data:=jsonb_build_object('id',ids[i],'model',model_id,'word_version',i,'sha256',sha,'bytes',158,'digest',repeat('a',64),
       'sources',jsonb_build_object('medicao',jsonb_build_array(jsonb_build_object('kind','form','id',pg_temp.report_id(32)))));
+    if i=2 then
+      perform pg_temp.report_deny(format('select public.rm_sso_report_word_issue_v1(%L,pg_temp.report_context(1),%L,%L,true,true,true,false)',
+        session_hash,project_id,data||'{"origin":"foreign-origin"}'),'22023');
+      data:=data||'{"origin":"word-hosted"}';
+    end if;
     perform pg_temp.report_check(public.rm_sso_report_word_issue_v1(session_hash,pg_temp.report_context(1),project_id,
       data,true,true,true,false) is null,'new request has no issuance');
     perform pg_temp.report_deny(format('select public.rm_sso_report_word_issue_v1(%L,pg_temp.report_context(1),%L,%L,true,true,true,true)',
@@ -60,8 +65,8 @@ begin
       values('rm-documentos',rm_private.project_report_job_path_v1(project_id,ids[i]),
         '{"mimetype":"application/pdf","size":158}',jsonb_build_object('sha256',sha),'word-fixture');
     issued:=public.rm_sso_report_word_issue_v1(session_hash,pg_temp.report_context(1),project_id,data,true,true,true,true);
-    perform pg_temp.report_check(issued->>'origin'='word-local' and issued->>'word_version'=i::text
-      and issued->>'document_id'=ids[i]::text,'local source, revision and document provenance');
+    perform pg_temp.report_check(issued->>'origin'=coalesce(data->>'origin','word-local') and issued->>'word_version'=i::text
+      and issued->>'document_id'=ids[i]::text,'Word origin, revision and document provenance');
     perform pg_temp.report_check(issued=public.rm_sso_report_word_issue_v1(session_hash,pg_temp.report_context(1),
       project_id,data,true,true,true,true),'retry the same PDF');
     perform pg_temp.report_deny(format('select public.rm_sso_report_word_issue_v1(%L,pg_temp.report_context(2),%L,%L,true,true,true,true)',

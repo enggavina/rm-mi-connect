@@ -14,8 +14,13 @@ RUN npm prune --omit=dev
 FROM node:22-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
-# Phase 2 can add Chromium/LibreOffice in a separate report worker image.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-venv libreoffice-writer fonts-liberation2 fonts-crosextra-carlito fonts-crosextra-caladea \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nodejs nextjs
+COPY report_generator/requirements.txt /app/report_generator/requirements.txt
+RUN python3 -m venv /opt/report-generator && /opt/report-generator/bin/pip install --no-cache-dir -r /app/report_generator/requirements.txt
+COPY --chown=nextjs:nodejs report_generator/word.py report_generator/hosted.py /app/report_generator/
 COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=build --chown=nextjs:nodejs /app/public ./public

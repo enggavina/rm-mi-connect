@@ -1,17 +1,19 @@
-# MCP de Relatórios do EM no Windows
+# MCP de Relatórios do EM
 
-O MCP usa a sessão Microsoft do portal e consulta a oficina e as capacidades atuais do usuário. Instale Python 3.12, Microsoft Word para desktop e Codex. Abra o Word pelo menos uma vez com sua conta Windows para concluir a configuração inicial.
+O MCP usa a sessão Microsoft do portal e consulta a oficina e as permissões atuais do usuário. No Windows, instale Python 3.12, Microsoft Word para desktop e o cliente escolhido. Abra o Word pelo menos uma vez com sua conta Windows para concluir a configuração inicial.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\report-mcp\install.ps1
+.\report-mcp\install.ps1 -Client Codex
 codex mcp get em_relatorios
+.\report-mcp\install.ps1 -Client ClaudeCode
+claude mcp get em_relatorios
 ```
 
-Use `-Templates` e `-Output` no instalador para escolher pastas. Os padrões são `%LOCALAPPDATA%\EM\Relatorios\Modelos` e `%LOCALAPPDATA%\EM\Relatorios\Saida`. Reinicie a sessão do Codex após instalar. Se o Microsoft Word precisar de mais tempo para exportar PDFs grandes, configure `tool_timeout_sec = 250` em `[mcp_servers.em_relatorios]` no arquivo `config.toml` do Codex.
+Use `-Client Codex,ClaudeCode` para registrar ambos pelo PowerShell. `-Templates` e `-Output` permitem escolher pastas. Os padrões são `%LOCALAPPDATA%\EM\Relatorios\Modelos` e `%LOCALAPPDATA%\EM\Relatorios\Saida`. Reinicie a sessão após instalar. Se a inicialização local exceder o tempo padrão do Codex, configure `startup_timeout_sec = 150` em `[mcp_servers.em_relatorios]`. Para exportações grandes, use `tool_timeout_sec = 250` no Codex ou `MCP_TOOL_TIMEOUT=250000` no ambiente que inicia o Claude Code.
 
 ## Gerar e enviar
 
-1. Peça ao Codex para conectar ao EM. A autorização fica disponível por 15 minutos enquanto a sessão do Codex estiver aberta. Se precisar entrar no EM, faça o login Microsoft, volte à página de conexão e atualize antes de autorizar.
+1. Peça para conectar ao EM. A autorização fica disponível por 15 minutos enquanto o MCP estiver aberto. Se precisar entrar no EM, faça o login Microsoft, volte à página de conexão e atualize antes de autorizar.
 2. Peça para listar os modelos Word da OS. Escolha o modelo e a versão. Use `listar_envios_para_relatorio` para localizar o UUID de uma ocorrência preenchida no EM. Quando indicada, essa ocorrência fornece as respostas da célula e versão vinculadas. A cópia local é conferida por SHA-256. Se ela estiver ausente ou divergir, o MCP baixa a revisão privada e a guarda com o nome do hash.
 3. Peça para gerar o relatório. O MCP valida as fontes e grava o Word editável e o PDF na pasta de saída. Confira tabelas, valores, unidades, fontes, imagens e paginação. Em caso de pendência, corrija a fonte oficial ou o mapeamento e gere novamente.
 4. Peça o envio explicitamente, indicando o identificador da geração. Uma retentativa com esse identificador devolve a revisão registrada. Para reemitir, faça nova geração e solicite o envio da nova revisão. A Engenharia pode revisar o PDF e registrar o aceite daquela revisão na aba Relatórios da OS. O histórico e o dossiê usam os mesmos documentos privados do portal.
@@ -34,3 +36,5 @@ Para um modelo de galeria com seleção obrigatória na BMA, uma OS com zero reg
 O conversor usa a exportação nativa do Microsoft Word. A credencial local fica protegida pelo Windows DPAPI e expira com a sessão corporativa. Use `desconectar_em` para remover a credencial desta instalação.
 
 [Portal EM](https://em-web-production.up.railway.app)
+
+Para Claude web e Copilot no Teams, siga a [configuração do MCP hospedado](./hospedado.md).
