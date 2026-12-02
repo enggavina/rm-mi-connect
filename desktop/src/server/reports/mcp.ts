@@ -2,12 +2,15 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PDFDocument } from '@pdfme/pdf-lib';
 import { z } from 'zod';
 import { hasWebCapability } from '@/server/web/auth-policy';
+import { createFormTemplateActions } from '@/server/web/form-template-mutations';
+import { mutate, type WebActionResult } from '@/server/web/mutation';
 import { readSsoWorkshopContext } from '@/server/web/sso-bridge';
 import { openSso, sealSso } from '@/server/web/sso-crypto';
 import { readStoredWordReportModel, signProjectReport, storeProjectReport, storeWordReportModel } from '@/server/web/project-dossier-storage';
 import { reportAuthoringSchema, reportCatalogCommandSchema, reportSourcesSchema } from './authoring';
 import { ReportCatalogError, reportCatalogOperation, runReportCatalogCommand } from './catalog';
 import { reportDatabase } from './database';
+import { formWorkbookFields, maxFormWorkbook, validateFormWorkbook } from './form-template-workbook';
 import { mcpHeaders, type readMcpAccess } from './mcp-auth';
 import { canIssueProjectReports, getProjectReportReceipt, projectReportJobOperation, reportJobSchema } from './project-report-jobs';
 import { getProjectReportModels, getProjectReportSnapshot, getSubmittedReportOccurrences, reportApprovalContext } from './project-report-data';
@@ -73,6 +76,8 @@ const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('receipt'), ...project, job: uuid }).strict(),
   z.object({ action: z.literal('dossier'), ...project, job: uuid }).strict(),
   z.object({ action: z.literal('download_pdf'), ...project, job: uuid }).strict(),
+  z.object({ action: z.literal('form_validate'), ...formWorkbookFields }).strict(),
+  z.object({ action: z.literal('form_import'), ...formWorkbookFields }).strict(),
 ]);
 
 const maxPdf = 20 * 1024 * 1024;
@@ -154,6 +159,13 @@ function bytesResponse(content: Uint8Array, type: string) {
 }
 
 const wordMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+function requireDraftMutation(result: WebActionResult) {
+  if (result.ok) return result.data;
+  const status = result.code === '42501' || result.code === 'CORP_FORBIDDEN' ? 403
+    : ['23505', '40001', 'PT409'].includes(result.code) ? 409 : 503;
+  throw new ReportCatalogError(status, result.error);
+}
 
 function entryPath(item: Pick<z.infer<typeof catalogEntry>, 'workshop_id' | 'template_id' | 'spec'>) {
   return `web-reports/word/${item.workshop_id}/${item.template_id}/${item.spec.sha256}.docx`;
@@ -282,6 +294,26 @@ export async function reportMcpCommand(session: Session, raw: unknown, signal: A
   const input = parsed.data;
   const { access } = session;
   switch (input.action) {
+    case 'form_validate': case 'form_import': {
+      requireManage(session);
+      const bytes = decode(input.content, maxFormWorkbook);
+      const id = stableReportId(['form-workbook', session.context.workshop.id, access.sso.subject, input.titulo, sha256(bytes)]);
+      const validated = await validateFormWorkbook(bytes, input.titulo, id);
+      if (input.action === 'form_validate' || !validated.content) return validated.result;
+      const actions = createFormTemplateActions({ actionUser: async () => {
+        const context = await readSsoWorkshopContext(access.sso);
+        if (context.workshop.id !== session.context.workshop.id) throw new ReportCatalogError(403, 'A oficina da sessão foi alterada.');
+        return access;
+      }, mutate });
+      const created = requireDraftMutation(await actions.createFormTemplate({
+        id, submissionId: stableReportId([id, 'create']), kind: 'new', source_form_id: null,
+      }));
+      const draft = requireDraftMutation(await actions.saveFormTemplate({
+        id, submissionId: stableReportId([id, 'save']), expected_updated_at: created.updated_at, content: validated.content,
+      }));
+      return { ...validated.result, status: 'rascunho', id, oficina: session.context.workshop.code,
+        revisao: draft.updated_at, editor: `/modelos-formularios/${id}`, reaproveitado: draft.idempotent_replay };
+    }
     case 'project':
       return { project: uuid.parse(await catalog(session, 'project', { os: input.os })), workshop: session.context.workshop.code };
     case 'list': {

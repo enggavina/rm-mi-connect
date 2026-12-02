@@ -24,6 +24,7 @@ mcp = FastMCP("EM Relatórios", instructions=(
 templates = Path(os.environ.get("EM_REPORTS_TEMPLATES", client.LOCAL / "Modelos")).expanduser().resolve()
 output = Path(os.environ.get("EM_REPORTS_OUTPUT", client.LOCAL / "Saida")).expanduser().resolve()
 pdf_origin = "ellpxfbsrbhblyizvbbk.supabase.co"
+MAX_FORM_WORKBOOK = 1024 * 1024
 
 
 class Cell(BaseModel):
@@ -164,6 +165,42 @@ def desconectar_em() -> dict:
     """Remove a credencial do MCP desta conta Windows."""
     client.clear_token()
     return {"conectado": False}
+
+
+@mcp.tool()
+def baixar_exemplo_formulario() -> dict:
+    """Salva a planilha XLSX de exemplo para importar um modelo de formulário do EM."""
+    name = "modelo-importacao-formulario.xlsx"
+    source = Path(__file__).resolve().parents[1] / "desktop" / "public" / "modelos" / name
+    target = output / str(uuid.uuid4()) / name
+    client.secure_write(target, source.read_bytes())
+    return {"arquivo": str(target)}
+
+
+def form_workbook(arquivo: str, titulo: str, action: str) -> dict:
+    path = Path(arquivo).expanduser()
+    if not path.is_absolute() or path.suffix.lower() != ".xlsx" or not path.is_file():
+        raise ValueError("Informe o caminho absoluto de uma planilha .xlsx.")
+    with path.open("rb") as file:
+        content = file.read(MAX_FORM_WORKBOOK + 1)
+    if len(content) > MAX_FORM_WORKBOOK:
+        raise ValueError("A planilha excede o limite de 1 MiB.")
+    result = client.request(action, titulo=titulo, content=client.encoded(content))
+    if "editor" in result:
+        result["editor"] = client.ORIGIN + result["editor"]
+    return result
+
+
+@mcp.tool()
+def validar_modelo_formulario(arquivo: str, titulo: str) -> dict:
+    """Valida perguntas, tipos, unidades, opções e tags de um XLSX e retorna as pendências por linha."""
+    return form_workbook(arquivo, titulo, "form_validate")
+
+
+@mcp.tool()
+def importar_modelo_formulario(arquivo: str, titulo: str) -> dict:
+    """Importa a planilha validada como rascunho no EM quando solicitado. Devolve o link de revisão."""
+    return form_workbook(arquivo, titulo, "form_import")
 
 
 @mcp.tool()
