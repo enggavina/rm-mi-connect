@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, PanResponder, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import Svg, { Path } from 'react-native-svg';
@@ -35,8 +35,9 @@ export function MediaImage({ uri, height = 180, expand = false, label = 'Evidên
 }
 
 /** Loading the preview must not trigger an original-file download for a whole list of cards. */
-export function ProjectPhotoPreview({ uri, height = 190, label, visible }: {
+export function ProjectPhotoPreview({ uri, height = 190, label, visible, renderCover }: {
   uri: string; height?: number; label: string; visible: boolean;
+  renderCover?: (openPhoto: () => void) => React.ReactNode;
 }) {
   const focused = useRouteFocused();
   const app = useApp();
@@ -49,7 +50,8 @@ export function ProjectPhotoPreview({ uri, height = 190, label, visible }: {
   useEffect(() => {
     if (!focused || !visible) return;
     let active = true;
-    void service.getMediaThumbnail(uri).then(url => { if (active) setPreview({ key, url: url || null }); })
+    const source = service.projectCacheEnabled ? service.getMediaThumbnail(uri) : service.getMediaUrl(uri);
+    void source.then(url => { if (active) setPreview({ key, url: url || null }); })
       .catch(() => { if (active) setPreview({ key, url: null }); });
     return () => { active = false; };
   }, [focused, visible, key, uri, app.online]);
@@ -67,11 +69,18 @@ export function ProjectPhotoPreview({ uri, height = 190, label, visible }: {
   function openOriginal() { setOriginal(null); setExpanded(key); }
 
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Ampliar ${label}`} onPress={openOriginal}
+    {renderCover ? <View style={[s.card, { backgroundColor: C.navy, borderColor: C.navy, overflow: 'hidden' }]}>
+      {previewUrl && <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Image source={{ uri: previewUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" resizeMethod="resize"
+          onError={() => setPreview({ key, url: null })} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8, 15, 25, 0.52)' }]} />
+      </View>}
+      {renderCover(openOriginal)}
+    </View> : <Pressable accessibilityRole="button" accessibilityLabel={`Ampliar ${label}`} onPress={openOriginal}
       style={({ pressed }) => ({ minHeight: 52, backgroundColor: C.soft, borderRadius: 10, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .75 : 1 })}>
       {previewUrl ? <Image source={{ uri: previewUrl }} style={{ width: '100%', height, borderRadius: 10 }} resizeMode="contain" resizeMethod="resize"
         onError={() => setPreview({ key, url: null })} /> : <View style={s.row}><Feather name="image" size={21} color={C.primary} /><Text style={s.body}>Abrir foto</Text></View>}
-    </Pressable>
+    </Pressable>}
     {open && <Modal visible animationType="fade" onRequestClose={() => setExpanded('')}><SafeAreaView style={{ flex: 1, padding: 16, gap: 16, backgroundColor: C.bg }}>
       <Text style={s.h2}>{label}</Text>
       {originalUrl ? <Image source={{ uri: originalUrl }} style={{ flex: 1, width: '100%' }} resizeMode="contain" resizeMethod="resize"

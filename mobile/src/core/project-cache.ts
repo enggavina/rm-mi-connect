@@ -28,6 +28,7 @@ export type ProjectCardSummary = {
   project_id: string; allocation_id: string; allocation_updated_at: string; updated_at: string;
   number: string | null; name: string | null; client: string | null; equipment: string | null;
   status: string | null; deadline: string | null; front_photo_url: string | null; front_thumbnail_url?: string | null;
+  cover_photo_url?: string | null;
   approved_count: number; approval_log_count: number; pending_approval: boolean; blocked: boolean;
 };
 type ProjectCacheIdentity = { workshop_id: string; operator_id: string; cell_id: string; cell_name: string };
@@ -57,7 +58,8 @@ export class ProjectCacheReadError extends Error {
   constructor(readonly status: number) {
     super(status === 401 ? 'Identifique novamente o operador.' : status === 403 || status === 404
       ? 'Este projeto ou célula não está disponível para o operador identificado.'
-      : 'Não foi possível atualizar os dados do projeto. Confira a conexão e tente novamente.');
+      : status === 409 ? 'A célula está em consulta. Confira o status antes de trocar a capa.'
+        : 'Não foi possível atualizar os dados do projeto. Confira a conexão e tente novamente.');
   }
 }
 
@@ -66,11 +68,11 @@ function assertIdentity(value: Record<string, unknown> | null, session: CatalogS
     || value.cell_id !== cellId || typeof value.cell_name !== 'string') throw new ProjectCacheReadError(503);
 }
 
-async function read(session: CatalogSession, body: object, request: typeof fetch): Promise<unknown> {
+async function read(session: CatalogSession, body: object, request: typeof fetch, destination = endpoint): Promise<unknown> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25_000);
   try {
-    const response = await request(endpoint, { method: 'POST', redirect: 'error', signal: controller.signal,
+    const response = await request(destination, { method: 'POST', redirect: 'error', signal: controller.signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.deviceToken}` },
       body: JSON.stringify({ ...body, operatorToken: session.operatorToken }) });
     if (response.headers.get('X-EM-Project-Cache') !== 'v1') throw new ProjectCacheReadError(503);
@@ -79,11 +81,20 @@ async function read(session: CatalogSession, body: object, request: typeof fetch
   } finally { clearTimeout(timeout); }
 }
 
+export async function saveProjectCover(session: CatalogSession, cellId: string, projectId: string, photoId: string, request = fetch) {
+  if (![cellId, projectId, photoId].every(isUuid)) throw new ProjectCacheReadError(400);
+  const receipt = projectRecord(await read(session, { cellId, projectId, photoId }, request, `${endpoint}/capa`));
+  if (receipt?.workshop_id !== session.workshopId || receipt?.operator_id !== session.operatorId
+    || receipt?.cell_id !== cellId || receipt?.project_id !== projectId || receipt?.photo_id !== photoId) {
+    throw new ProjectCacheReadError(503);
+  }
+}
+
 export async function fetchProjectPage(session: CatalogSession, input: ProjectPageQuery, request = fetch): Promise<ProjectPage> {
   const query = normalizeProjectPage(input);
   if (!isUuid(query.cellId) || query.projectId !== undefined && !isUuid(query.projectId)
     || !Number.isInteger(query.page) || query.page < 1 || query.page > 10_000) throw new ProjectCacheReadError(400);
-  const value = projectRecord(await read(session, { ...query, mode: 'list' }, request));
+  const value = projectRecord(await read(session, { ...query, mode: 'list', includeCover: true }, request));
   assertIdentity(value, session, query.cellId);
   if (!value || value.mode !== 'list' || value.page !== query.page || !count(value.total) || !Array.isArray(value.items)
     || value.items.length > PROJECT_PAGE_SIZE || value.items.length > value.total || query.projectId && value.total > 1) throw new ProjectCacheReadError(503);
@@ -94,6 +105,7 @@ export async function fetchProjectPage(session: CatalogSession, input: ProjectPa
       || query.projectId && row.project_id !== query.projectId
       || !isDate(row.updated_at) || !isDate(row.allocation_updated_at)
       || ![row.number, row.name, row.client, row.equipment, row.status, row.deadline, row.front_photo_url].every(optionalText)
+      || row.cover_photo_url !== undefined && !optionalText(row.cover_photo_url)
       || row.front_thumbnail_url !== undefined && !optionalText(row.front_thumbnail_url)
       || !count(row.approved_count) || !count(row.approval_log_count) || typeof row.pending_approval !== 'boolean'
       || typeof row.blocked !== 'boolean') throw new ProjectCacheReadError(503);

@@ -30,7 +30,7 @@ import { RECEIVING_OPEN_RPC, ReceivingOpeningCoordinator, parseReceivingOpeningS
 import { sendScopedReceiving, sendWorkshopReceivingDraft, type ReceivingDraftCommand } from './receiving-workshop';
 import { canonicalJson, isConnectivityError, isLocalUri, outboundFailureDelay, OutboundRetryTimer, OutboxSender, replaceMedia, resolveMutationMedia, uploadThenMutate, validateAnswers } from './sync-policy';
 import { startPerformanceTrace } from './performance-trace';
-import { fetchProjectPage, fetchProjectSnapshot, OFFLINE_PROJECT_FRESH_MS, projectPageKey, ProjectCacheReadError,
+import { fetchProjectPage, fetchProjectSnapshot, OFFLINE_PROJECT_FRESH_MS, projectPageKey, ProjectCacheReadError, saveProjectCover,
   type ProjectOfflineStatus, type ProjectPage, type ProjectPageQuery, type ProjectSection, type ProjectSnapshot } from './project-cache';
 import { cellIsDenied, denyCell, denyProject, loadProjectPage, loadStoredSection, projectIsDenied, projectIsPinned, pruneProjectCache, setProjectPin,
   storeProjectPage, storeSection, touchStoredProject, unpreparedPins } from './project-cache-store';
@@ -422,6 +422,16 @@ class MobileService {
       void this.database.write(db => touchStoredProject(db, scope, cellId, projectId, Date.now())).catch(() => undefined);
     }
     return stored.snapshot;
+  }
+
+  async setProjectCover(cellId: string, projectId: string, photoId: string) {
+    if (!this.snapshot.online) throw new Error('Conecte-se à internet para trocar a capa do projeto.');
+    const scope = await this.projectScope(cellId);
+    const session = await this.projectNetworkScope(scope);
+    await saveProjectCover(session, cellId, projectId, photoId);
+    scope.assertCurrent();
+    this.projectServerRevision++;
+    this.update({});
   }
 
   async refreshProjectSection(cellId: string, projectId: string, section: ProjectSection): Promise<ProjectSnapshot> {

@@ -9,18 +9,24 @@ const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const requestSchema = z.object({
   operatorToken, mode: z.enum(modes), cellId: z.uuid(), projectId: z.uuid().optional(),
   page: z.number().int().min(1).max(10_000).optional(), search: z.string().trim().max(120).optional(),
-  status: z.enum(projectListStatuses).optional(), revision: revision.optional(),
+  status: z.enum(projectListStatuses).optional(), revision: revision.optional(), includeCover: z.literal(true).optional(),
 }).strict().refine(input => input.mode === 'list'
   ? input.revision === undefined && (!input.projectId || ((input.page ?? 1) === 1 && !input.search && !input.status))
-  : !!input.projectId && input.page === undefined && input.search === undefined && input.status === undefined);
+  : !!input.projectId && input.page === undefined && input.search === undefined && input.status === undefined && input.includeCover === undefined);
 
 export type NativeProjectSelection = Omit<z.infer<typeof requestSchema>, 'operatorToken'>;
+const coverSchema = z.object({ operatorToken, cellId: z.uuid(), projectId: z.uuid(), photoId: z.uuid() }).strict();
+export type NativeProjectCover = Omit<z.infer<typeof coverSchema>, 'operatorToken'>;
+const coverReceipt = z.object({
+  workshop_id: z.uuid(), operator_id: z.uuid(), cell_id: z.uuid(), project_id: z.uuid(), photo_id: z.uuid(),
+}).strict();
 type NativeProjectReply = { data: unknown; error: { code?: string } | null };
 type Dependencies = { enabled: boolean; load(token: string, delegation: string, selection: NativeProjectSelection): Promise<NativeProjectReply> };
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-EM-Project-Cache': 'v1' };
 const failureMessages = {
   400: 'Selecione dados válidos da célula e do projeto.', 401: 'Identifique novamente o operador neste dispositivo.',
   403: 'Consulta indisponível para este dispositivo e operador.', 404: 'Projeto ou célula indisponível nesta oficina.',
+  409: 'A célula está em consulta. Confira o status antes de trocar a capa.',
   413: 'Os dados excedem o limite do projeto. Consulte as seções individualmente.',
   503: 'Não foi possível consultar os projetos da oficina. Os trabalhos locais foram preservados.',
 };
@@ -32,7 +38,8 @@ const envelope = z.object({ workshop_id: z.uuid(), operator_id: z.uuid(), cell_i
 const card = z.object({
   project_id: z.uuid(), allocation_id: z.uuid(), number: z.string().nullable(), name: z.string().nullable(),
   client: z.string(), equipment: z.string().nullable(), status: z.string(), deadline: z.iso.datetime({ offset: true }).nullable(),
-  front_photo_url: z.string().nullable(), updated_at: z.iso.datetime({ offset: true }), allocation_updated_at: z.iso.datetime({ offset: true }),
+  front_photo_url: z.string().nullable(), cover_photo_url: z.string().nullable().optional(),
+  updated_at: z.iso.datetime({ offset: true }), allocation_updated_at: z.iso.datetime({ offset: true }),
   approved_count: z.number().int().nonnegative(), approval_log_count: z.number().int().nonnegative(), pending_approval: z.boolean(), blocked: z.boolean(),
 }).strict();
 const page = envelope.extend({ mode: z.literal('list'), page: z.number().int(), total: z.number().int().nonnegative(), items: z.array(card).max(25) }).strict();
@@ -93,6 +100,30 @@ export async function readNativeProjectCache(request: Request, { enabled, load }
     if (data === null) return failure(404);
     const checked = checkedProjectResult(data, selection);
     return checked ? Response.json(checked, { headers }) : failure(503);
+  } catch (error) {
+    return failure(error instanceof WorkshopContextError && error.status === 401 ? 401
+      : error instanceof WorkshopContextError && error.status === 403 ? 403 : 503);
+  }
+}
+
+export async function saveNativeProjectCover(request: Request,
+  save: (token: string, delegation: string, selection: NativeProjectCover) => Promise<NativeProjectReply>) {
+  const bearer = request.headers.get('authorization')?.match(/^Bearer ([A-Za-z0-9_.-]{50,2800})$/i)?.[1];
+  if (!bearer) return failure(401);
+  const raw = await readOperationText(request, /^application\/json(?:\s*;|$)/i, 4096);
+  let input: z.infer<typeof coverSchema>;
+  try { input = coverSchema.parse(JSON.parse(raw ?? 'null')); }
+  catch { return failure(400); }
+  const { operatorToken: delegation, ...selection } = input;
+  try {
+    const { data, error } = await save(bearer, delegation, selection);
+    if (error) return failure(error.code === '28000' ? 401 : error.code === '42501' ? 403 : error.code === 'PT409' ? 409 : 503);
+    const receipt = coverReceipt.safeParse(data);
+    if (!receipt.success || receipt.data.cell_id !== selection.cellId.toLowerCase()
+      || receipt.data.project_id !== selection.projectId.toLowerCase() || receipt.data.photo_id !== selection.photoId.toLowerCase()) {
+      return failure(503);
+    }
+    return Response.json(receipt.data, { headers });
   } catch (error) {
     return failure(error instanceof WorkshopContextError && error.status === 401 ? 401
       : error instanceof WorkshopContextError && error.status === 403 ? 403 : 503);

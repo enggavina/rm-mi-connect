@@ -7,43 +7,76 @@ import { service, type OutboxRow, type Row } from '../src/core';
 import { PROJECT_PAGE_SIZE, type ProjectCardSummary } from '../src/core/project-cache';
 import { canAccessCell, cellAllocations } from '../src/domain/journey';
 import { parseProjectQr, projectQrContextCurrent, projectQrContextKey, readProjectQr, type ProjectQrContext } from '../src/domain/project-qr';
-import { cellProjectLogs, cellProjectStages, cellStatusOptions, frontProjectPhoto, indexProjectEquipment, projectClientName, projectEquipmentDescription, projectMatchesSearch, queuedProjectActions } from '../src/domain/project-actions';
+import { cellProjectLogs, cellProjectStages, cellStatusOptions, indexProjectEquipment, projectClientName, projectCoverPhoto, projectEquipmentDescription, projectMatchesSearch, queuedProjectActions } from '../src/domain/project-actions';
 import { label } from '../src/domain/forms';
 import { pageItems } from '../src/domain/pagination';
 import { useApp, useRouteFocused, useRows } from '../src/ui/state';
 import { useQueue } from '../src/ui/queue';
 import { PageControls } from '../src/ui/pagination';
 import { CellStatusAction, CellStatusTrigger } from '../src/ui/cell-status-action';
-import { MediaImage, ProjectPhotoPreview, QrScanner } from '../src/ui/media';
+import { ProjectPhotoPreview, QrScanner } from '../src/ui/media';
 import { Badge, Button, C, Card, Field, Notice, Screen, Select, s } from '../src/ui/components';
 import { useJourney } from '../src/ui/journey';
 import { ProjectOfflineControl, ProjectRefreshNotice, projectRows, projectScopeKey, useProjectPage, useProjectSection } from '../src/ui/project-cache';
 import { InViewport, useScrollViewport } from '../src/ui/viewport';
 
+const coverText = { color: C.white };
+
+function ProjectListCard({ title, client, name, equipment, uri, visible, comments, children }: {
+  title: string; client: string; name?: string | null; equipment?: string | null; uri?: string; visible: boolean;
+  comments: () => void; children: React.ReactNode;
+}) {
+  function content(openPhoto?: () => void) {
+    const text = openPhoto ? coverText : undefined;
+    return <>
+      <View style={[s.row, { justifyContent: 'space-between' }]}>
+        <Text style={[s.h2, text, { flex: 1 }]}>{title}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Comentários · ${title}`} onPress={comments}
+          style={{ minHeight: 46, minWidth: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: C.soft }}>
+          <Feather name="message-square" size={22} color={C.primary} />
+        </Pressable>
+      </View>
+      <View>
+        <Text style={[s.body, text]}>{client}</Text>
+        {!!name && <Text style={[s.muted, text]}>{name}</Text>}
+        {!!equipment && equipment !== name && <Text style={[s.body, text]}>{equipment}</Text>}
+      </View>
+      {openPhoto && <Pressable accessibilityRole="button" accessibilityLabel={`Ampliar foto do equipamento · ${title}`} onPress={openPhoto}
+        style={{ minHeight: 104, alignItems: 'flex-end', justifyContent: 'flex-end' }}>
+        <View style={{ padding: 11, borderRadius: 10, backgroundColor: 'rgba(8, 15, 25, 0.8)' }}>
+          <Feather name="maximize-2" size={20} color={C.white} />
+        </View>
+      </Pressable>}
+      {children}
+    </>;
+  }
+  return uri ? <ProjectPhotoPreview uri={uri} label={`Foto do equipamento · ${title}`} visible={visible} renderCover={content} />
+    : <Card>{content()}</Card>;
+}
+
 function ProjectCard({ allocation, project, clients, equipmentIndex, records, catalogsLoaded, stages, logs, users, queue, queueReady, visible }: { allocation: Row; project?: Row; clients: Row[]; equipmentIndex: ReadonlyMap<string, Row | null>; records: Row[]; catalogsLoaded: boolean; stages: Row[]; logs: Row[]; users: Row[]; queue: OutboxRow[]; queueReady: boolean; visible: boolean }) {
   const [history, setHistory] = useState(false);
   const photos = useRows('rm_fotos', { field: 'projeto_id', value: allocation.projeto_id }, !service.projectCacheEnabled || visible);
-  const front = frontProjectPhoto(allocation.projeto_id, photos.rows); const ownStages = cellProjectStages(allocation, stages); const ownLogs = cellProjectLogs(allocation, logs);
+  const cover = projectCoverPhoto(allocation.projeto_id, photos.rows, project?.foto_capa_id); const ownStages = cellProjectStages(allocation, stages); const ownLogs = cellProjectLogs(allocation, logs);
   const number = project?.numero || allocation.numero_projeto; const title = number ? `OS ${number}` : 'Projeto em recebimento';
   const description = project?.id === allocation.projeto_id ? projectEquipmentDescription(project, equipmentIndex) : undefined;
   const params = { celula: allocation.celula_id, projeto: allocation.projeto_id };
   const approved = ownStages.filter(stage => stage.status === 'aprovado').length;
-  return <Card>
-    <View style={[s.row, { justifyContent: 'space-between' }]}><Text style={s.h2}>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel={`Comentários · ${title}`} onPress={() => router.push({ pathname: '/comentarios', params })} style={{ minHeight: 46, minWidth: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: C.soft }}><Feather name="message-square" size={22} color={C.primary} /></Pressable></View>
-    <Text style={s.body}>{projectClientName(project, allocation, clients)}</Text><Text style={s.muted}>{project?.nome || allocation.tipo_equipamento_nome_export || allocation.escopo_abreviado}</Text>{!!description && description !== project?.nome && <Text style={s.body}>{description}</Text>}
-    {front ? <View style={{ gap: 6 }}>{service.projectCacheEnabled ? <ProjectPhotoPreview uri={front.foto_url} label={`Vista frontal · ${title}`} visible={visible} /> : <MediaImage expand uri={front.foto_url} height={190} label={`Vista frontal · ${title}`} />}<Text style={s.muted}>Toque na foto frontal para ampliar.</Text></View> : <Text style={s.muted}>{photos.loaded ? 'Foto frontal não disponível neste projeto.' : 'Carregando foto frontal…'}</Text>}
+  return <ProjectListCard title={title} client={projectClientName(project, allocation, clients)}
+    name={project?.nome || allocation.tipo_equipamento_nome_export || allocation.escopo_abreviado} equipment={description}
+    uri={cover?.foto_url} visible={visible} comments={() => router.push({ pathname: '/comentarios', params })}>
     {!!photos.error && <Notice error>{photos.error}</Notice>}
     {service.projectCacheEnabled ? <CachedStatusControl cellId={allocation.celula_id} projectId={allocation.projeto_id} allocationId={allocation.id}
       status={allocation.status} queue={queue} ready={queueReady} />
       : <CellStatusAction allocation={allocation} queue={queue} ready={queueReady} records={records} photos={photos.rows} catalogsLoaded={catalogsLoaded && photos.loaded && !photos.error} />}
     <View style={s.row}><Badge text={`${approved} ${approved === 1 ? 'etapa aprovada' : 'etapas aprovadas'}`} /><Badge text={`${ownLogs.length} ${ownLogs.length === 1 ? 'registro no histórico' : 'registros no histórico'}`} /></View>
     {!!ownLogs.length && <Button secondary title={history ? 'Recolher histórico de aprovações' : 'Consultar histórico de aprovações'} onPress={() => setHistory(!history)} />}
-    {history && ownLogs.map(log => <View key={log.id} style={{ gap: 4, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}><Text style={s.body}>{label(log.status_aprovacao)} · {users.find(user => user.id === log.aprovador_id)?.nome || 'Aprovador registrado'}</Text><Text style={s.muted}>{new Date(log.data_aprovacao || log.created_at).toLocaleString('pt-BR')}</Text></View>)}
+    {history && ownLogs.map(log => <View key={log.id} style={{ gap: 4, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}><Text style={[s.body, cover && coverText]}>{label(log.status_aprovacao)} · {users.find(user => user.id === log.aprovador_id)?.nome || 'Aprovador registrado'}</Text><Text style={[s.muted, cover && coverText]}>{new Date(log.data_aprovacao || log.created_at).toLocaleString('pt-BR')}</Text></View>)}
     {allocation.bloqueada === 'sim' && <Badge text="Execução bloqueada" alert />}
     {allocation.data_limite && <Badge text={`Prazo: ${new Date(allocation.data_limite).toLocaleDateString('pt-BR')}`} alert={Date.parse(allocation.data_limite) < Date.now() && allocation.status !== 'finalizado'} />}
     <ProjectOfflineControl cellId={allocation.celula_id} projectId={allocation.projeto_id} compact visible={visible} />
     <Button title="Abrir projeto" onPress={() => router.push({ pathname: '/projeto', params })} />
-  </Card>;
+  </ProjectListCard>;
 }
 
 function LegacyProjects() {
@@ -155,15 +188,9 @@ function CachedProjectCard({ summary, cellId, visible, queue }: { summary: Proje
   const users = projectRows(read.value, 'rm_users', read.legacy ? legacyUsers.rows : []);
   const number = summary.number; const title = number ? `OS ${number}` : 'Projeto em recebimento';
   const params = { celula: cellId, projeto: summary.project_id };
-  return <Card>
-    <View style={[s.row, { justifyContent: 'space-between' }]}><Text style={s.h2}>{title}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Comentários · ${title}`} onPress={() => router.push({ pathname: '/comentarios', params })}
-        style={{ minHeight: 46, minWidth: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: C.soft }}><Feather name="message-square" size={22} color={C.primary} /></Pressable>
-    </View>
-    <Text style={s.body}>{summary.client || 'Cliente não informado'}</Text>
-    {!!summary.name && <Text style={s.muted}>{summary.name}</Text>}
-    {!!summary.equipment && summary.equipment !== summary.name && <Text style={s.body}>{summary.equipment}</Text>}
-    {!!summary.front_photo_url && <ProjectPhotoPreview uri={summary.front_photo_url} label={`Vista frontal · ${title}`} visible={visible} />}
+  const cover = (summary.cover_photo_url === undefined ? summary.front_photo_url : summary.cover_photo_url) || undefined;
+  return <ProjectListCard title={title} client={summary.client || 'Cliente não informado'} name={summary.name}
+    equipment={summary.equipment} uri={cover} visible={visible} comments={() => router.push({ pathname: '/comentarios', params })}>
     <CachedStatusControl cellId={cellId} projectId={summary.project_id} allocationId={summary.allocation_id} status={summary.status ?? undefined} queue={queue.rows} ready={queue.ready} />
     <View style={s.row}><Badge text={`${summary.approved_count} ${summary.approved_count === 1 ? 'etapa aprovada' : 'etapas aprovadas'}`} />
       <Badge text={`${summary.approval_log_count} ${summary.approval_log_count === 1 ? 'registro no histórico' : 'registros no histórico'}`} />
@@ -176,13 +203,13 @@ function CachedProjectCard({ summary, cellId, visible, queue }: { summary: Proje
       <ProjectRefreshNotice error={read.error} cached={!!read.value} retry={read.retry} />
       {!read.loading && !read.error && !logs.length && <Notice>{read.value || read.legacy ? 'Nenhum registro encontrado.' : 'Conecte-se para carregar o histórico deste projeto.'}</Notice>}
       {logs.map(log => <View key={log.id} style={{ gap: 4, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}>
-        <Text style={s.body}>{label(log.status_aprovacao)} · {users.find(user => user.id === log.aprovador_id)?.nome || 'Aprovador registrado'}</Text>
-        <Text style={s.muted}>{new Date(log.data_aprovacao || log.created_at).toLocaleString('pt-BR')}</Text>
+        <Text style={[s.body, cover && coverText]}>{label(log.status_aprovacao)} · {users.find(user => user.id === log.aprovador_id)?.nome || 'Aprovador registrado'}</Text>
+        <Text style={[s.muted, cover && coverText]}>{new Date(log.data_aprovacao || log.created_at).toLocaleString('pt-BR')}</Text>
       </View>)}
     </>}
     <ProjectOfflineControl cellId={cellId} projectId={summary.project_id} compact visible={visible} />
     <Button title="Abrir projeto" onPress={() => router.push({ pathname: '/projeto', params })} />
-  </Card>;
+  </ProjectListCard>;
 }
 
 function CachedProjects() {

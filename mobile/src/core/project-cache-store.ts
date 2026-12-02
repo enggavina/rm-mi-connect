@@ -1,5 +1,6 @@
 import { PROJECT_PAGE_SIZE, projectPageKey, sectionFromOffline, type ProjectCardSummary, type ProjectPage,
   type ProjectPageQuery, type ProjectSection, type ProjectSnapshot } from './project-cache';
+import { projectCoverPhoto } from '../domain/project-actions';
 
 export const PROJECT_CACHE_DDL = `
 CREATE TABLE IF NOT EXISTS local_project_cache_pages (
@@ -138,10 +139,13 @@ function summaryFromSnapshot(snapshot: ProjectSnapshot): ProjectCardSummary | nu
   const client = snapshot.tables.rm_clientes?.find(row => row.id === project.cliente_id);
   const equipment = snapshot.tables.rm_equipamentos?.find(row => row.id === project.equipamento_id);
   const approvals = snapshot.tables.rm_aprovacoes_etapas ?? [];
+  const photos = snapshot.tables.rm_fotos;
+  const cover = photos && projectCoverPhoto(project.id, photos, project.foto_capa_id);
   return { project_id: project.id, allocation_id: allocation.id, allocation_updated_at: allocation.updated_at, updated_at: project.updated_at,
     number: project.numero ?? allocation.numero_projeto ?? null, name: project.nome ?? null, client: client?.nome ?? project.cliente_nome_exportacao ?? null,
     equipment: project.descricao_equipamento ?? equipment?.descricao ?? allocation.tipo_equipamento_nome_export ?? null,
     status: allocation.status ?? null, deadline: allocation.data_limite ?? null, front_photo_url: null, blocked: allocation.bloqueada === 'sim',
+    cover_photo_url: photos ? cover?.foto_url ?? null : undefined,
     approved_count: approvals.filter(row => row.status === 'aprovado').length, approval_log_count: snapshot.tables.rm_logs_aprovacao?.length ?? 0,
     pending_approval: approvals.some(row => row.status == null || row.status === 'nulo') };
 }
@@ -173,7 +177,8 @@ export async function loadProjectPage(db: ProjectCacheSql, scope: ProjectCacheSc
     if (!next || denied.has(next.project_id)) continue;
     const existing = byProject.get(next.project_id);
     if (!existing || stored.saved_at > existing.savedAt) byProject.set(next.project_id, {
-      item: { ...next, front_photo_url: existing?.item.front_photo_url ?? null, front_thumbnail_url: existing?.item.front_thumbnail_url }, savedAt: stored.saved_at,
+      item: { ...next, front_photo_url: existing?.item.front_photo_url ?? null, front_thumbnail_url: existing?.item.front_thumbnail_url,
+        cover_photo_url: next.cover_photo_url === undefined ? existing?.item.cover_photo_url : next.cover_photo_url }, savedAt: stored.saved_at,
     });
   }
   if (!cellName) return null;

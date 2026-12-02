@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readNativeProjectCache, type NativeProjectSelection } from '../src/server/operation/project-cache';
+import { readNativeProjectCache, saveNativeProjectCover, type NativeProjectSelection } from '../src/server/operation/project-cache';
 import { browserProjectCode, browserProjectFilters, operationCellCatalogPage } from '../src/server/operation/browser-catalog';
 import { WorkshopContextError } from '../src/server/web/workshop-context';
 import { resolveWorkshopArchive, resolveWorkshopMedia } from '../src/server/web/workshop-media';
@@ -84,6 +84,24 @@ test('untrusted selectors or disabled capability do not reach the authorization 
   const anonymous = request({ ...base, mode: 'list' }, { token: '' });
   assert.equal((await anonymous.response).status, 401);
   assert.equal(anonymous.calls.length, 0);
+});
+
+test('cover changes accept only project and photo identities and reject divergent receipts', async () => {
+  const photo = id(9);
+  const input = { operatorToken, cellId: cell, projectId: project, photoId: photo };
+  const receipt = { workshop_id: office, operator_id: operator, cell_id: cell, project_id: project, photo_id: photo };
+  const call = (body: object, bearer = token, data = receipt) => saveNativeProjectCover(new Request('https://workshop.example/api/mobile/projetos/capa', {
+    method: 'POST', headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }), async (jwt, delegation, selection) => {
+    assert.equal(jwt, token);
+    assert.equal(delegation, operatorToken);
+    assert.deepEqual(selection, { cellId: cell, projectId: project, photoId: photo });
+    return { data, error: null };
+  });
+  assert.equal((await call(input, '')).status, 401);
+  assert.equal((await call({ ...input, photoUrl: 'https://example.test/photo.jpg' })).status, 400);
+  assert.equal((await call(input, token, { ...receipt, project_id: id(10) })).status, 503);
+  assert.deepEqual(await (await call(input)).json(), receipt);
 });
 
 test('snapshot variants preserve an authoritative empty table and reject incomplete or mismatched responses', async () => {

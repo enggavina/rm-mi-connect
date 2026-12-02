@@ -143,6 +143,75 @@ $verify$;
 
 select 'PASS: scoped Android summaries, section hydration and offline project snapshots' result;
 
+create function pg_temp.mc_cover(office int,cell int,project int,photo int) returns jsonb language plpgsql as $$
+declare result jsonb;
+begin
+ set local role service_role;
+ result:=public.rm_set_mobile_project_photo_cover_v1(pg_temp.mc_id(10+office),pg_temp.mc_id(20+office),
+  repeat(office::text,64),pg_temp.mc_context(office),pg_temp.mc_id(cell),pg_temp.mc_id(project),pg_temp.mc_id(photo));
+ reset role;return result;
+exception when others then reset role;raise;
+end$$;
+
+do $covers$
+declare receipt jsonb; detail jsonb; card jsonb;
+begin
+ perform pg_temp.mc_check(not has_function_privilege('authenticated',
+  'public.rm_set_mobile_project_photo_cover_v1(uuid,uuid,text,jsonb,uuid,uuid,uuid)','execute')
+  and not has_table_privilege('service_role','rm_private.project_photo_covers','update'),'cover writes require the validated RPC');
+ card:=pg_temp.mc_read(1,'list_cover',101,301,1)->'items'->0;
+ perform pg_temp.mc_check(card->>'cover_photo_url'='https://example.invalid/photo.jpg'
+  and not (pg_temp.mc_read(1,'list',101,301,1)->'items'->0?'cover_photo_url'),'frontal default and older client compatibility');
+ detail:=pg_temp.mc_read(1,'gallery',101,301);
+ perform pg_temp.mc_check(detail->'tables'->'rm_projetos'->0->'foto_capa_id'='null'::jsonb,'gallery exposes the unset cover');
+ receipt:=pg_temp.mc_cover(1,101,301,803);
+ perform pg_temp.mc_check(receipt->>'photo_id'=pg_temp.mc_id(803)::text and receipt=pg_temp.mc_cover(1,101,301,803),
+  'selecting a registered photo from the project is safe to retry');
+ card:=pg_temp.mc_read(1,'list_cover',101,301,1)->'items'->0;
+ perform pg_temp.mc_check(card->>'cover_photo_url'='https://example.invalid/shared.jpg' and card->>'front_photo_url'='https://example.invalid/photo.jpg',
+  'explicit cover wins while the frontal reference stays intact');
+ perform pg_temp.mc_check(pg_temp.mc_read(1,'gallery',101,301,null,null,null,detail->>'revision')->'tables'->'rm_projetos'->0->>'foto_capa_id'=pg_temp.mc_id(803)::text
+  and pg_temp.mc_read(1,'offline',101,301)->'tables'->'rm_projetos'->0->>'foto_capa_id'=pg_temp.mc_id(803)::text,
+  'the cover changes the gallery revision and is available in offline packaging');
+ begin
+  perform pg_temp.mc_cover(2,102,301,803);
+  raise exception 'Another workshop updated the cover';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+  perform pg_temp.mc_cover(1,103,301,803);
+  raise exception 'A cell without operator access updated the cover';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+  perform pg_temp.mc_cover(1,101,303,803);
+  raise exception 'A photo from another project was selected';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+  perform pg_temp.mc_cover(1,101,301,801);
+  raise exception 'An unfilled photo slot was selected';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+  update public.rm_celulas_projeto set status='finalizado' where id=pg_temp.mc_id(401);
+  perform pg_temp.mc_cover(1,101,301,802);
+  raise exception 'A finalized cell accepted a cover change';
+ exception when sqlstate 'PT409' then null;
+ end;
+ begin
+  update public.rm_fotos set foto_url='http://example.invalid/obsolete.jpg' where id=pg_temp.mc_id(803);
+  perform pg_temp.mc_check(pg_temp.mc_read(1,'list_cover',101,301,1)->'items'->0->>'cover_photo_url'='https://example.invalid/photo.jpg',
+   'obsolete cover falls back to a frontal photo');
+  perform pg_temp.mc_check(pg_temp.mc_read(1,'gallery',101,301)->'tables'->'rm_projetos'->0->'foto_capa_id'='null'::jsonb,
+   'obsolete selection is unavailable in the gallery');
+  raise exception 'Rollback the test change' using errcode='P0002';
+ exception when sqlstate 'P0002' then null;
+ end;
+end
+$covers$;
+select 'PASS: selected project covers, frontal fallback, obsolete covers and access checks' result;
+
 insert into auth.users(id) values(pg_temp.mc_id(19));
 insert into public.rm_users(id,auth_user_id,nome,perfil)
  values(pg_temp.mc_id(39),pg_temp.mc_id(19),'Gestão local','administrador');

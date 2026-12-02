@@ -54,6 +54,13 @@ export function frontProjectPhoto(projectId: string, photos: Row[]): Row | undef
     .sort((a, b) => Number(b.tipo_recebimento === 'frente') - Number(a.tipo_recebimento === 'frente') || (a.numero ?? 0) - (b.numero ?? 0) || a.id.localeCompare(b.id))[0];
 }
 
+export function projectCoverPhoto(projectId: string, photos: Row[], coverId?: string): Row | undefined {
+  const available = photos.filter(photo => photo.projeto_id === projectId && !photo.lixeira
+    && typeof photo.foto_url === 'string' && !!photo.foto_url.trim());
+  return available.find(photo => photo.id === coverId) ?? frontProjectPhoto(projectId, available)
+    ?? available.sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0) || a.id.localeCompare(b.id))[0];
+}
+
 export function cellProjectStages(allocation: Row, stages: readonly Row[]): Row[] {
   // Older offline catalogs lack ativo; only an explicit retirement hides a stage.
   return stages.filter(stage => stage.ativo !== false && stage.projeto_id === allocation.projeto_id && stage.celula_origem_id === allocation.celula_id && (!stage.celula_projeto_id || stage.celula_projeto_id === allocation.id));

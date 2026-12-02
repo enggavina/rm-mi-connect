@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import test from 'node:test';
-import { fetchProjectPage, fetchProjectSnapshot, tablesInSection, type ProjectPage, type ProjectSection, type ProjectSnapshot } from '../src/core/project-cache';
+import { fetchProjectPage, fetchProjectSnapshot, saveProjectCover, tablesInSection, type ProjectPage, type ProjectSection, type ProjectSnapshot } from '../src/core/project-cache';
 import { PROJECT_CACHE_DDL, cellIsDenied, denyCell, denyProject, loadProjectPage, loadStoredSection, projectIsPinned, pruneProjectCache, setProjectPin,
   storeProjectPage, storeSection, unpreparedPins, type ProjectCacheSql } from '../src/core/project-cache-store';
 
@@ -33,13 +33,27 @@ test('project cards remain a separate paged projection and the exact QR never ac
   const result = await fetchProjectPage(session, { ...query, search: '  motor  ', status: 'em_dia' }, async (url, init) => {
     assert.match(String(url), /\/api\/mobile\/projetos$/);
     assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer device-token');
-    assert.deepEqual(JSON.parse(String(init?.body)), { ...query, search: 'motor', status: 'em_dia', mode: 'list', operatorToken: 'operator-token' });
+    assert.deepEqual(JSON.parse(String(init?.body)), { ...query, search: 'motor', status: 'em_dia', mode: 'list', includeCover: true, operatorToken: 'operator-token' });
     return json(list);
   });
   assert.deepEqual(result, list);
   await assert.rejects(fetchProjectPage(session, { ...query, projectId: project }, async () => json({ ...list,
     items: [{ ...summary, project_id: id(18) }] })), { status: 503 });
   await assert.rejects(fetchProjectPage(session, query, async () => json({ ...list, workshop_id: id(19) })), { status: 503 });
+});
+
+test('a saved cover requires the matching workshop, operator, cell, project and photo receipt', async () => {
+  const photo = id(30);
+  const receipt = { ...identity, project_id: project, photo_id: photo };
+  await saveProjectCover(session, cell, project, photo, async (url, init) => {
+    assert.match(String(url), /\/api\/mobile\/projetos\/capa$/);
+    assert.deepEqual(JSON.parse(String(init?.body)), { cellId: cell, projectId: project, photoId: photo, operatorToken: 'operator-token' });
+    return json(receipt);
+  });
+  for (const key of ['workshop_id', 'operator_id', 'cell_id', 'project_id', 'photo_id'] as const) {
+    await assert.rejects(saveProjectCover(session, cell, project, photo, async () => json({ ...receipt, [key]: id(39) })), { status: 503 });
+  }
+  await assert.rejects(saveProjectCover(session, cell, project, photo, async () => json({}, 409)), { status: 409 });
 });
 
 test('a section version is reusable only after a full authorized snapshot and explicit matching revision', async () => {
@@ -80,7 +94,16 @@ test('scoped snapshots are atomic, pins survive partial downloads, and stale res
     await storeProjectPage(db, scope, query, list, 2);
     assert.deepEqual((await unpreparedPins(db, scope)).map(row => ({ ...row })), [{ cell, project }]);
     assert.equal(await loadStoredSection(db, scope, cell, project, 'forms'), null);
-    await storeSection(db, scope, snapshot('offline'), 3);
+    const offline = snapshot('offline');
+    const photo = id(30);
+    const coverUrl = 'https://example.invalid/cover.jpg';
+    offline.tables.rm_projetos![0].foto_capa_id = photo;
+    offline.tables.rm_fotos = [
+      { id: id(29), projeto_id: project, tipo_recebimento: 'frente', foto_url: 'https://example.invalid/front.jpg' },
+      { id: photo, projeto_id: project, foto_url: coverUrl },
+    ];
+    await storeSection(db, scope, offline, 3);
+    assert.equal((await loadProjectPage(db, scope, query, true))?.items[0].cover_photo_url, coverUrl);
     assert.deepEqual(await unpreparedPins(db, scope), []);
     const forms = await loadStoredSection(db, scope, cell, project, 'forms');
     assert.equal(forms?.snapshot.mode, 'forms');

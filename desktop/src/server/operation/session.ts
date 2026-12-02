@@ -10,7 +10,7 @@ import { storeImmutableDocument } from '../web/project-dossier-storage';
 import { confirmsMutationResult, confirmsReceivingResult, OPERATION_COOKIE, type OperationSelection } from './policy';
 import { createOperationService } from './service';
 import { nativeMediaReceipt, type NativeMediaUpload } from './media-upload-policy';
-import { checkedProjectResult, type NativeProjectSelection, type OperationProjectPage } from './project-cache';
+import { checkedProjectResult, type NativeProjectCover, type NativeProjectSelection, type OperationProjectPage } from './project-cache';
 import { operationCellCatalogPage, type OperationCell } from './browser-catalog';
 import { approvalsTimeline, commentTarget, commentTimeline, confirmedComment, issueCommentProof, matchesCommentProof,
   type CommentSubmission } from './project-activity';
@@ -746,9 +746,22 @@ export async function loadNativeProjectCache(token: string, operatorToken: strin
   return readOperationProjects(scope, selection);
 }
 
+export async function setNativeProjectCover(token: string, operatorToken: string, selection: NativeProjectCover) {
+  const scope = await operationService.authorizeNativeOperation(token, operatorToken);
+  const { data, error } = await operationClient(true).rpc('rm_set_mobile_project_photo_cover_v1', {
+    ...scope, p_cell_id: selection.cellId, p_project_id: selection.projectId, p_photo_id: selection.photoId,
+  });
+  if (error) return { data: null, error };
+  const { workshop, principals } = scope.p_workshop_context;
+  const operator = principals.find(principal => principal.kind === 'operator');
+  return operator && data?.workshop_id === workshop.id && data.operator_id === operator.subject
+    ? { data, error: null } : { data: null, error: { code: 'PT503' } };
+}
+
 async function readOperationProjects(scope: OperationScope, selection: NativeProjectSelection) {
   const { data, error } = await operationClient(true).rpc('rm_mobile_workshop_project_cache_v1', {
-    ...scope, p_mode: selection.mode, p_cell_id: selection.cellId, p_project_id: selection.projectId ?? null,
+    ...scope, p_mode: selection.mode === 'list' && selection.includeCover ? 'list_cover' : selection.mode,
+    p_cell_id: selection.cellId, p_project_id: selection.projectId ?? null,
     p_page: selection.mode === 'list' ? selection.page ?? 1 : null,
     p_search: selection.search ?? null, p_status: selection.status ?? null, p_revision: selection.revision ?? null,
   });
