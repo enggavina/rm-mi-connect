@@ -4,12 +4,14 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { reportCategories, type ReportBinding, type ReportSources, type ReportTemplateDetail } from '@/server/reports/authoring';
 import { WordSourceEditor } from './word-source-editor';
+import { WordFormOccurrences, type WordFormSource, type WordOccurrence } from './word-form-occurrences';
 
 type Link = { field: string; cell?: { row: number; column: number }; column?: number;
   as?: 'text' | 'number' | 'image'; width_mm?: number; first_line?: boolean };
 type Mapping = Record<string, Link | null>;
 type Draft = { revision: number; source_version: number; spec: { file: string; fields: string[]; mapping: Mapping } };
-type Preview = { status: 'previa'; geracao: string; docx: string; pdf: string };
+type Preview = { status: 'previa'; geracao: string; docx: string; pdf: string; previa_pdf: string };
+type PreviewSources = { fontes_formularios: WordFormSource[]; occurrences: WordOccurrence[] };
 type Proposal = { vinculos_sugeridos: Mapping; tags: { tag: string; status: string; motivo?: string }[] };
 const endpoint = '/api/reports/templates/word';
 
@@ -87,6 +89,8 @@ export function WordTemplateEditor({ model, sources }: { model: ReportTemplateDe
   const [types, setTypes] = useState<string[]>([]);
   const [os, setOs] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [previewSources, setPreviewSources] = useState<PreviewSources | null>(null);
+  const [chosen, setChosen] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<{ field: string; label: string; message: string }[]>([]);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
@@ -95,12 +99,18 @@ export function WordTemplateEditor({ model, sources }: { model: ReportTemplateDe
   const complete = !!draft && draft.spec.fields.every(tag => Object.hasOwn(draft.spec.mapping, tag))
     && Object.values(draft.spec.mapping).some(Boolean);
 
+  function resetPreview() {
+    setPreviewSources(null);
+    setChosen({});
+    setPreview(null);
+    setPending([]);
+  }
+
   function loadDraft(result: Draft | null) {
     setDraft(result);
     setLinks({});
     setProposal([]);
-    setPreview(null);
-    setPending([]);
+    resetPreview();
   }
 
   useEffect(() => {
@@ -157,6 +167,7 @@ export function WordTemplateEditor({ model, sources }: { model: ReportTemplateDe
   function selectedLink(tag: string) {
     return Object.hasOwn(links, tag) ? links[tag] : draft?.spec.mapping[tag];
   }
+  const canPreview = !busy && complete && !Object.keys(links).length && !!os.trim() && !!types.length;
 
   return <section className="panel" aria-labelledby="word-draft-title">
     <div className="panel-header"><h2 id="word-draft-title">Modelo Word</h2></div>
@@ -243,20 +254,32 @@ export function WordTemplateEditor({ model, sources }: { model: ReportTemplateDe
         <h3>Prévia e publicação</h3>
         <div className="field"><label htmlFor="word-preview-os">Número da OS para prévia</label>
           <input id="word-preview-os" value={os} maxLength={80} disabled={!!busy}
-            onChange={event => { setOs(event.target.value); setPreview(null); setPending([]); }} /></div>
+            onChange={event => { setOs(event.target.value); resetPreview(); }} /></div>
         <fieldset><legend>Tipos de equipamento</legend>
           {sources.types.map(type => <label key={type.id}>
             <input type="checkbox" checked={types.includes(type.id)} disabled={!!busy} onChange={event => {
               setTypes(previous => event.target.checked ? [...previous, type.id] : previous.filter(id => id !== type.id));
-              setPreview(null);
+              resetPreview();
             }} /> {type.name}
           </label>)}
           {!sources.types.length && <p>Nenhum tipo de equipamento disponível nesta oficina.</p>}
         </fieldset>
-        <button type="button" className="button secondary" disabled={!!busy || !complete || !!Object.keys(links).length || !os.trim() || !types.length}
+        <button type="button" className="button secondary" disabled={!canPreview}
+          onClick={() => void run('preview_sources', async () => {
+            const result = await send<PreviewSources>({ operation: 'preview_sources', model: model.id, revision: draft.revision, os, types });
+            setPreviewSources(result);
+            if (!result.fontes_formularios.length) setStatus('Este modelo não usa fontes de formulário.');
+          })}>{busy === 'preview_sources' ? 'Consultando envios…' : 'Consultar envios da OS'}</button>
+        {previewSources && <WordFormOccurrences sources={previewSources.fontes_formularios} occurrences={previewSources.occurrences}
+          chosen={chosen} disabled={!!busy} onChange={(key, id) => {
+            setChosen(previous => ({ ...previous, [key]: id }));
+            setPreview(null); setPending([]);
+          }} />}
+        <button type="button" className="button secondary" disabled={!canPreview}
           onClick={() => void run('preview', async () => {
+            const records = Object.values(chosen).filter(Boolean);
             const result = await send<Preview | { status: 'pendente'; pendencias: typeof pending }>({
-              operation: 'preview', model: model.id, revision: draft.revision, os, types,
+              operation: 'preview', model: model.id, revision: draft.revision, os, types, ...(records.length ? { records } : {}),
             });
             setPreview(result.status === 'previa' ? result : null);
             setPending(result.status === 'pendente' ? result.pendencias : []);
@@ -264,8 +287,9 @@ export function WordTemplateEditor({ model, sources }: { model: ReportTemplateDe
         {!!pending.length && <ul>{pending.map((item, index) => <li key={`${item.field}:${index}`}>{item.label} · {item.message}</li>)}</ul>}
         {preview && <>
           <p><a className="text-link" href={preview.docx}>Baixar prévia Word</a>{' · '}
-            <a className="text-link" href={preview.pdf} target="_blank" rel="noreferrer">Abrir prévia PDF</a></p>
-          <iframe title="Prévia PDF do rascunho Word" src={preview.pdf} width="100%" height={560} />
+            <a className="text-link" href={preview.pdf}>Baixar PDF</a>{' · '}
+            <a className="text-link" href={preview.previa_pdf} target="_blank" rel="noreferrer">Abrir prévia PDF</a></p>
+          <iframe title="Prévia PDF do rascunho Word" src={preview.previa_pdf} width="100%" height={560} />
           <button type="button" className="button" disabled={!!busy || !types.length} onClick={() => void run('publish', async () => {
             const result = await send<{ word: { version: number } }>({
               operation: 'publish', model: model.id, revision: draft.revision, generation: preview.geracao, types, confirm: true,

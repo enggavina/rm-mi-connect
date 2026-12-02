@@ -1,20 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { WordFormOccurrences, wordFormKey, type WordFieldCount, type WordFormCount, type WordFormSource, type WordOccurrence } from './word-form-occurrences';
 
 type Model = { template_id: string; title: string; version: number; source_version: number; current_source: boolean };
-type Occurrence = { id: string; cell_id: string; form_id: string; form_title: string | null; cell_name: string | null;
-  status: string | null; submitted_at: string | null };
-type Count = { obrigatorios: number; validados: number; percentual: number | null };
-type Source = { celula: string; formulario: string; nome_celula: string | null; nome_formulario: string | null; ocorrencia: string | null };
 type Pending = { field: string; label: string; message: string; revisar_em?: string; total_itens?: number;
   itens?: { questionIds?: string[]; legacyTags?: string[]; row?: number; column?: number; calculation?: string }[] };
-type Readiness = { status: string; motivo?: string; cobertura?: { total: Count; formularios: Count };
-  fontes_formularios?: Source[]; pendencias?: Pending[] };
-type Artifacts = { status: 'gerado'; geracao: string; docx: string; pdf: string };
+type Readiness = { status: string; motivo?: string; cobertura?: { total: WordFieldCount; formularios: WordFieldCount; por_formulario?: WordFormCount[] };
+  fontes_formularios?: WordFormSource[]; pendencias?: Pending[] };
+type Artifacts = { status: 'gerado'; geracao: string; docx: string; pdf: string; previa_pdf: string };
 const pageSize = 3;
-const cellForm = (cell: string, form: string) => `${cell}/${form}`;
-const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 
 async function getJson<T>(endpoint: string, signal: AbortSignal, body?: object): Promise<T> {
   const response = await fetch(endpoint, { signal, cache: 'no-store', ...(body ? {
@@ -25,12 +20,12 @@ async function getJson<T>(endpoint: string, signal: AbortSignal, body?: object):
   return data as T;
 }
 
-function countLabel(count: Count) {
+function countLabel(count: WordFieldCount) {
   return count.obrigatorios ? `${count.validados} de ${count.obrigatorios} campos validados` : 'Sem campos obrigatórios';
 }
 
 function WordModel({ model, endpoint, occurrences, recordId, canIssue, onIssued }: {
-  model: Model; endpoint: string; occurrences: Occurrence[]; recordId?: string; canIssue: boolean; onIssued: () => void;
+  model: Model; endpoint: string; occurrences: WordOccurrence[]; recordId?: string; canIssue: boolean; onIssued: () => void;
 }) {
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [detail, setDetail] = useState<{ criteria: string; result: Readiness } | null>(null);
@@ -41,7 +36,7 @@ function WordModel({ model, endpoint, occurrences, recordId, canIssue, onIssued 
   const [issued, setIssued] = useState<{ revisao: number; pdf: string } | null>(null);
   const active = useRef<AbortController | null>(null);
   const selectedRecord = occurrences.find(item => item.id === recordId);
-  const selectedGroup = selectedRecord && cellForm(selectedRecord.cell_id, selectedRecord.form_id);
+  const selectedGroup = selectedRecord && wordFormKey(selectedRecord.cell_id, selectedRecord.form_id);
   const chosen = { ...(selectedGroup && recordId ? { [selectedGroup]: recordId } : {}), ...overrides };
   const ids = Object.values(chosen).filter(Boolean).sort();
   const criteria = JSON.stringify({ model: model.template_id, version: model.version,
@@ -100,30 +95,18 @@ function WordModel({ model, endpoint, occurrences, recordId, canIssue, onIssued 
           {current.cobertura.total.percentual !== null && <progress aria-label="Campos Word obrigatórios validados"
             max={100} value={current.cobertura.total.percentual} />}
           <p><strong>{current.cobertura.total.percentual === null ? countLabel(current.cobertura.total)
-            : `${current.cobertura.total.percentual}% pronto · ${countLabel(current.cobertura.total)}`}</strong></p>
+            : available || current.cobertura.total.percentual < 100
+              ? `${current.cobertura.total.percentual}% pronto · ${countLabel(current.cobertura.total)}`
+              : `${countLabel(current.cobertura.total)} · Emissão pendente`}</strong></p>
           {current.cobertura.formularios.obrigatorios > 0 && <p>Formulários · {countLabel(current.cobertura.formularios)}</p>}
         </div>}
         {current?.motivo && <p className="notice">{current.motivo}</p>}
         {current?.status === 'word_indisponivel' && <p className="notice">Arquivo Word indisponível no catálogo.</p>}
-        {!!detail?.result.fontes_formularios?.length && <details>
-          <summary>Envios de formulário utilizados</summary>
-          {detail.result.fontes_formularios.map(source => {
-            const key = cellForm(source.celula, source.formulario);
-            const options = occurrences.filter(item => item.cell_id === source.celula && item.form_id === source.formulario);
-            return <label className="field" key={key}>
-              <span>{[source.nome_celula, source.nome_formulario].filter(Boolean).join(' · ') || 'Formulário'}</span>
-              <select value={chosen[key] ?? ''} disabled={!!busy || !options.length} onChange={event => {
-                setOverrides(previous => ({ ...previous, [key]: event.target.value }));
-                setArtifacts(null); setIssued(null);
-              }}>
-                <option value="">{source.ocorrencia ? 'Seleção automática do EM' : 'Sem envio preenchido'}</option>
-                {options.map(item => <option value={item.id} key={item.id}>{item.submitted_at ? date.format(new Date(item.submitted_at)) : item.id.slice(0, 8)}
-                  {item.status ? ` · ${item.status.replaceAll('_', ' ')}` : ''}</option>)}
-              </select>
-              {source.ocorrencia && options.some(item => item.id === source.ocorrencia) && <a className="text-link" href={`/formularios/${source.ocorrencia}`}>Abrir envio utilizado</a>}
-            </label>;
-          })}
-        </details>}
+        <WordFormOccurrences sources={detail?.result.fontes_formularios ?? []} occurrences={occurrences} chosen={chosen}
+          counts={current?.cobertura?.por_formulario} disabled={!!busy} onChange={(key, id) => {
+            setOverrides(previous => ({ ...previous, [key]: id }));
+            setArtifacts(null); setIssued(null);
+          }} />
         {!!current?.pendencias?.length && <div aria-live="polite">
           <h4>Pendências</h4>
           <ul>{current.pendencias.map(({ field, label, message, revisar_em, itens, total_itens }, index) => <li key={`${field}:${index}`}>
@@ -144,8 +127,9 @@ function WordModel({ model, endpoint, occurrences, recordId, canIssue, onIssued 
         {artifacts && <div>
           <h4>Prévia do Word publicado</h4>
           <p><a className="text-link" href={artifacts.docx}>Baixar Word editável</a>{' · '}
-            <a className="text-link" href={artifacts.pdf} target="_blank" rel="noreferrer">Abrir PDF</a></p>
-          <iframe title={`Prévia de ${model.title} · Word v${model.version}`} src={artifacts.pdf} width="100%" height={560} />
+            <a className="text-link" href={artifacts.pdf}>Baixar PDF</a>{' · '}
+            <a className="text-link" href={artifacts.previa_pdf} target="_blank" rel="noreferrer">Abrir PDF</a></p>
+          <iframe title={`Prévia de ${model.title} · Word v${model.version}`} src={artifacts.previa_pdf} width="100%" height={560} />
           {canIssue && !issued && <button type="button" className="button" disabled={!!busy}
             onClick={() => void run('issue')}>{busy === 'issue' ? 'Emitindo…' : 'Emitir PDF no dossiê'}</button>}
         </div>}
@@ -161,13 +145,13 @@ export function ProjectWordReports({ projectId, recordId, canIssue, onIssued }: 
 }) {
   const endpoint = `/api/reports/projects/${projectId}/word`;
   const catalogUrl = recordId ? `${endpoint}?${new URLSearchParams({ registro: recordId })}` : endpoint;
-  const [catalog, setCatalog] = useState<{ word: Model[]; occurrences: Occurrence[] } | null>(null);
+  const [catalog, setCatalog] = useState<{ word: Model[]; occurrences: WordOccurrence[] } | null>(null);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [page, setPage] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    void getJson<{ word: Model[]; occurrences: Occurrence[] }>(catalogUrl, controller.signal)
+    void getJson<{ word: Model[]; occurrences: WordOccurrence[] }>(catalogUrl, controller.signal)
       .then(data => { if (!controller.signal.aborted) { setCatalog(data); setError(''); } })
       .catch((error: Error) => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();

@@ -93,6 +93,7 @@ const command = z.discriminatedUnion('action', [
     spec, content: base64.optional() }).strict(),
   z.object({ action: z.literal('publish'), ...model, revision, preview: proof,
     types: wordEquipmentTypes }).strict(),
+  z.object({ action: z.literal('draft_sources'), ...project, ...model, revision, types: wordEquipmentTypes }).strict(),
   z.object({ action: z.literal('preview'), ...wordSelection, revision, types: wordEquipmentTypes.optional() }).strict().refine(oneSelection),
   z.object({ action: z.literal('generate'), ...wordSelection, version }).strict().refine(oneSelection),
   z.object({ action: z.literal('download_word'), ...word }).strict(),
@@ -254,9 +255,20 @@ async function downloadWord(item: z.infer<typeof catalogEntry>) {
 }
 
 function ensureMapping(item: z.infer<typeof spec>, source: z.infer<typeof reportAuthoringSchema>) {
-  const fields = new Set(source.bindings.map(binding => binding.field));
-  if (Object.values(item.mapping).some(link => link && !fields.has(link.field))) {
-    throw new ReportCatalogError(400, 'O mapeamento aponta para um campo sem vínculo na versão EM selecionada.');
+  const fields = new Map(source.bindings.map(binding => [binding.field, binding]));
+  const tables = new Map(source.definition.layout.schemas.flat().filter(block => block.type === 'table').map(block => [block.name, block]));
+  for (const [tag, link] of Object.entries(item.mapping)) {
+    if (!link) continue;
+    const binding = fields.get(link.field);
+    if (!binding) throw new ReportCatalogError(400, `A tag ${tag} aponta para um campo sem vínculo na versão das fontes.`);
+    const columnIndex = link.cell?.column ?? link.column;
+    if (columnIndex === undefined) continue;
+    const table = tables.get(link.field);
+    const rowCount = binding.kind === 'measurements' ? binding.formRows?.length ?? binding.checklistRows?.length : undefined;
+    if (!Array.isArray(table?.head) || columnIndex >= table.head.length
+      || (link.cell && rowCount !== undefined && link.cell.row >= rowCount)) {
+      throw new ReportCatalogError(400, `A tag ${tag} aponta para uma linha ou coluna fora da tabela vinculada.`);
+    }
   }
 }
 
@@ -493,10 +505,15 @@ export async function reportMcpCommand(session: Session, raw: unknown, signal: A
       return { draft: draftEntry.parse(await catalog(session, 'save', { model: input.model, revision: input.revision,
         source_version: input.source_version, spec: input.spec })) };
     }
+    case 'draft_sources':
     case 'preview': {
       const draft = await readDraft(session, input.model, input.revision);
       if (!draft) throw new ReportCatalogError(404, 'Rascunho Word indisponível.');
       const snapshot = await wordSnapshot(session, input, draft, signal, input.types && { revision: input.revision, types: input.types });
+      if (input.action === 'draft_sources') {
+        return { fontes_formularios: snapshot.source.formSources,
+          occurrences: await getSubmittedReportOccurrences(access, input.project, session.context.workshop.id) };
+      }
       const preview = snapshot.pending.length ? null : sealSso({ ...scopeFor(session, 60 * 60_000), purpose: 'preview',
         model: input.model, revision: draft.revision, spec_hash: sha256(JSON.stringify(draft.spec)), types: input.types }, 'reports-mcp');
       return { spec: draft.spec, values: snapshot.values, pending: snapshot.pending, preview,

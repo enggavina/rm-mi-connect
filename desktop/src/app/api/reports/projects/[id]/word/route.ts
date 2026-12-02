@@ -35,7 +35,7 @@ export async function GET(request: Request, context: Context) {
     const query = new URL(request.url).searchParams;
     if (query.has('geracao')) {
       const format = portalWordParse(z.enum(['docx', 'pdf']), query.get('formato'), 'Selecione Word ou PDF.');
-      const url = await signRenderedWord(session, query.get('geracao') ?? '', format, project);
+      const url = await signRenderedWord(session, query.get('geracao') ?? '', format, project, query.get('visualizar') === '1');
       return new Response(null, { status: 303, headers: { ...portalWordHeaders, Location: url } });
     }
     const record = portalWordParse(portalWordUuid.optional(), query.get('registro') ?? undefined, 'Confira o envio selecionado.');

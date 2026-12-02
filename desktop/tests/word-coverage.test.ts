@@ -16,7 +16,8 @@ test('conta tags únicas, aplica a obrigatoriedade da tabela e distingue as font
     missingInputs: { tabela: [{ row: 1, column: 1, questionIds: ['pergunta'] }] },
   }, { os: 'OS-1', tag_a: 0, tag_b: '', nota: null, placa: null });
   assert.deepEqual(result, { total: { validados: 2, obrigatorios: 5, percentual: 40 },
-    formularios: { validados: 1, obrigatorios: 2, percentual: 50 } });
+    formularios: { validados: 1, obrigatorios: 2, percentual: 50 },
+    por_formulario: [{ celula: 'celula', formulario: 'formulario', validados: 1, obrigatorios: 2, percentual: 50 }] });
 });
 
 test('mantém a validação da coluna e diferencia zero campos de uma cobertura completa', () => {

@@ -15,8 +15,9 @@ export function wordCoverage(
   values: Record<string, ReportValue>,
 ) {
   const blocked = new Set(snapshot.checks.filter(check => check.state === 'blocked').map(check => check.field));
-  const forms = new Set(snapshot.bindings.filter(binding => binding.kind === 'answer' || binding.kind === 'measurements')
-    .map(binding => binding.field));
+  const forms = new Map(snapshot.bindings.flatMap(binding => binding.kind === 'answer' || binding.kind === 'measurements'
+    ? [[binding.field, { celula: binding.cellId, formulario: binding.formId }] as const] : []));
+  const byForm = new Map<string, { celula: string; formulario: string; obrigatorios: number; validados: number }>();
   let total = 0, valid = 0, formTotal = 0, formValid = 0;
   for (const tag of new Set(spec.fields)) {
     if (!Object.hasOwn(spec.mapping, tag)) {
@@ -36,13 +37,22 @@ export function wordCoverage(
     const passed = !sourceBlocked && isFilled(values[tag]);
     total++;
     valid += Number(passed);
-    if (forms.has(link.field)) {
+    const form = forms.get(link.field);
+    if (form) {
       formTotal++;
       formValid += Number(passed);
+      const key = `${form.celula}/${form.formulario}`;
+      const count = byForm.get(key) ?? { ...form, obrigatorios: 0, validados: 0 };
+      count.obrigatorios++;
+      count.validados += Number(passed);
+      byForm.set(key, count);
     }
   }
   const count = (validados: number, obrigatorios: number) => ({
     validados, obrigatorios, percentual: obrigatorios ? Math.floor(100 * validados / obrigatorios) : null,
   });
-  return { total: count(valid, total), formularios: count(formValid, formTotal) };
+  return { total: count(valid, total), formularios: count(formValid, formTotal),
+    por_formulario: [...byForm.values()].map(({ celula, formulario, validados, obrigatorios }) => ({
+      celula, formulario, ...count(validados, obrigatorios),
+    })) };
 }

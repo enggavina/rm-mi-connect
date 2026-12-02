@@ -12,6 +12,7 @@ import { createWordDraft, generateHostedWord, newWordUpload, publishRenderedWord
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const selection = { model: portalWordUuid, revision: wordRevision };
+const pilot = { ...selection, os: z.string().trim().min(1).max(80), types: wordEquipmentTypes };
 const inputSchema = z.discriminatedUnion('operation', [
   newWordUpload.extend({ operation: z.literal('create') }),
   wordUpload.extend({ operation: z.literal('upload') }),
@@ -19,8 +20,8 @@ const inputSchema = z.discriminatedUnion('operation', [
   z.object({ operation: z.literal('map'), ...selection, links: z.record(z.string().max(100), z.unknown()) }).strict(),
   z.object({ operation: z.literal('configure_sources'), ...selection,
     source_revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), authoring: reportAuthoringSchema }).strict(),
-  z.object({ operation: z.literal('preview'), ...selection, os: z.string().trim().min(1).max(80), types: wordEquipmentTypes,
-    ...wordRecordSelection }).strict(),
+  z.object({ operation: z.literal('preview_sources'), ...pilot }).strict(),
+  z.object({ operation: z.literal('preview'), ...pilot, ...wordRecordSelection }).strict(),
   z.object({ operation: z.literal('publish'), ...selection, generation: wordGenerationReference,
     types: z.array(portalWordUuid).min(1).max(100), confirm: z.literal(true) }).strict(),
 ]);
@@ -91,11 +92,14 @@ export async function POST(request: Request) {
           revision: body.revision, source_version: version, spec: { ...current.spec, mapping: links } }, signal, true));
         break;
       }
+      case 'preview_sources':
       case 'preview': {
         const { project } = z.object({ project: portalWordUuid }).parse(
           await reportMcpCommand(session, { action: 'project', os: body.os }, signal, true));
-        result = await generateHostedWord(session, { project, model: body.model, record: body.record, records: body.records, types: body.types },
-          body.revision, true, signal, `/api/reports/projects/${project}/word`);
+        result = body.operation === 'preview_sources'
+          ? await reportMcpCommand(session, { action: 'draft_sources', project, model: body.model, revision: body.revision, types: body.types }, signal, true)
+          : await generateHostedWord(session, { project, model: body.model, record: body.record, records: body.records, types: body.types },
+            body.revision, true, signal, `/api/reports/projects/${project}/word`);
         break;
       }
       case 'publish':

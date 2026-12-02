@@ -81,8 +81,8 @@ function openGeneration(value: string) {
   catch { throw new ReportCatalogError(404, 'Geração indisponível.'); }
 }
 
-function verifyScope(result: z.infer<typeof artifactScope>, session: ReportWordSession, project?: string) {
-  if (result.expires <= Date.now() || result.subject !== session.access.sso.subject || result.workshop !== session.context.workshop.id
+function verifyScope(result: z.infer<typeof artifactScope>, session: ReportWordSession, project?: string, useIssueTicket = false) {
+  if ((!useIssueTicket && result.expires <= Date.now()) || result.subject !== session.access.sso.subject || result.workshop !== session.context.workshop.id
     || (project !== undefined && result.project !== project)) {
     throw new ReportCatalogError(404, 'Geração indisponível.');
   }
@@ -91,17 +91,18 @@ function verifyScope(result: z.infer<typeof artifactScope>, session: ReportWordS
 function readGeneration(reference: string, session: ReportWordSession, project?: string) {
   const parsed = generationScope.safeParse(openGeneration(reference));
   if (!parsed.success) throw new ReportCatalogError(404, 'Geração indisponível.');
-  verifyScope(parsed.data, session, project);
+  // The issuance ticket checks the recorded receipt before enforcing its deadline.
+  verifyScope(parsed.data, session, project, parsed.data.kind === 'issue');
   return parsed.data;
 }
 
-export async function signRenderedWord(session: ReportWordSession, reference: string, type: 'docx' | 'pdf', project?: string) {
+export async function signRenderedWord(session: ReportWordSession, reference: string, type: 'docx' | 'pdf', project?: string, inline = false) {
   const parsed = z.union([downloadScope, generationScope]).safeParse(openGeneration(reference));
   if (!parsed.success) throw new ReportCatalogError(404, 'Geração indisponível.');
   const generation = parsed.data;
   verifyScope(generation, session, project);
   await validateProjectReportWorkshop(session.access, generation.project, generation.workshop);
-  const url = await signHostedWordOutput(generation.project, generation.generation, type);
+  const url = await signHostedWordOutput(generation.project, generation.generation, type, inline);
   if (!url) throw new ReportCatalogError(404, 'Arquivo indisponível.');
   return url;
 }
@@ -125,9 +126,12 @@ export async function generateHostedWord(session: ReportWordSession,
   const grant = generationScope.parse({ ...scope, purpose: 'hosted-generation', model: target.model, number,
     kind: draft ? 'preview' : 'issue', proof: draft ? data.preview : data.ticket, sha256: sha(generated.pdf) });
   const download = sealSso({ ...scope, purpose: 'word-download' }, 'reports-mcp');
-  const link = (format: 'docx' | 'pdf') => `${downloadPath}?${new URLSearchParams({ geracao: download, formato: format })}`;
+  const link = (format: 'docx' | 'pdf', inline = false) => `${downloadPath}?${new URLSearchParams({
+    geracao: download, formato: format, ...(inline ? { visualizar: '1' } : {}),
+  })}`;
   return { status: draft ? 'previa' as const : 'gerado' as const, geracao: sealSso(grant, 'reports-mcp'),
-    docx: link('docx'), pdf: link('pdf'), sha256: grant.sha256, ...(draft ? { revisao: number } : { versao_word: number }) };
+    docx: link('docx'), pdf: link('pdf'), previa_pdf: link('pdf', true), sha256: grant.sha256,
+    ...(draft ? { revisao: number } : { versao_word: number }) };
 }
 
 export async function publishRenderedWord(session: ReportWordSession,

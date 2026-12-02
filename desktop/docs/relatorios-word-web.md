@@ -6,7 +6,7 @@
 2. Escolha **Novo modelo Word**, informe o nome e carregue o `.docx` original. Para substituir o Word em uma nova versão, abra o modelo existente e carregue o novo arquivo como rascunho.
 3. Em **Configurar fontes e regras do Word**, vincule os campos às perguntas, medições, fotos ou dados da OS. Cada pergunta usa a célula e a versão de formulário escolhidas. O mesmo Word pode usar várias versões de formulário, cada uma no seu vínculo.
 4. Use **Sugerir vínculos por tag**. Revise as sugestões e salve os vínculos. Para preencher uma célula de tabela, informe a linha e a coluna como aparecem no editor.
-5. Marque os tipos de equipamento, informe uma OS de exemplo e gere a prévia. Confira o Word e o PDF e clique em **Publicar versão Word**. Se editar os vínculos ou trocar os tipos, gere outra prévia.
+5. Marque os tipos de equipamento e informe uma OS de exemplo. Use **Consultar envios da OS** para escolher uma ocorrência de cada formulário antes de gerar a prévia. Confira o Word e o PDF e clique em **Publicar versão Word**. Se editar os vínculos ou trocar os tipos, gere outra prévia.
 
 ## Emitir pela OS
 
