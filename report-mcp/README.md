@@ -16,6 +16,12 @@ Use `-Templates` e `-Output` no instalador para escolher pastas. Os padrões sã
 3. Peça para gerar o relatório. O MCP valida as fontes e grava o Word editável e o PDF na pasta de saída. Confira tabelas, valores, unidades, fontes, imagens e paginação. Em caso de pendência, corrija a fonte oficial ou o mapeamento e gere novamente.
 4. Peça o envio explicitamente, indicando o identificador da geração. Uma retentativa com esse identificador devolve a revisão registrada. Para reemitir, faça nova geração e solicite o envio da nova revisão. A Engenharia pode revisar o PDF e registrar o aceite daquela revisão na aba Relatórios da OS. O histórico e o dossiê usam os mesmos documentos privados do portal.
 
+## Emitir um modelo PDF do EM
+
+Use `conferir_relatorio_em` para consultar as fontes e `emitir_relatorio_em` para enviar um PDF ao projeto após solicitação explícita. O EM usa a fila e o armazenamento privados do portal. A retentativa com a mesma edição e as mesmas fontes devolve a revisão existente. Use `baixar_pdf` para salvar a revisão localmente.
+
+Para um modelo de galeria com seleção obrigatória na BMA, uma galeria vazia no EM pode usar a seleção original da OS no Bubble Live. O backend valida a oficina e a OS, consulta somente as fotos selecionadas e guarda seus identificadores e hashes no comprovante. Uma foto faltante ou ilegível bloqueia a emissão. A consulta ao legado desta etapa cobre galerias integrais de fotos selecionadas.
+
 ## Cadastrar, revisar e publicar
 
 1. Use `listar_modelos` e `consultar_fontes` para obter o ID e a versão de um modelo de fontes do EM. O modelo de fontes reúne regras, condições, vínculos, permissões e tipos de equipamento. A versão precisa estar atribuída ao tipo da OS para gerar a prévia. Administradores podem preparar um modelo de fontes no catálogo EM pelo comando `alterar_modelo_de_fontes`, usando as mesmas operações do editor web.

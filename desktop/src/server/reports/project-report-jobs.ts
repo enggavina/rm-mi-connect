@@ -44,7 +44,8 @@ const sourceReference = z.discriminatedUnion('kind', [
     reviewedAt: timestamp.nullable(), reviewer: z.object({ id: uuid, updatedAt: timestamp }).optional(),
     answers: z.array(z.object({ id: uuid, questionId: uuid.nullable(), updatedAt: timestamp, legacyTag: reportLegacyAnswerTag.optional() })
       .refine(answer => (answer.questionId === null) === (answer.legacyTag !== undefined))) }),
-  z.object({ kind: z.literal('photo'), id: uuid, updatedAt: timestamp, sha256: digest, renderedSha256: digest.optional() }),
+  z.object({ kind: z.literal('photo'), id: uuid, updatedAt: timestamp, sha256: digest, renderedSha256: digest.optional(),
+    bubbleId: z.string().regex(/^\d+x\d+$/).max(64).optional() }),
   reportStageReferenceSchema,
 ]);
 const reportReferences = z.record(z.string().min(1).max(100), z.array(z.union([

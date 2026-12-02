@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
 from typing import Annotated
@@ -289,6 +290,41 @@ def enviar_pdf(geracao: str, confirmar_envio: bool) -> dict:
     metadata, content = generation(geracao, "ticket")
     result = client.request("issue", ticket=metadata["ticket"], content=client.encoded(content))
     result["dossier"] = client.ORIGIN + result["dossier"]
+    return result
+
+
+@mcp.tool()
+def conferir_relatorio_em(os: str, modelo: str, ocorrencia: str | None = None,
+                          considerar_galeria_legada: bool = True) -> dict:
+    """Confere as fontes do modelo PDF do EM. Uma galeria vazia pode usar as fotos selecionadas no Bubble para a OS."""
+    result = client.request("native_check", model=modelo, allowLegacyGallery=considerar_galeria_legada, **location(os, ocorrencia))
+    result["dossier"] = client.ORIGIN + result["dossier"]
+    return result
+
+
+@mcp.tool()
+def emitir_relatorio_em(os: str, modelo: str, confirmar_envio: bool, ocorrencia: str | None = None,
+                        considerar_galeria_legada: bool = True, solicitacao: str | None = None) -> dict:
+    """Emite o PDF do modelo publicado no EM e o vincula à OS. Use somente por solicitação do usuário.
+    A mesma edição e fontes devolvem a revisão existente. Informe um UUID de solicitação novo para reemitir.
+    """
+    if not confirmar_envio:
+        raise ValueError("O usuário precisa solicitar a emissão do PDF no projeto.")
+    selection = location(os, ocorrencia)
+    data = {"model": modelo, "allowLegacyGallery": considerar_galeria_legada, **selection}
+    if solicitacao:
+        data["requestId"] = str(uuid.UUID(solicitacao))
+    result = client.request("native_issue", **data)
+    result["dossier"] = client.ORIGIN + result["dossier"]
+    job = result["job"]
+    if not job:
+        return result
+    deadline = time.monotonic() + 85
+    while job["status"] in ("queued", "running") and time.monotonic() < deadline:
+        time.sleep(4)
+        history = client.request("history", project=selection["project"])["jobs"]
+        job = next((item for item in history if item["id"] == job["id"]), job)
+    result["job"] = job
     return result
 
 

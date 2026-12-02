@@ -8,7 +8,8 @@ import { WorkshopContextError } from '@/server/web/workshop-context';
 import { isNativeWorkshopMediaPath, relayLegacyWorkshopImage, resolveWorkshopMedia, workshopMediaTarget } from '@/server/web/workshop-media';
 import { ReportCatalogError, reportCatalogEnabled } from './catalog';
 import { reportDatabase } from './database';
-import { maxReportPhotoSourceBytes, prepareReportPhoto, reportPhotoByteBudget } from './photo-content';
+import { readReportImageContent, reportPhotoByteBudget } from './photo-content';
+import { legacyReportGallery } from './legacy-report-gallery';
 import { collectReportPhotos, maxReportPhotos, maxReportSourceBytes, projectReportListSchema, projectReportSourcesSchema, resolveProjectReport,
   ReportSourceLimitError, type ReportPhotoContent } from './project-sources';
 
@@ -92,28 +93,7 @@ export async function readReportPhoto(access: ReportAccess, raw: unknown, signal
   try {
     const photo = photoReference.parse(raw);
     const source = await readImage(access, photo, signal);
-    if (!source) return null;
-    const mime = source.type;
-    if (mime !== 'image/png' && mime !== 'image/jpeg') {
-      await source.body.cancel().catch(() => {});
-      return null;
-    }
-    const reader = source.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    try {
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        size += value.length;
-        if (size > maxReportPhotoSourceBytes) return null;
-        chunks.push(value);
-      }
-    } finally {
-      void reader.cancel().catch(() => {});
-      reader.releaseLock();
-    }
-    return await prepareReportPhoto(Buffer.concat(chunks, size), mime, maximumBytes, signal);
+    return source ? await readReportImageContent(source, signal, maximumBytes) : null;
   } catch (error) {
     if (error instanceof ReportSourceLimitError) throw error;
     return null;
@@ -157,8 +137,12 @@ export async function validateProjectReportWorkshop(access: ReportAccess, projec
   await querySources(access, latest, project);
 }
 
-export async function getProjectReportSnapshot(access: ReportAccess, project: string, template: string, signal: AbortSignal, recordId?: string) {
+export async function getProjectReportSnapshot(access: ReportAccess, project: string, template: string, signal: AbortSignal,
+  recordId?: string, options?: { allowLegacyGallery: boolean; expectedWorkshop: string }) {
   const context = await readSsoWorkshopContext(access.sso);
+  if (options && context.workshop.id !== options.expectedWorkshop) {
+    throw new ReportCatalogError(403, 'A oficina da sessão foi alterada.');
+  }
   const sources = projectReportSourcesSchema.parse(await querySources(access, context, project, template, recordId));
   if (sources.project.id !== project || sources.model.id !== template
     || (recordId && !sources.records.some(record => record.approved?.id === recordId))) {
@@ -166,9 +150,13 @@ export async function getProjectReportSnapshot(access: ReportAccess, project: st
   }
   const photoContext = await readSsoWorkshopContext(access.sso);
   if (photoContext.workshop.id !== context.workshop.id) throw new ReportCatalogError(403, 'O vínculo com a oficina foi alterado. Entre novamente.');
-  const assets = await loadProjectReportPhotos(access, photoContext, project, collectReportPhotos(sources), signal);
-  return { ...resolveProjectReport(sources, assets), definition: sources.blueprint.definition, model: sources.model,
-    workshop: context.workshop.id };
+  const legacy = options?.allowLegacyGallery && photoContext.workshop.code === 'BMA'
+    && hasWebCapability(access, 'em.photos.read') ? await legacyReportGallery(sources, signal) : null;
+  if (legacy) await validateProjectReportWorkshop(access, project, context.workshop.id);
+  const assets = legacy?.assets ?? await loadProjectReportPhotos(access, photoContext, project, collectReportPhotos(sources), signal);
+  return { ...resolveProjectReport(legacy ? { ...sources, photos: legacy.photos } : sources, assets),
+    definition: sources.blueprint.definition, model: sources.model, workshop: context.workshop.id,
+    ...(legacy ? { legacyPhotos: { selected: legacy.photos.length, verified: legacy.assets.size } } : {}) };
 }
 
 export function projectReportErrorResponse(error: unknown) {
