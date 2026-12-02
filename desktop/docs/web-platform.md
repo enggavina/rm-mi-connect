@@ -925,7 +925,9 @@ npm run build
 npm run test:smoke
 ```
 
-Para a aplicação web, definir `SUPABASE_URL`, `SUPABASE_ANON_KEY` e as variáveis server-side do [SSO](sso.md). A chave privada `EM_SSO_BRIDGE_SERVICE_ROLE_KEY` atende à ponte de identidade/sessões e ao adaptador de Storage do dossiê, somente no servidor, no bucket privado e caminho reservados. Mutações de negócio continuam com JWT do usuário, SSO/MFA e capacidade atual; a chave não chega ao navegador. Tokens administrativos da Central e tokens Bubble não são usados no runtime web. O build funciona sem credenciais e `SYNC_OUTBOX_ENABLED=false` continua desativado.
+Para a aplicação web, definir `SUPABASE_URL`, `SUPABASE_ANON_KEY` e as variáveis server-side do [SSO](sso.md). A chave privada `EM_SSO_BRIDGE_SERVICE_ROLE_KEY` atende à ponte de identidade/sessões e ao adaptador de Storage do dossiê, somente no servidor, no bucket privado e caminho reservados. Mutações de negócio continuam com JWT do usuário, SSO/MFA e capacidade atual. A chave não chega ao navegador. Tokens administrativos da Central ficam fora do runtime web. O build funciona sem credenciais e a ponte de saída permanece desativada com `SYNC_OUTBOX_ENABLED=false`.
+
+`EM_REPORT_LEGACY_BUBBLE_TOKEN` é uma variável privada opcional do serviço `em-web`. Ela habilita a leitura das fotos selecionadas da OS no Bubble Live para modelos PDF com galeria obrigatória em projetos da BMA sem registros de galeria no EM. O backend valida a identidade corporativa, oficina, modelo e projeto antes da consulta. Os identificadores e hashes das fotos entram no comprovante da revisão. O MCP do Windows usa a sessão corporativa do usuário. [Guia do MCP de Relatórios](../../report-mcp/README.md).
 
 O Dockerfile usa Node 22, saída standalone e usuário não-root. O serviço web deve publicar `0.0.0.0:$PORT`; Railway fornece a porta. O healthcheck `/api/health` testa o processo, não a disponibilidade do banco. A configuração mantém `Root Directory=/desktop` quando a origem é o repositório completo; ao enviar somente a pasta desktop pela CLI, o Dockerfile e `railway.json` ficam na raiz do pacote enviado.
 

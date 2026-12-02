@@ -46,13 +46,14 @@ export const projectReportSourcesSchema = z.object({
   stageApprovals: z.array(stageApproval).optional(),
 });
 
-type Sources = z.infer<typeof projectReportSourcesSchema>;
+export type ProjectReportSources = z.infer<typeof projectReportSourcesSchema>;
+type Sources = ProjectReportSources;
 type FormRecord = z.infer<typeof record>;
 type Answer = FormRecord['answers'][number];
 type Photo = z.infer<typeof photo>;
 type PhotoBinding = Extract<ReportBinding, { kind: 'photo' | 'gallery' | 'comparison' }>;
 export type ReportPhotoRequest = { id: string; updated_at: string };
-export type ReportPhotoContent = { image: string; sha256: string; renderedSha256?: string };
+export type ReportPhotoContent = { image: string; sha256: string; renderedSha256?: string; bubbleId?: string };
 export const maxReportPhotos = 100;
 export const maxReportSourceBytes = 16 * 1024 * 1024;
 const valueLength = 8000;
@@ -154,7 +155,7 @@ type SourceRef =
   | { kind: 'form'; id: string; formId: string; cellId: string; updatedAt: string; reviewedAt: string | null;
       reviewer?: { id: string; updatedAt: string };
       answers: { id: string; questionId: string | null; updatedAt: string; legacyTag?: string }[] }
-  | { kind: 'photo'; id: string; updatedAt: string; sha256: string; renderedSha256?: string }
+  | { kind: 'photo'; id: string; updatedAt: string; sha256: string; renderedSha256?: string; bubbleId?: string }
   | z.infer<typeof reportStageReferenceSchema>;
 
 export type ReportCheck = {
@@ -374,7 +375,7 @@ function readPhotoBinding(sources: Sources, binding: PhotoBinding, assets: Reado
   const reference = (item: Photo): SourceRef => {
     const asset = assets.get(item.id)!;
     return { kind: 'photo', id: item.id, updatedAt: item.updated_at, sha256: asset.sha256,
-      ...(asset.renderedSha256 ? { renderedSha256: asset.renderedSha256 } : {}) };
+      ...(asset.renderedSha256 ? { renderedSha256: asset.renderedSha256 } : {}), ...(asset.bubbleId ? { bubbleId: asset.bubbleId } : {}) };
   };
   const image = (item?: Photo) => item ? assets.get(item.id)?.image ?? '' : '';
   const caption = (item: Photo | undefined) => item ? photoCaption(item) : 'Foto pendente';

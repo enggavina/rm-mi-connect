@@ -12,6 +12,7 @@ import { mcpHeaders, type readMcpAccess } from './mcp-auth';
 import { canIssueProjectReports, getProjectReportReceipt, projectReportJobOperation, reportJobSchema } from './project-report-jobs';
 import { getProjectReportModels, getProjectReportSnapshot, reportApprovalContext } from './project-report-data';
 import { getDossierSources } from './project-dossier-data';
+import { stableReportId } from './legacy-report-gallery';
 import type { ReportValue } from './definition';
 
 type Session = Awaited<ReturnType<typeof readMcpAccess>>;
@@ -65,6 +66,8 @@ const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('download_word'), ...word }).strict(),
   z.object({ action: z.literal('download_draft'), ...model, revision }).strict(),
   z.object({ action: z.literal('issue'), ticket: proof, content: base64 }).strict(),
+  z.object({ action: z.literal('native_check'), ...selection, allowLegacyGallery: z.boolean() }).strict(),
+  z.object({ action: z.literal('native_issue'), ...selection, allowLegacyGallery: z.boolean(), requestId: uuid.optional() }).strict(),
   z.object({ action: z.literal('history'), ...project, record: uuid.optional() }).strict(),
   z.object({ action: z.literal('receipt'), ...project, job: uuid }).strict(),
   z.object({ action: z.literal('dossier'), ...project, job: uuid }).strict(),
@@ -245,6 +248,32 @@ async function issuePdf(session: Session, input: { ticket: string; content: stri
   return { job: await query(true, snapshot.references), dossier: `/projetos/${ticket.project}?tab=relatorios` };
 }
 
+async function nativeReport(session: Session,
+  input: Extract<z.infer<typeof command>, { action: 'native_check' | 'native_issue' }>, signal: AbortSignal) {
+  if (input.action === 'native_issue' && !canIssueProjectReports(session.access)) {
+    throw new ReportCatalogError(403, 'Seu perfil não pode emitir relatórios.');
+  }
+  const workshop = session.context.workshop.id;
+  const snapshot = await getProjectReportSnapshot(session.access, input.project, input.model, signal, input.record,
+    { allowLegacyGallery: input.allowLegacyGallery, expectedWorkshop: workshop });
+  const result = { model: snapshot.model, checks: snapshot.checks, legacyPhotos: snapshot.legacyPhotos ?? null,
+    dossier: `/projetos/${input.project}?tab=relatorios` };
+  if (input.action === 'native_check' || snapshot.checks.some(entry => entry.state === 'blocked')) return { ...result, job: null };
+  const requested = input.requestId ?? stableReportId(['mcp-native-report', workshop, session.access.sso.subject,
+    input.project, input.model, input.record ?? '', snapshot.digest]);
+  const identity = { modelId: input.model, requestId: requested, digest: snapshot.digest };
+  const existing = await projectReportJobOperation(session.access, input.project, 'find', identity, workshop);
+  const job = reportJobSchema.parse(existing ?? await projectReportJobOperation(session.access, input.project, 'enqueue', {
+    ...identity, version: snapshot.model.version, sources: snapshot.references, values: snapshot.values,
+  }, workshop));
+  if (job.status === 'failed' && job.error !== 'render') {
+    const retried = await projectReportJobOperation(session.access, input.project, 'retry',
+      { jobId: job.id, ...(input.record ? { recordId: input.record } : {}) }, workshop);
+    return { ...result, job: reportJobSchema.parse(retried) };
+  }
+  return { ...result, job };
+}
+
 export async function reportMcpCommand(session: Session, raw: unknown, signal: AbortSignal) {
   const parsed = command.safeParse(raw);
   if (!parsed.success) throw new ReportCatalogError(400, 'Confira a operação e os dados informados.');
@@ -317,6 +346,9 @@ export async function reportMcpCommand(session: Session, raw: unknown, signal: A
     }
     case 'issue':
       return issuePdf(session, input, signal);
+    case 'native_check':
+    case 'native_issue':
+      return nativeReport(session, input, signal);
     case 'history':
       return { jobs: z.array(reportJobSchema).parse(await projectReportJobOperation(access, input.project, 'list',
         input.record ? { recordId: input.record } : {}, session.context.workshop.id)) };

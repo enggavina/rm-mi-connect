@@ -9,6 +9,31 @@ const maxPixels = 16_000_000;
 const captionAndTextBudget = 1024 * 1024;
 const jpegEnd = Buffer.from([0xff, 0xd9]);
 
+export async function readReportImageContent(source: { body: ReadableStream<Uint8Array>; type: string },
+  signal: AbortSignal, maximumBytes?: number) {
+  const mime = source.type;
+  if (mime !== 'image/png' && mime !== 'image/jpeg') {
+    await source.body.cancel().catch(() => {});
+    return null;
+  }
+  const reader = source.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > maxReportPhotoSourceBytes) return null;
+      chunks.push(value);
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  return prepareReportPhoto(Buffer.concat(chunks, size), mime, maximumBytes, signal);
+}
+
 export function reportPhotoByteBudget(count: number) {
   // Base64 uses four bytes for every three input bytes. Allow for each data URI and its padding.
   const available = maxReportSourceBytes - captionAndTextBudget - count * 32;
