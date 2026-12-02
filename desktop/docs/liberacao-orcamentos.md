@@ -12,7 +12,7 @@ O anexo `em-orcamento-liberacao-v1.json.txt` contém JSON em UTF-8. O consumidor
 
 ## Produção
 
-1. Aplicar a migration `178_rm_budget_release_notifications.sql` no Supabase do EM. A etapa de configuração registra apenas a célula de Orçamentos da oficina autorizada.
+1. Aplicar a migration `179_rm_budget_release_notifications.sql` no Supabase do EM. A etapa de configuração registra apenas a célula de Orçamentos da oficina autorizada.
 2. Publicar o worker dedicado `em-receiving-mail` com `Dockerfile.worker`. O envio usa a mesma credencial `BREVO_API_KEY`, o mesmo remetente `digital@mielectric.com.br` e a mesma origem do portal já configurados no worker. A fila de Orçamentos tem sua própria chave de ativação.
 3. Configurar `EM_BUDGET_MAIL_RECIPIENTS` e ativar `EM_BUDGET_MAIL_ENABLED=true`. A lista da BMA vem do e-mail legado de liberação de orçamento.
 
