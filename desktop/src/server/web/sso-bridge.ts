@@ -1,13 +1,14 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { required } from '../config';
 import { resolveWebAccess, webCookieOptions, type WebAccess, type SsoContext } from './auth-policy';
-import { corporateSettings, beginCorporateFlow, finishCorporateFlow, validateCorporateSession, CorporateAuthError,
+import { corporateSettings, beginCorporateFlow, finishCorporateFlow, refreshCorporateSession, validateCorporateSession, CorporateAuthError,
   type CorporateFlow, type VerifiedCorporateSession, type CorporateCapability } from './sso-corporate';
 import { opaqueToken, openSso, sealSso, tokenHash } from './sso-crypto';
-import { ssoBindingSchema, ssoFlowSchema, ssoSessionSchema } from './sso-envelopes';
+import { ssoBindingSchema, ssoFlowSchema, ssoRefreshTokenSchema, ssoSessionSchema } from './sso-envelopes';
 import { createCatalogWorkshopAuthorizer, isScopedEngineeringWrite, isScopedPlanningWrite, isScopedTemplateWrite, requiresPlanningWorkshop, rootWriteCapability, workshopReviewCapability } from './catalog-workshop';
 import { workshopReadResult, workshopRosterRequired, type WorkshopRead } from './workshop-read-policy';
 import { WorkshopContextError } from './workshop-context';
@@ -18,10 +19,13 @@ import { androidApkObject, type AndroidApkRelease } from './android-apk';
 export const SSO_SESSION_COOKIE = 'em-sso-session';
 export const SSO_FLOW_COOKIE = 'em-sso-flow';
 const TEN_MINUTES = 10 * 60_000;
+const RENEWAL_WINDOW_MS = 2 * 60_000;
+const SESSION_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 const NONCE = /^[A-Za-z0-9_-]{43}$/;
 const uuid = z.string().uuid();
 type Binding = z.infer<typeof ssoBindingSchema>;
-type SessionContents = { corporate: VerifiedCorporateSession; localToken: string; binding: Binding; localSessionId: string; expiresAt: number };
+type SessionContents = { corporate: VerifiedCorporateSession; localToken: string; localRefreshToken?: string;
+  binding: Binding; localSessionId: string; expiresAt: number };
 type Pending = { kind: 'corporate-mfa'; corporate: VerifiedCorporateSession; factors: { id: string; name: string }[]; expiresAt: number; attempts: number }
   | { kind: 'local-mfa'; contents: SessionContents; factors: { id: string; name: string }[]; expiresAt: number; attempts: number };
 type FlowContents = { kind: 'oauth'; flow: CorporateFlow; expiresAt: number } | Pending;
@@ -141,15 +145,19 @@ async function getBinding(corporate: VerifiedCorporateSession) {
 }
 async function saveSession(contents: SessionContents) {
   const nonce = opaqueToken();
-  await rpc('rm_sso_session_put_v1', { p_hash: tokenHash(nonce), p_binding_id: contents.binding.binding_id,
+  const renewable = !!(contents.corporate.sessionId && contents.corporate.refreshToken && contents.localRefreshToken);
+  await rpc(renewable ? 'rm_sso_session_put_v2' : 'rm_sso_session_put_v1', { p_hash: tokenHash(nonce), p_binding_id: contents.binding.binding_id,
     p_local_session_id: contents.localSessionId, p_ciphertext: sealSso(contents, 'session'), p_expires_at: new Date(contents.expiresAt).toISOString() });
-  await setCookie(SSO_SESSION_COOKIE, nonce, contents.expiresAt);
+  // An interrupted sign-in must leave the previous browser session usable.
+  const jar = await cookies();
+  if (jar.get(SSO_SESSION_COOKIE)?.value) await endSso();
+  if (renewable) jar.set(SSO_SESSION_COOKIE, nonce, { ...webCookieOptions(), maxAge: SESSION_COOKIE_MAX_AGE });
+  else await setCookie(SSO_SESSION_COOKIE, nonce, contents.expiresAt);
   await clearCookie(SSO_FLOW_COOKIE);
 }
 
 export async function beginSso(selectAccount = false): Promise<string> {
   if (!corporateSettings()) throw new CorporateAuthError('CORP_UNCONFIGURED');
-  await endSso();
   const { url, flow } = await beginCorporateFlow(selectAccount);
   await putFlow({ kind: 'oauth', flow, expiresAt: flow.startedAt + TEN_MINUTES });
   return url;
@@ -166,10 +174,12 @@ async function exchangeLocal(corporate: VerifiedCorporateSession): Promise<'/pai
   const verified = await client.auth.verifyOtp({ type: 'magiclink', token_hash: generated.data.properties.hashed_token });
   const token = verified.data.session?.access_token;
   if (verified.error || !token || verified.data.user?.id !== binding.auth_user_id) throw new CorporateAuthError('CORP_UNAUTHORIZED');
+  const refresh = ssoRefreshTokenSchema.safeParse(verified.data.session?.refresh_token);
+  if (!refresh.success) throw new CorporateAuthError('CORP_UNAVAILABLE');
   const local = localSsoClient(token); const access = await resolveWebAccess(local, token);
   if (!['mfa', 'authenticated'].includes(access.state) || !('profile' in access) || access.profile.id !== binding.rm_user_id) throw new CorporateAuthError('CORP_FORBIDDEN');
   const claims = localClaims(token, binding.auth_user_id);
-  const contents: SessionContents = { corporate, localToken: token, binding, localSessionId: claims.sessionId,
+  const contents: SessionContents = { corporate, localToken: token, localRefreshToken: refresh.data, binding, localSessionId: claims.sessionId,
     expiresAt: Math.min(corporate.expiresAt, claims.expiresAt, Date.now() + 60 * 60_000) };
   if (access.state === 'mfa') {
     await putFlow({ kind: 'local-mfa', contents, factors: access.factors, expiresAt: Math.min(contents.expiresAt, Date.now() + TEN_MINUTES), attempts: 0 });
@@ -217,17 +227,21 @@ export async function verifySsoMfa(factor: string, code: string): Promise<'/pain
     const client = createClient(config.supabaseUrl, config.publishableKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${pending.corporate.accessToken}` }, fetch: boundedFetch } });
     const result = await client.auth.mfa.challengeAndVerify({ factorId: factor, code });
     if (result.error || !result.data?.access_token) { await putFlow({ ...pending, attempts: pending.attempts + 1 }); throw new CorporateAuthError('CORP_UNAUTHORIZED'); }
-    const corporate = await validateCorporateSession(result.data.access_token, { subject: pending.corporate.user.id });
-    return exchangeLocal(corporate);
+    const refresh = ssoRefreshTokenSchema.safeParse(result.data.refresh_token);
+    if (!refresh.success) throw new CorporateAuthError('CORP_UNAVAILABLE');
+    const corporate = await validateCorporateSession(result.data.access_token, { subject: pending.corporate.user.id, sessionId: pending.corporate.sessionId });
+    return exchangeLocal({ ...corporate, refreshToken: refresh.data });
   }
-  await validateCorporateSession(pending.contents.corporate.accessToken, { subject: pending.contents.corporate.user.id });
+  await validateCorporateSession(pending.contents.corporate.accessToken, corporateExpectation(pending.contents));
   const client = localSsoClient(pending.contents.localToken);
   const result = await client.auth.mfa.challengeAndVerify({ factorId: factor, code });
   if (result.error || !result.data?.access_token) { await putFlow({ ...pending, attempts: pending.attempts + 1 }); throw new CorporateAuthError('CORP_UNAUTHORIZED'); }
   const token = result.data.access_token, local = localSsoClient(token), access = await resolveWebAccess(local, token);
   if (access.state !== 'authenticated' || access.profile.id !== pending.contents.binding.rm_user_id) throw new CorporateAuthError('CORP_UNAUTHORIZED');
   const claims = localClaims(token, pending.contents.binding.auth_user_id);
-  await saveSession({ ...pending.contents, localToken: token, localSessionId: claims.sessionId,
+  const refresh = ssoRefreshTokenSchema.safeParse(result.data.refresh_token);
+  if (!refresh.success) throw new CorporateAuthError('CORP_UNAVAILABLE');
+  await saveSession({ ...pending.contents, localToken: token, localRefreshToken: refresh.data, localSessionId: claims.sessionId,
     expiresAt: Math.min(pending.contents.expiresAt, claims.expiresAt) });
   return '/painel';
 }
@@ -239,21 +253,23 @@ export async function getSsoWebAccess(): Promise<WebAccess> {
   return readSsoWebAccessByHash(tokenHash(nonce));
 }
 
-/** For internal processing of a job tied to an existing SSO session. */
-export async function readSsoWebAccessByHash(hash: string): Promise<WebAccess> {
-  if (!/^[a-f0-9]{64}$/.test(hash)) throw new CorporateAuthError('CORP_UNAUTHORIZED');
-  const record = await rpc('rm_sso_session_get_v1', { p_hash: hash });
-  if (!record || typeof record.ciphertext !== 'string') return { state: 'anonymous', client: localSsoClient() };
+async function storedSession(hash: string) {
+  const record = await rpc('rm_sso_session_get_v2', { p_hash: hash });
+  if (!record) return null;
+  if (typeof record.ciphertext !== 'string' || typeof record.renewable !== 'boolean' || typeof record.renewing !== 'boolean') throw new CorporateAuthError('CORP_UNAVAILABLE');
   let contents: SessionContents;
   try { contents = ssoSessionSchema.parse(openSso(record.ciphertext, 'session')); } catch { throw new CorporateAuthError('CORP_UNAUTHORIZED'); }
-  if (!contents || !Number.isFinite(contents.expiresAt) || contents.expiresAt <= Date.now()
+  if ((!record.renewable && contents.expiresAt <= Date.now())
+    || (record.renewable && !(contents.corporate.sessionId && contents.corporate.refreshToken && contents.localRefreshToken))
     || record.binding_id !== contents.binding.binding_id || record.local_session_id !== contents.localSessionId) throw new CorporateAuthError('CORP_UNAUTHORIZED');
-  let corporate: VerifiedCorporateSession;
-  try { corporate = await validateCorporateSession(contents.corporate.accessToken, { subject: contents.corporate.user.id }); }
-  catch (error) {
-    if (error instanceof CorporateAuthError && ['CORP_FORBIDDEN', 'CORP_UNAUTHORIZED'].includes(error.code)) await rpc('rm_sso_session_delete_v1', { p_hash: hash });
-    throw error;
-  }
+  return { contents, ciphertext: record.ciphertext, renewable: record.renewable, renewing: record.renewing };
+}
+
+function corporateExpectation(contents: SessionContents) {
+  return { subject: contents.corporate.user.id, sessionId: contents.corporate.sessionId };
+}
+
+async function checkedWebAccess(hash: string, contents: SessionContents, corporate: VerifiedCorporateSession) {
   const binding = await getBinding(corporate);
   if (binding.binding_id !== contents.binding.binding_id || binding.auth_user_id !== contents.binding.auth_user_id || binding.rm_user_id !== contents.binding.rm_user_id) throw new CorporateAuthError('CORP_FORBIDDEN');
   const client = localSsoClient(contents.localToken), access = await resolveWebAccess(client, contents.localToken);
@@ -261,6 +277,64 @@ export async function readSsoWebAccessByHash(hash: string): Promise<WebAccess> {
   const sso: SsoContext = { sessionHash: hash, bindingId: binding.binding_id, subject: corporate.user.id, capabilities: corporate.decision.capabilities };
   catalogWorkshops.remember(sso, corporate);
   return { ...access, sso };
+}
+
+async function refreshLocalSession(token: string) {
+  const { data, error } = await localSsoClient().auth.refreshSession({ refresh_token: token });
+  if (error) throw new CorporateAuthError(error.status && [400, 401, 403, 422].includes(error.status) ? 'CORP_UNAUTHORIZED' : 'CORP_UNAVAILABLE');
+  const refresh = ssoRefreshTokenSchema.safeParse(data.session?.refresh_token);
+  if (!data.session?.access_token || !refresh.success) throw new CorporateAuthError('CORP_UNAVAILABLE');
+  return { accessToken: data.session.access_token, refreshToken: refresh.data };
+}
+
+async function renewSession(hash: string, renewalId: string, contents: SessionContents): Promise<WebAccess> {
+  const args = { p_hash: hash, p_renewal_id: renewalId };
+  let saved = false;
+  try {
+    const { corporate: { sessionId, refreshToken }, localRefreshToken } = contents;
+    if (!sessionId || !refreshToken || !localRefreshToken) throw new CorporateAuthError('CORP_UNAUTHORIZED');
+    const [corporateResult, localResult] = await Promise.allSettled([
+      refreshCorporateSession(refreshToken, { subject: contents.corporate.user.id, sessionId }),
+      refreshLocalSession(localRefreshToken),
+    ]);
+    // Keep the database lease until both exchanges have settled.
+    if (corporateResult.status === 'rejected') throw corporateResult.reason;
+    if (localResult.status === 'rejected') throw localResult.reason;
+    const { value: corporate } = corporateResult, { value: local } = localResult;
+    const { expiresAt: localExpiry } = localClaims(local.accessToken, contents.binding.auth_user_id);
+    const refreshed = { ...contents, corporate, localToken: local.accessToken, localRefreshToken: local.refreshToken,
+      expiresAt: Math.min(corporate.expiresAt, localExpiry, Date.now() + 60 * 60_000) };
+    const access = await checkedWebAccess(hash, refreshed, corporate);
+    saved = await rpc('rm_sso_session_finish_renewal_v1', { ...args,
+      p_ciphertext: sealSso(refreshed, 'session'), p_expires_at: new Date(refreshed.expiresAt).toISOString() }) === true;
+    if (!saved) throw new CorporateAuthError('CORP_UNAVAILABLE');
+    return access;
+  } finally {
+    if (!saved) await rpc('rm_sso_session_finish_renewal_v1', { ...args, p_ciphertext: null, p_expires_at: null }).catch(() => {});
+  }
+}
+
+/** Also used by jobs that are tied to an existing SSO session. */
+export async function readSsoWebAccessByHash(hash: string): Promise<WebAccess> {
+  if (!/^[a-f0-9]{64}$/.test(hash)) throw new CorporateAuthError('CORP_UNAUTHORIZED');
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const stored = await storedSession(hash);
+    if (!stored) return { state: 'anonymous', client: localSsoClient() };
+    const { contents } = stored;
+    if (!stored.renewable || contents.expiresAt > Date.now() + RENEWAL_WINDOW_MS) {
+      const corporate = await validateCorporateSession(contents.corporate.accessToken, corporateExpectation(contents));
+      return checkedWebAccess(hash, contents, corporate);
+    }
+    if (!stored.renewing) {
+      const renewalId = randomUUID();
+      if (await rpc('rm_sso_session_claim_renewal_v1', { p_hash: hash, p_ciphertext: stored.ciphertext, p_renewal_id: renewalId }) === true) {
+        return renewSession(hash, renewalId, contents);
+      }
+    }
+    // Another request may be rotating the session. Read its result before trying again.
+    await wait(250);
+  }
+  throw new CorporateAuthError('CORP_UNAVAILABLE');
 }
 export async function authorizeSsoAction(context: SsoContext, submissionId: string, operation: string, payload: Record<string, unknown>, capability: CorporateCapability) {
   // The capability was checked freshly by getSsoWebAccess in this same request.
@@ -291,14 +365,13 @@ export async function endSso() {
   }
   const nonce = (await cookies()).get(SSO_SESSION_COOKIE)?.value;
   if (nonce && NONCE.test(nonce)) {
+    const encrypted = await rpc('rm_sso_session_end_v2', { p_hash: tokenHash(nonce) });
     try {
-      const hash = tokenHash(nonce), record = await rpc('rm_sso_session_get_v1', { p_hash: hash });
-      await rpc('rm_sso_session_delete_v1', { p_hash: hash });
-      if (typeof record?.ciphertext === 'string') {
-        const contents = ssoSessionSchema.parse(openSso(record.ciphertext, 'session'));
+      if (typeof encrypted === 'string') {
+        const contents = ssoSessionSchema.parse(openSso(encrypted, 'session'));
         await revoke(contents.corporate.accessToken, contents.localToken);
       }
-    } catch { /* Session lookup is fail-closed; remove this browser's cookie even on service failure. */ }
+    } catch { /* The server session was already removed. */ }
   }
   await clearCookie(SSO_SESSION_COOKIE); await clearCookie(SSO_FLOW_COOKIE);
 }

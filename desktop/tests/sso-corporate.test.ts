@@ -42,6 +42,11 @@ function fixture(options: FixtureOptions = {}) {
     if (options.fail) throw new DOMException('Simulated transport timeout', 'TimeoutError');
     const overridden = options.response?.(url.pathname); if (overridden) return overridden;
     if (url.pathname === '/auth/v1/token') {
+      if (url.searchParams.get('grant_type') === 'refresh_token') {
+        assert.deepEqual(body, { refresh_token: 'fictional-old-refresh' });
+        return Response.json({ access_token: token, refresh_token: 'fictional-rotated-refresh', expires_in: 3600,
+          expires_at: NOW / 1000 + 7200, token_type: 'bearer', user: options.user ?? user() });
+      }
       assert.equal(url.searchParams.get('grant_type'), 'pkce');
       if (consumed.has(body.auth_code)) return Response.json({ error_code: 'flow_state_not_found', msg: 'Code already used.' }, { status: 400 });
       consumed.add(body.auth_code);
@@ -69,6 +74,21 @@ function fixture(options: FixtureOptions = {}) {
   return { auth: createCorporateAuth({ settings, fetcher, now: () => now }), calls, token, advance(ms: number) { now += ms; } };
 }
 function code(expected: string) { return (error: unknown) => error instanceof CorporateAuthError && error.code === expected; }
+
+test('refreshes an older OAuth login only for the same verified corporate session and rechecks permissions', async () => {
+  const f = fixture({ token: jwt({ iat: NOW / 1000 + 3600, exp: NOW / 1000 + 7200 }) });
+  f.advance(CORPORATE_SESSION_TTL_MS + 1000);
+  const expected = { subject: SUBJECT, sessionId: OTHER };
+  const session = await f.auth.refreshCorporateSession('fictional-old-refresh', expected);
+  assert.equal(session.sessionId, OTHER);
+  assert.equal(session.expiresAt, NOW + 7200_000);
+  assert.equal(session.refreshToken, 'fictional-rotated-refresh');
+  assert.deepEqual(f.calls.map(call => call.path), ['/auth/v1/token', '/auth/v1/user', '/rest/v1/authorized_users', AUTHORIZATION_PATH]);
+  await assert.rejects(f.auth.refreshCorporateSession('fictional-old-refresh', { ...expected, sessionId: SUBJECT }), code('CORP_UNAUTHORIZED'));
+  const denied = fixture({ token: f.token, decision: { ...decision(), app_access: false } });
+  denied.advance(CORPORATE_SESSION_TTL_MS + 1000);
+  await assert.rejects(denied.auth.refreshCorporateSession('fictional-old-refresh', expected), code('CORP_FORBIDDEN'));
+});
 
 test('new catalog management requires its explicit current grant; legacy read permissions remain valid', async () => {
   const old = fixture({ decision: { ...decision(), capabilities: CORPORATE_CAPABILITIES.filter(cap => cap !== 'em.catalogs.manage') } });
@@ -142,7 +162,8 @@ test('exchange uses its exact verifier then fresh identity, explicit registry an
   const { auth, calls } = fixture(); const { flow } = await auth.beginCorporateFlow();
   const result = await auth.finishCorporateFlow(flow, 'fictional-once-code', flow.flowId);
   assert.equal(result.user.id, SUBJECT); assert.equal(result.user.nome, 'Pessoa de teste'); assert.equal(result.expiresAt, NOW + 3600_000);
-  assert.equal(result.decision.app_access, true); assert.equal('role' in result.user, false); assert.equal('refreshToken' in result, false);
+  assert.equal(result.decision.app_access, true); assert.equal('role' in result.user, false);
+  assert.equal(result.refreshToken, 'fictional-unused-refresh'); assert.equal(result.sessionId, OTHER);
   assert.deepEqual(calls.map(call => call.path), ['/auth/v1/token', '/auth/v1/user', '/rest/v1/authorized_users', AUTHORIZATION_PATH]);
   const expectedVerifier = JSON.parse(flow.entries.find(([key]) => key.includes(`-flow-${flow.flowId}-`))![1]);
   assert.equal(calls[0].body.code_verifier, expectedVerifier); assert.ok(calls.slice(1).every(call => call.bearer));

@@ -29,7 +29,9 @@ export interface CorporateDecision {
 export interface CorporateUser { id: string; email: string; nome?: string }
 export interface VerifiedCorporateSession {
   accessToken: string; user: CorporateUser; expiresAt: number; decision: CorporateDecision;
+  sessionId?: string; refreshToken?: string;
 }
+export type CorporateIdentityExpectation = { subject?: string; startedAt?: number; sessionId?: string };
 export type CorporateErrorCode = 'CORP_UNCONFIGURED' | 'CORP_UNAUTHORIZED' | 'CORP_FORBIDDEN' | 'CORP_UNAVAILABLE' | 'CORP_MFA_REQUIRED';
 export class CorporateAuthError extends Error {
   readonly status: number;
@@ -92,7 +94,7 @@ export function validateCorporateFlow(value: unknown, now: number, callbackFlowI
 }
 
 /** Called only with a user freshly returned by auth.getUser(the same token). */
-export function verifiedCorporateIdentity(token: string, rawUser: unknown, now: number, expected: { subject?: string; startedAt?: number } = {}) {
+export function verifiedCorporateIdentity(token: string, rawUser: unknown, now: number, expected: CorporateIdentityExpectation = {}) {
   const denied = () => new CorporateAuthError('CORP_UNAUTHORIZED');
   if (!object(rawUser) || !uuid(rawUser.id) || rawUser.is_anonymous === true
     || typeof rawUser.email !== 'string' || !/^[^\s@]+@mielectric\.com\.br$/i.test(rawUser.email)
@@ -121,6 +123,7 @@ export function verifiedCorporateIdentity(token: string, rawUser: unknown, now: 
   } catch { throw denied(); }
   if (claims.iss !== CORPORATE_ISSUER || claims.aud !== 'authenticated' || claims.role !== 'authenticated'
     || claims.sub !== rawUser.id || !uuid(claims.session_id) || !finite(claims.iat) || !finite(claims.exp)
+    || (expected.sessionId !== undefined && claims.session_id !== expected.sessionId)
     || claims.iat * 1000 > now + SKEW_MS || claims.exp * 1000 <= now || claims.exp <= claims.iat
     || (startedAt !== undefined && claims.iat * 1000 < startedAt - SKEW_MS)
     || (claims.aal !== 'aal1' && claims.aal !== 'aal2') || !Array.isArray(claims.amr) || claims.amr.length < 1 || claims.amr.length > 8
@@ -129,17 +132,19 @@ export function verifiedCorporateIdentity(token: string, rawUser: unknown, now: 
       && item.timestamp * 1000 <= now + SKEW_MS)) throw denied();
   const oauth = claims.amr.filter(item => object(item) && item.method === 'oauth');
   if (oauth.length !== 1 || !object(oauth[0]) || !finite(oauth[0].timestamp)
-    || now - oauth[0].timestamp * 1000 >= CORPORATE_SESSION_TTL_MS
+    || (expected.sessionId === undefined && now - oauth[0].timestamp * 1000 >= CORPORATE_SESSION_TTL_MS)
     || Math.max(...azureTimes) < oauth[0].timestamp * 1000 - SKEW_MS
     || (startedAt !== undefined && oauth[0].timestamp * 1000 < startedAt - SKEW_MS)) throw denied();
-  const expiresAt = Math.min(claims.exp * 1000, (startedAt ?? oauth[0].timestamp * 1000) + CORPORATE_SESSION_TTL_MS);
+  const expiresAt = expected.sessionId === undefined
+    ? Math.min(claims.exp * 1000, (startedAt ?? oauth[0].timestamp * 1000) + CORPORATE_SESSION_TTL_MS)
+    : claims.exp * 1000;
   const factors = (Array.isArray(rawUser.factors) ? rawUser.factors : []).filter(factor => object(factor)
     && factor.factor_type === 'totp' && factor.status === 'verified');
   if (factors.some(factor => !object(factor) || !uuid(factor.id))) throw denied();
   const metadata = object(rawUser.user_metadata) ? rawUser.user_metadata : {};
   const nome = typeof metadata.full_name === 'string' && metadata.full_name.length <= 200 ? metadata.full_name : undefined;
   const user: CorporateUser = { id: rawUser.id, email: rawUser.email.toLowerCase(), ...(nome ? { nome } : {}) };
-  return { user, expiresAt, mfaRequired: factors.length > 0 && claims.aal !== 'aal2',
+  return { user, expiresAt, sessionId: claims.session_id, mfaRequired: factors.length > 0 && claims.aal !== 'aal2',
     factors: factors.map(factor => ({ id: (factor as Record<string, unknown>).id as string,
       name: typeof (factor as Record<string, unknown>).friendly_name === 'string'
         ? String((factor as Record<string, unknown>).friendly_name).slice(0, 100) : 'Aplicativo autenticador' })) };

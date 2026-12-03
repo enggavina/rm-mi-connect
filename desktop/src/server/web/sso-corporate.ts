@@ -1,8 +1,9 @@
 import { createClient, type SupabaseClient, type SupabaseClientOptions } from '@supabase/supabase-js';
+import { ssoRefreshTokenSchema } from './sso-envelopes';
 import {
   corporateSettings, CORPORATE_AUTHORIZATION_URL, CORPORATE_STORAGE_KEY, CorporateAuthError, validateCorporateDecision,
   validateCorporateFlow, validateCorporateRegistry, verifiedCorporateIdentity,
-  type CorporateCapability, type CorporateFlow, type CorporateSettings, type VerifiedCorporateSession,
+  type CorporateCapability, type CorporateFlow, type CorporateIdentityExpectation, type CorporateSettings, type VerifiedCorporateSession,
 } from './sso-policy';
 export { corporateSettings, CorporateAuthError } from './sso-policy';
 export type { CorporateCapability, CorporateDecision, CorporateFlow, CorporateSettings, VerifiedCorporateSession } from './sso-policy';
@@ -76,7 +77,7 @@ export function createCorporateAuth({ settings, fetcher = fetch, clientFactory =
     });
     return jsonResponse(response);
   }
-  async function verify(auth: AuthClient, token: string, expected: { subject?: string; startedAt?: number }, requiredCapability?: CorporateCapability): Promise<VerifiedCorporateSession> {
+  async function verify(auth: AuthClient, token: string, expected: CorporateIdentityExpectation, requiredCapability?: CorporateCapability, refreshToken?: string): Promise<VerifiedCorporateSession> {
     if (typeof token !== 'string' || token.length > 16384 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) throw new CorporateAuthError('CORP_UNAUTHORIZED');
     const { data, error } = await auth.auth.getUser(token);
     if (error || !data.user) throw authFailure(error);
@@ -88,7 +89,7 @@ export function createCorporateAuth({ settings, fetcher = fetch, clientFactory =
     }, 'authorization');
     const decision = validateCorporateDecision(await jsonResponse(decisionResponse), identity.user.id, requiredCapability);
     if (identity.expiresAt <= now()) throw new CorporateAuthError('CORP_UNAUTHORIZED');
-    const verified = { accessToken: token, user: identity.user, expiresAt: identity.expiresAt, decision };
+    const verified = { accessToken: token, user: identity.user, expiresAt: identity.expiresAt, sessionId: identity.sessionId, refreshToken, decision };
     if (identity.mfaRequired) throw new CorporateAuthError('CORP_MFA_REQUIRED', verified, identity.factors);
     return verified;
   }
@@ -121,15 +122,29 @@ export function createCorporateAuth({ settings, fetcher = fetch, clientFactory =
         // Always address the precise stored slot; never borrow the legacy verifier.
         const { data, error } = await auth.auth.exchangeCodeForSession(code, { flowId: flow.flowId });
         if (error || !data.session?.access_token || !data.user?.id) throw authFailure(error);
-        return await verify(auth, data.session.access_token, { subject: data.user.id, startedAt: flow.startedAt });
+        const refresh = ssoRefreshTokenSchema.safeParse(data.session.refresh_token);
+        if (!refresh.success) throw new CorporateAuthError('CORP_UNAVAILABLE');
+        return await verify(auth, data.session.access_token, { subject: data.user.id, startedAt: flow.startedAt }, undefined, refresh.data);
       } catch (error) { throw unavailable(error); }
       finally { storage.clear(); }
     },
-    async validateCorporateSession(token: string, expected: { subject: string; startedAt?: number }, requiredCapability?: CorporateCapability): Promise<VerifiedCorporateSession> {
+    async validateCorporateSession(token: string, expected: CorporateIdentityExpectation & { subject: string }, requiredCapability?: CorporateCapability): Promise<VerifiedCorporateSession> {
       if (!expected || typeof expected.subject !== 'string') throw new CorporateAuthError('CORP_UNAUTHORIZED');
       const storage = new FlowStorage(); const auth = client(storage);
       try { return await verify(auth, token, expected, requiredCapability); }
       catch (error) { throw unavailable(error); }
+      finally { storage.clear(); }
+    },
+    async refreshCorporateSession(refreshToken: string, expected: { subject: string; sessionId: string }): Promise<VerifiedCorporateSession> {
+      if (!ssoRefreshTokenSchema.safeParse(refreshToken).success || !expected.sessionId) throw new CorporateAuthError('CORP_UNAUTHORIZED');
+      const storage = new FlowStorage(); const auth = client(storage);
+      try {
+        const { data, error } = await auth.auth.refreshSession({ refresh_token: refreshToken });
+        if (error) throw authFailure(error);
+        const refresh = ssoRefreshTokenSchema.safeParse(data.session?.refresh_token);
+        if (!data.session?.access_token || !refresh.success) throw new CorporateAuthError('CORP_UNAVAILABLE');
+        return await verify(auth, data.session.access_token, expected, undefined, refresh.data);
+      } catch (error) { throw unavailable(error); }
       finally { storage.clear(); }
     },
   };
@@ -137,4 +152,5 @@ export function createCorporateAuth({ settings, fetcher = fetch, clientFactory =
 function configured() { const settings = corporateSettings(); if (!settings) throw new CorporateAuthError('CORP_UNCONFIGURED'); return createCorporateAuth({ settings }); }
 export async function beginCorporateFlow(selectAccount = false) { return configured().beginCorporateFlow(selectAccount); }
 export async function finishCorporateFlow(flow: CorporateFlow, code: string, callbackFlowId?: string) { return configured().finishCorporateFlow(flow, code, callbackFlowId); }
-export async function validateCorporateSession(token: string, expected: { subject: string; startedAt?: number }, requiredCapability?: CorporateCapability) { return configured().validateCorporateSession(token, expected, requiredCapability); }
+export async function validateCorporateSession(token: string, expected: CorporateIdentityExpectation & { subject: string }, requiredCapability?: CorporateCapability) { return configured().validateCorporateSession(token, expected, requiredCapability); }
+export async function refreshCorporateSession(refreshToken: string, expected: { subject: string; sessionId: string }) { return configured().refreshCorporateSession(refreshToken, expected); }

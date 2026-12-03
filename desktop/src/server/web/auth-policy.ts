@@ -1,5 +1,5 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
-import type { CorporateCapability } from './sso-policy';
+import { CorporateAuthError, type CorporateCapability } from './sso-policy';
 
 export interface SsoContext { sessionHash: string; bindingId: string; subject: string; capabilities: CorporateCapability[] }
 
@@ -21,10 +21,12 @@ export function webCookieOptions(production = process.env.NODE_ENV === 'producti
 /** A cookie's embedded user/profile is never an authorization source. */
 export async function resolveWebAccess(client: SupabaseClient, jwt?: string): Promise<WebAccess> {
   const { data: identity, error } = await client.auth.getUser(jwt);
+  if (jwt && error && !(error.status && [400, 401, 403, 422].includes(error.status))) throw new CorporateAuthError('CORP_UNAVAILABLE');
   if (error || !identity.user) return { state: 'anonymous', client };
   const user = identity.user;
   const { data: row, error: profileError } = await client.from('rm_users')
     .select('id,auth_user_id,nome,perfil,cargo,matricula,status').eq('auth_user_id', user.id).eq('status', 'ativo').maybeSingle();
+  if (jwt && profileError) throw new CorporateAuthError('CORP_UNAVAILABLE');
   if (profileError || !row || row.auth_user_id !== user.id || row.status !== 'ativo'
     || typeof row.id !== 'string' || typeof row.nome !== 'string' || !INTERNAL_WEB_PROFILES.has(row.perfil)) return { state: 'inactive', client };
   const profile: WebProfile = { id: row.id, nome: row.nome, perfil: row.perfil, cargo: row.cargo, matricula: row.matricula };
