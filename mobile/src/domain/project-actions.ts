@@ -31,12 +31,12 @@ export function linkedProjectEquipment(project: Row | undefined, indexed: Readon
   return equipment && equipment.id === project.equipamento_id && equipment.projeto_id === project.id ? equipment : undefined;
 }
 
-/** Historical project descriptions remain authoritative when present. */
+/** The receiving description is the fallback for records without a current equipment description. */
 export function projectEquipmentDescription(project: Row | undefined, indexed: ReadonlyMap<string, Row | null>): string | undefined {
   if (!project) return undefined;
-  if (typeof project.descricao_equipamento === 'string' && project.descricao_equipamento) return project.descricao_equipamento;
   const description = linkedProjectEquipment(project, indexed)?.descricao;
-  return typeof description === 'string' && description ? description : undefined;
+  if (typeof description === 'string' && description.trim()) return description;
+  return typeof project.descricao_equipamento === 'string' && project.descricao_equipamento.trim() ? project.descricao_equipamento : undefined;
 }
 
 export function projectMatchesSearch(search: string, project: Row | undefined, allocation: Row, clients: Row[], indexed: ReadonlyMap<string, Row | null>): boolean {

@@ -1,3 +1,4 @@
+import { matchesProjectCellStatuses } from '../../../desktop/src/shared/project-cell-status-filter';
 import { PROJECT_PAGE_SIZE, projectPageKey, sectionFromOffline, type ProjectCardSummary, type ProjectPage,
   type ProjectPageQuery, type ProjectSection, type ProjectSnapshot } from './project-cache';
 import { projectCoverPhoto } from '../domain/project-actions';
@@ -127,7 +128,7 @@ export async function storeProjectPage(db: ProjectCacheSql, scope: ProjectCacheS
 
 function matchesProject(summary: ProjectCardSummary, query: ProjectPageQuery) {
   if (query.projectId && summary.project_id !== query.projectId) return false;
-  if (query.status && (query.status === 'waiting' ? !summary.pending_approval : query.status !== summary.status)) return false;
+  if (!matchesProjectCellStatuses(query.status, summary.status, summary.pending_approval)) return false;
   const term = query.search?.toLocaleLowerCase('pt-BR').trim();
   return !term || [summary.number, summary.name, summary.client, summary.equipment].some(value => value?.toLocaleLowerCase('pt-BR').includes(term));
 }
@@ -143,7 +144,7 @@ function summaryFromSnapshot(snapshot: ProjectSnapshot): ProjectCardSummary | nu
   const cover = photos && projectCoverPhoto(project.id, photos, project.foto_capa_id);
   return { project_id: project.id, allocation_id: allocation.id, allocation_updated_at: allocation.updated_at, updated_at: project.updated_at,
     number: project.numero ?? allocation.numero_projeto ?? null, name: project.nome ?? null, client: client?.nome ?? project.cliente_nome_exportacao ?? null,
-    equipment: project.descricao_equipamento ?? equipment?.descricao ?? allocation.tipo_equipamento_nome_export ?? null,
+    equipment: equipment?.descricao?.trim() ? equipment.descricao : project.descricao_equipamento ?? allocation.tipo_equipamento_nome_export ?? null,
     status: allocation.status ?? null, deadline: allocation.data_limite ?? null, front_photo_url: null, blocked: allocation.bloqueada === 'sim',
     data_prevista_final: project.data_prevista_final ?? null, data_real_de_entrega: project.data_real_de_entrega ?? null,
     status_pcp: project.status_pcp ?? null,

@@ -25,7 +25,7 @@ function useEquipmentExitGuard(dirty: boolean, pending: boolean, stale: boolean,
   }, [dirty, pending, stale, leaving]);
 }
 
-export function ProjectEquipmentEditor({ snapshot }: { snapshot: ProjectEquipmentSnapshot }) {
+export function ProjectEquipmentEditor({ snapshot, descriptionOnly = false }: { snapshot: ProjectEquipmentSnapshot; descriptionOnly?: boolean }) {
   const [open, setOpen] = useState(false), [draft, setDraft] = useState<ProjectEquipmentDraft>(() => projectEquipmentDraft(snapshot));
   const [confirmed, setConfirmed] = useState(false), [saved, setSaved] = useState(false);
   const leaving = useRef(false), heading = useRef<HTMLHeadingElement>(null), launch = useRef<HTMLButtonElement>(null);
@@ -36,6 +36,7 @@ export function ProjectEquipmentEditor({ snapshot }: { snapshot: ProjectEquipmen
   let changes: ReturnType<typeof projectEquipmentChanges> = {}, validation = '';
   try { changes = projectEquipmentChanges(snapshot, draft); } catch (error) { validation = error instanceof Error ? error.message : 'Confira os dados técnicos.'; }
   const changedFields = Object.keys(changes) as ProjectEquipmentField[];
+  if (descriptionOnly && changedFields.length > 0 && !draft.descricao.trim()) validation = 'Informe a descrição do equipamento.';
   const original = projectEquipmentDraft(snapshot), dirty = Object.keys(original).some(key => draft[key as ProjectEquipmentField] !== original[key as ProjectEquipmentField]);
   const locked = save.locked || saved;
   useEquipmentExitGuard(open && dirty, save.busy || save.uncertain, save.stale, leaving);
@@ -51,22 +52,24 @@ export function ProjectEquipmentEditor({ snapshot }: { snapshot: ProjectEquipmen
     setDraft(projectEquipmentDraft(snapshot)); setConfirmed(false); save.setError(''); setOpen(false);
     setTimeout(() => launch.current?.focus(), 0);
   }
+  const groups = descriptionOnly ? equipmentFieldGroups.map(group => ({ ...group, fields: group.fields.filter(field => field.key === 'descricao') }))
+    .filter(group => group.fields.length) : equipmentFieldGroups;
   return <div className={s.editor} data-project-equipment-editor>
-    {!open ? <button ref={launch} type="button" className="button secondary" onClick={() => setOpen(true)}><Icon name="edit" size={14} />Editar dados técnicos</button>
+    {!open ? <button ref={launch} type="button" className="button secondary" onClick={() => setOpen(true)}><Icon name="edit" size={14} />{descriptionOnly ? 'Editar descrição do equipamento' : 'Editar dados técnicos'}</button>
       : <form onSubmit={event => { event.preventDefault(); submit(); }}>
-        <h3 ref={heading} tabIndex={-1}>Editar dados técnicos do equipamento</h3>
-        <p className={s.intro}>Confira os dados e revise as alterações antes de salvar. Campos vazios removem somente a informação alterada.</p>
+        <h3 ref={heading} tabIndex={-1}>{descriptionOnly ? 'Editar descrição do equipamento' : 'Editar dados técnicos do equipamento'}</h3>
+        {!descriptionOnly && <p className={s.intro}>Confira os dados e revise as alterações antes de salvar. Campos vazios removem somente a informação alterada.</p>}
         <p className={s.context}>Projeto: <strong>{snapshot.project.numero ? `OS ${snapshot.project.numero.trim()}` : 'Projeto em recebimento'}</strong> · Equipamento: <strong>{snapshot.equipment?.numero_serie || snapshot.equipment?.modelo || snapshot.equipment?.fabricante || 'Equipamento vinculado'}</strong></p>
         <EngineeringSaveNotice state={save} reload={destination} />
         {save.busy && <p role="status" className="notice">Salvando dados técnicos…</p>}{saved && <p role="status" className="notice success">Dados técnicos salvos. Atualizando o projeto…</p>}
         <fieldset className={s.fields} disabled={locked}>
-          {equipmentFieldGroups.map(group => <fieldset key={group.id} className={s.section}><legend>{group.title}</legend><div className="form-grid">
+          {groups.map(group => <fieldset key={group.id} className={s.section}><legend>{group.title}</legend><div className="form-grid">
             {group.fields.map(field => <div key={field.key} className={`field ${'multiline' in field ? 'span-all' : ''}`}>
-              <label htmlFor={`equipment-${field.key}`}>{field.label}</label>
+              <label htmlFor={`${descriptionOnly ? 'project-description' : 'equipment'}-${field.key}`}>{descriptionOnly ? 'Descrição do equipamento' : field.label}</label>
               {field.key === 'placa_motor' ? <select id={`equipment-${field.key}`} value={draft[field.key]} onChange={event => update(field.key, event.target.value)}>
                 <option value="">Não informado</option><option value="c___placa">Com placa</option><option value="s___placa">Sem placa</option>
                 {!!draft[field.key] && !['c___placa', 's___placa'].includes(draft[field.key]) && <option value={draft[field.key]}>Valor atual: {draft[field.key]}</option>}
-              </select> : 'multiline' in field ? <textarea id={`equipment-${field.key}`} rows={3} value={draft[field.key]} onChange={event => update(field.key, event.target.value)} />
+              </select> : 'multiline' in field ? <textarea id={`${descriptionOnly ? 'project-description' : 'equipment'}-${field.key}`} rows={3} maxLength={10_000} value={draft[field.key]} onChange={event => update(field.key, event.target.value)} />
                 : <input id={`equipment-${field.key}`} type="text" inputMode={'numeric' in field ? field.key === 'numero_cabos' ? 'numeric' : 'decimal' : undefined} value={draft[field.key]} onChange={event => update(field.key, event.target.value)} />}
               {(field.key === 'fp' || field.key === 'fs') && <p className={s.hint}>Use ponto ou vírgula decimal, sem separador de milhares.</p>}
             </div>)}

@@ -9,13 +9,13 @@ export function Stat({ label, value, detail, icon, accent = false }: { label: st
 }
 const labels: Record<string, string> = {
   administrador: 'Administrador', padr_o: 'Padrão', mobile: 'Operador mobile', cliente: 'Cliente', auditor: 'Auditor', vendedor: 'Vendedor',
-  em_an_lise: 'Em análise', aprovado: 'Aprovado', direcionado: 'Em revisão', reprovado: 'Reprovado', nulo: 'Pendente', peritagem: 'Peritagem', executando: 'Executando', em_dia: 'Executando', pendente: 'Pendente', finalizado: 'Finalizado', atrasado: 'Atrasado', retornado: 'Retornado', n_a: 'N/A',
+  concluido: 'Concluído', em_an_lise: 'Em análise', aprovado: 'Aprovado', direcionado: 'Em revisão', reprovado: 'Reprovado', nulo: 'Pendente', peritagem: 'Peritagem', executando: 'Executando', em_dia: 'Executando', pendente: 'Pendente', finalizado: 'Finalizado', atrasado: 'Atrasado', retornado: 'Retornado', n_a: 'N/A',
   equipamento_inspecionado: 'Equipamento inspecionado', aguardando_aprova__o: 'Aguardando aprovação', sem_status: 'Sem status', revis_o_comercial: 'Revisão comercial', revis_o_comercial0: 'Revisão comercial', finalizando_para_faturar: 'Finalizado para faturar', susponso__hold_: 'Suspenso', aguardando_recebimento_equipamento: 'Aguardando recebimento', equipamento_em_inspe__o: 'Em inspeção', sem_previs_o: 'Sem previsão', investiga__o_de_garantia: 'Investigação de garantia', executando_com_garantia: 'Executando com garantia', cancelado: 'Cancelado',
   para_execu__o: 'Para execução', liberado_para_montagem: 'Liberado para montagem', liberado_para_ensaios_parciais: 'Liberado para ensaios', liberado_para_impregna__o: 'Liberado para impregnação', aguardando_coleta: 'Aguardando coleta', coletado: 'Coletado', ativo: 'Ativo', inativo: 'Inativo', sim: 'Sim', n_o: 'Não', c___placa: 'Com placa', s___placa: 'Sem placa', obrigat_ria: 'Obrigatória', complementar: 'Complementar',
 };
 export const display = (value: unknown): string => value == null || value === '' ? 'Não informado' : labels[String(value)] || String(value).replace(/_/g, ' ');
 export function Status({ value, label }: { value?: string | null; label?: string }) {
-  const tone = ['aprovado', 'finalizado', 'ativo', 'executando', 'em_dia'].includes(value || '') ? 'green' : ['reprovado', 'atrasado', 'cancelado', 'inativo'].includes(value || '') ? 'red' : ['direcionado', 'retornado', 'aguardando_aprova__o', 'em_an_lise'].includes(value || '') ? 'amber' : 'neutral';
+  const tone = ['aprovado', 'concluido', 'finalizado', 'ativo', 'executando', 'em_dia'].includes(value || '') ? 'green' : ['reprovado', 'atrasado', 'cancelado', 'inativo'].includes(value || '') ? 'red' : ['direcionado', 'retornado', 'aguardando_aprova__o', 'em_an_lise'].includes(value || '') ? 'amber' : 'neutral';
   return <span className={`status status-${tone}`}><span />{label || display(value)}</span>;
 }
 export function ProjectDeadline({ project }: { project: Record<string, unknown> }) {

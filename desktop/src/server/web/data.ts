@@ -64,9 +64,9 @@ function checked<T extends { error: { message: string } | null }>(result: T): T 
 function ids(values: unknown[]): string[] { return [...new Set(values.filter((v): v is string => typeof v === 'string' && uuid.safeParse(v).success))]; }
 /** Read-only presentation: a canonical equipment must point back to this project. */
 export function projectEquipmentDisplay(project: WebRow, equipment?: WebRow | null): string | null {
-  if (typeof project.descricao_equipamento === 'string' && project.descricao_equipamento.length) return project.descricao_equipamento;
-  if (!project.equipamento_id || !equipment || equipment.id !== project.equipamento_id || equipment.projeto_id !== project.id) return null;
-  return typeof equipment.descricao === 'string' && equipment.descricao.length ? equipment.descricao : null;
+  if (project.equipamento_id && equipment && equipment.id === project.equipamento_id && equipment.projeto_id === project.id &&
+    typeof equipment.descricao === 'string' && equipment.descricao.trim()) return equipment.descricao;
+  return typeof project.descricao_equipamento === 'string' && project.descricao_equipamento.trim() ? project.descricao_equipamento : null;
 }
 const MEDIA_ANSWER_TYPES = new Set(['foto', 'foto_antes_depois', 'assinatura', 'imagem', 'imagens']);
 function hasMediaReference(value: unknown): boolean {
@@ -127,10 +127,10 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
   async function getOverview() {
     requireCapability('em.portal.read');
     const access = { projects: allowed('em.projects.read'), forms: allowed('em.forms.read'), planning: allowed('em.planning.read'), documents: allowed('em.documents.read') };
-    const makeTasks = (records: WebRow[], overdue: WebRow[]): WebRow[] => [
-      ...records.map(row => ({ ...row, kind: 'review', title: `${allowed('em.forms.review') ? 'Avaliar' : 'Consultar'} formulário ${row.codigo_text || row.codigo || ''}`, href: `/formularios/${row.id}` })),
-      ...overdue.map(row => ({ ...row, kind: 'overdue', title: `Prazo vencido · ${row.numero_projeto || 'Projeto'}`, href: access.projects ? `/projetos/${row.projeto_id}?tab=planejamento` : '/planejamento' })),
-    ];
+    const makeTasks = (overdue: WebRow[]): WebRow[] => overdue.map(row => ({
+      ...row, kind: 'overdue', title: `Prazo vencido · ${row.numero_projeto || 'Projeto'}`,
+      href: access.projects ? `/projetos/${row.projeto_id}?tab=planejamento` : '/planejamento',
+    }));
     if (operationRead) {
       const value = await operationRead('overview', access);
       const count = (key: string, permitted: boolean): number | null => {
@@ -145,7 +145,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
       if (!rowArray(recentProjects) || !rowArray(recentRecords) || !rowArray(overdue)
         || recentProjects.length > Math.min(8, counts.projects ?? 0) || recentRecords.length > Math.min(8, counts.awaitingReview ?? 0)
         || overdue.length > Math.min(8, counts.overdueCells ?? 0)) throw queryUnavailable();
-      return { access, counts, recentProjects, recentRecords, tasks: makeTasks(recentRecords, overdue) };
+      return { access, counts, recentProjects, recentRecords, tasks: makeTasks(overdue) };
     }
     const none = { error: null, data: [] };
     const [projects, activeProjects, overdueProjects, awaitingReview, overdueCells, reportCount, attachmentCount, recent, records, overdue] = await Promise.all([
@@ -162,7 +162,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     const recentClients = await byIds('rm_clientes', CLIENT, recentRows.map(row => row.cliente_id));
     const recentProjects: WebRow[] = recentRows.map(row => ({ ...row, cliente_nome: recentClients.find(customer => customer.id === row.cliente_id)?.nome || row.cliente_nome_exportacao || null }));
     const recentRecords = (checked(records) as any).data as WebRow[];
-    const tasks = makeTasks(recentRecords, (checked(overdue) as any).data as WebRow[]);
+    const tasks = makeTasks((checked(overdue) as any).data as WebRow[]);
     return { access, counts: { projects, activeProjects, overdueProjects, awaitingReview, overdueCells, documents: access.documents ? (reportCount ?? 0) + (attachmentCount ?? 0) : null }, recentProjects, recentRecords, tasks };
   }
   async function listProjects(filters: ProjectFilters = {}) {
@@ -187,7 +187,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
       all('rm_clientes', 'id,nome', undefined, 'nome'), allowed('em.planning.read') ? all('rm_celulas', CELL, undefined, 'nome') : [], options('status_pcp'),
     ]);
     const names = new Map(clients.map(row => [row.id, row.nome]));
-    const needingEquipment = result.rows.filter(row => !row.descricao_equipamento && row.equipamento_id);
+    const needingEquipment = result.rows.filter(row => row.equipamento_id);
     const equipmentIds = ids(needingEquipment.map(row => row.equipamento_id));
     const projectIds = ids(needingEquipment.map(row => row.id));
     // At most one page (25) of referenced IDs; always restrict both sides before returning any metadata.

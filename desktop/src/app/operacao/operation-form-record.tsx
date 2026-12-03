@@ -208,9 +208,9 @@ export function OperationFormRecord({ data, href, catalog, selection, correction
         </details>)}
       </fieldset>
       <div ref={feedback} tabIndex={-1} className={s.executionFeedback} aria-live="polite">
-        {receipt && <div className={s.notice} role="status"><strong>{record ? 'Correções enviadas' : 'Formulário enviado'}</strong>
-          <p>{record ? receipt.pending ? `Respostas pendentes de revisão · ${receipt.pending}` : 'O registro voltou para análise no portal.'
-            : `Registro ${receipt.code} em análise no portal EM.`}</p>
+        {receipt && <div className={s.notice} role="status"><strong>{receipt.status === 'concluido' ? 'Formulário concluído com sucesso' : record ? 'Correções registradas' : 'Formulário registrado'}</strong>
+          <p>{receipt.status === 'concluido' ? 'As respostas estão disponíveis para consulta no histórico do projeto.'
+            : receipt.pending ? `Respostas pendentes de correção · ${receipt.pending}` : `Registro ${receipt.code || ''} disponível para consulta no portal EM.`}</p>
           <p className={s.statusProtocol}>Protocolo {receipt.protocol}</p>
           <a className={s.secondaryButton} href={record ? currentHref : operationFormHref(`${catalog}/registros/${receipt.id}`, peritagem)}>
             Consultar registro{record && ' atualizado'}

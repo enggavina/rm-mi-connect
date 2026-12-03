@@ -47,7 +47,7 @@ export function recordSections(answers: WebRow[], questions: WebRow[], items: We
 }
 
 export function mayReview(record: WebRow, profile: { id: string; perfil: string }): boolean {
-  return record.status === 'em_an_lise' && record.preenchido === true && (
+  return ['em_an_lise', 'concluido'].includes(record.status) && record.preenchido === true && (
     profile.perfil === 'administrador' || profile.id === record.avaliador_user_id ||
     (Array.isArray(record.aprovadores_ids) && record.aprovadores_ids.includes(profile.id))
   );

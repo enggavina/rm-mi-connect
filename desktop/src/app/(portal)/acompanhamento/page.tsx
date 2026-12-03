@@ -17,7 +17,6 @@ export default async function Acompanhamento() {
     {Object.values(access).some(Boolean) && <div className="stats-grid">
       {access.projects && <Stat label="Projetos em operação" value={counts.activeProjects ?? 0} detail={`${counts.projects} projetos na base`} icon="folder" />}
       {access.projects && counts.overdueProjects !== null && <Stat label="Projetos com prazo vencido" value={counts.overdueProjects} icon="clock" accent />}
-      {access.forms && <Stat label="Formulários em análise" value={counts.awaitingReview ?? 0} detail="Registros aguardando avaliação" icon="clipboard" accent />}
       {access.planning && <Stat label="Células com prazo vencido" value={counts.overdueCells ?? 0} detail="Etapas visíveis ainda não finalizadas" icon="clock" />}
       {access.documents && <Stat label="Documentos e anexos" value={counts.documents ?? 0} detail="Arquivos vinculados aos projetos" icon="file" />}
     </div>}
