@@ -1,3 +1,4 @@
+import { ContextBackLink } from '@/components/web/portal-navigation';
 import { notFound } from 'next/navigation';
 import { getStageApproval } from '@/server/web/stage-approval-data';
 import { requireWebUser } from '@/server/web/auth';
@@ -15,7 +16,7 @@ export default async function AprovacaoEtapa({ params }: { params: Promise<{ id:
   const { stage, allocation, project, origin, destination } = data;
   const canProject = !!project && hasWebCapability(session, 'em.projects.read');
   const projectLabel = project?.numero ? `OS ${project.numero}` : project?.nome || 'Projeto sem OS';
-  return <><a className="back-link" href="/aprovacoes"><Icon name="back" size={15} />Todas as aprovações</a>
+  return <><ContextBackLink href="/aprovacoes"><Icon name="back" size={15} />Todas as aprovações</ContextBackLink>
     <PageHeading eyebrow="PCP · APROVAÇÃO DE ETAPA" title={stage.status_cel_proj === 'retornado' ? 'Etapa de retorno' : 'Liberação de etapa'} description={`${projectLabel}${project?.cliente_nome || project?.cliente_nome_exportacao ? ` · ${project.cliente_nome || project.cliente_nome_exportacao}` : ''}`} actions={canProject && <a className="button secondary" href={`/projetos/${project!.id}?tab=aprovacoes`}><Icon name="folder" size={15} />Ver projeto</a>} />
     <section className="panel"><div className="panel-header"><div className={s.route}><strong>{origin?.nome || 'Origem não disponível'}</strong><Icon name="arrow" size={17} /><strong>{destination?.nome || 'Destino não definido'}</strong></div><Status value={stage.status ?? 'nulo'} /></div><div className="panel-content"><Details values={[
       ['Status previsto para a etapa', display(stage.status_cel_proj)], ['Estado atual da célula de origem', allocation ? display(allocation.status) : 'Sem alocação de origem'], ['Aguardar aprovações bloqueadoras', stage.bloquear_avanco_sem_aprov ? 'Sim' : 'Não'],

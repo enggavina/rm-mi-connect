@@ -1,3 +1,4 @@
+import { ContextBackLink } from '@/components/web/portal-navigation';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createWebData } from '@/server/web/data';
@@ -27,7 +28,7 @@ export default async function RegistroFormulario({ params, searchParams }: { par
   const reportsForRecord = project && record.status === 'aprovado' && !!session.sso && projectReportsEnabled()
     && hasWebCapability(session, 'em.projects.read') && hasWebCapability(session, 'em.documents.read');
   return <>
-    <Link className="back-link" href="/formularios"><Icon name="back" size={15} />Todos os formulários</Link>
+    <ContextBackLink href="/formularios"><Icon name="back" size={15} />Todos os formulários</ContextBackLink>
     <PageHeading eyebrow="CONSULTA E REVISÃO" title={title} description={`${record.codigo_text || (record.codigo != null ? `Registro ${record.codigo}` : 'Registro de formulário')}${projectLabel ? ` · OS ${projectLabel}` : ''}`} actions={project && <>
       {reportsForRecord && <Link className="button" href={`/projetos/${project.id}?tab=relatorios&registro=${record.id}`}>Relatórios deste registro</Link>}
       <Link className="button secondary" href={`/projetos/${project.id}?tab=formularios`}><Icon name="folder" size={15} />Ver projeto</Link>

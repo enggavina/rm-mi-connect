@@ -5,6 +5,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { service, type OutboxRow, type Row } from '../src/core';
 import { PROJECT_PAGE_SIZE, type ProjectCardSummary } from '../src/core/project-cache';
+import { projectDeadline } from '../../desktop/src/shared/project-deadline';
 import { canAccessCell, cellAllocations } from '../src/domain/journey';
 import { parseProjectQr, projectQrContextCurrent, projectQrContextKey, readProjectQr, type ProjectQrContext } from '../src/domain/project-qr';
 import { cellProjectLogs, cellProjectStages, cellStatusOptions, indexProjectEquipment, projectClientName, projectCoverPhoto, projectEquipmentDescription, projectMatchesSearch, queuedProjectActions } from '../src/domain/project-actions';
@@ -54,6 +55,15 @@ function ProjectListCard({ title, client, name, equipment, uri, visible, comment
     : <Card>{content()}</Card>;
 }
 
+function ProjectDeadlineBadges({ project }: { project?: Record<string, unknown> }) {
+  if (!project) return null;
+  const deadline = projectDeadline(project);
+  return <>
+    {project.status_pcp === 'atrasado' && <Badge text="Projeto atrasado" alert />}
+    {deadline.text !== '—' && <Badge text={`Entrega prevista ${deadline.text}${deadline.overdue ? ' · Prazo vencido' : ''}`} alert={deadline.overdue} />}
+  </>;
+}
+
 function ProjectCard({ allocation, project, clients, equipmentIndex, records, catalogsLoaded, stages, logs, users, queue, queueReady, visible }: { allocation: Row; project?: Row; clients: Row[]; equipmentIndex: ReadonlyMap<string, Row | null>; records: Row[]; catalogsLoaded: boolean; stages: Row[]; logs: Row[]; users: Row[]; queue: OutboxRow[]; queueReady: boolean; visible: boolean }) {
   const [history, setHistory] = useState(false);
   const photos = useRows('rm_fotos', { field: 'projeto_id', value: allocation.projeto_id }, !service.projectCacheEnabled || visible);
@@ -73,7 +83,9 @@ function ProjectCard({ allocation, project, clients, equipmentIndex, records, ca
     {!!ownLogs.length && <Button secondary title={history ? 'Recolher histórico de aprovações' : 'Consultar histórico de aprovações'} onPress={() => setHistory(!history)} />}
     {history && ownLogs.map(log => <View key={log.id} style={{ gap: 4, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}><Text style={[s.body, cover && coverText]}>{label(log.status_aprovacao)} · {users.find(user => user.id === log.aprovador_id)?.nome || 'Aprovador registrado'}</Text><Text style={[s.muted, cover && coverText]}>{new Date(log.data_aprovacao || log.created_at).toLocaleString('pt-BR')}</Text></View>)}
     {allocation.bloqueada === 'sim' && <Badge text="Execução bloqueada" alert />}
-    {allocation.data_limite && <Badge text={`Prazo: ${new Date(allocation.data_limite).toLocaleDateString('pt-BR')}`} alert={Date.parse(allocation.data_limite) < Date.now() && allocation.status !== 'finalizado'} />}
+    <View style={s.row}><ProjectDeadlineBadges project={project} />
+      {allocation.data_limite && <Badge text={`Prazo da célula: ${new Date(allocation.data_limite).toLocaleDateString('pt-BR')}`} alert={Date.parse(allocation.data_limite) < Date.now() && allocation.status !== 'finalizado'} />}
+    </View>
     <ProjectOfflineControl cellId={allocation.celula_id} projectId={allocation.projeto_id} compact visible={visible} />
     <Button title="Abrir projeto" onPress={() => router.push({ pathname: '/projeto', params })} />
   </ProjectListCard>;
@@ -195,7 +207,8 @@ function CachedProjectCard({ summary, cellId, visible, queue }: { summary: Proje
     <View style={s.row}><Badge text={`${summary.approved_count} ${summary.approved_count === 1 ? 'etapa aprovada' : 'etapas aprovadas'}`} />
       <Badge text={`${summary.approval_log_count} ${summary.approval_log_count === 1 ? 'registro no histórico' : 'registros no histórico'}`} />
       {summary.blocked && <Badge text="Execução bloqueada" alert />}
-      {!!summary.deadline && <Badge text={`Prazo: ${new Date(summary.deadline).toLocaleDateString('pt-BR')}`} alert={Date.parse(summary.deadline) < Date.now() && summary.status !== 'finalizado'} />}
+      <ProjectDeadlineBadges project={summary} />
+      {!!summary.deadline && <Badge text={`Prazo da célula: ${new Date(summary.deadline).toLocaleDateString('pt-BR')}`} alert={Date.parse(summary.deadline) < Date.now() && summary.status !== 'finalizado'} />}
     </View>
     {!!summary.approval_log_count && <Button secondary title={history ? 'Recolher histórico de aprovações' : 'Consultar histórico de aprovações'} onPress={() => setHistory(!history)} />}
     {history && <>

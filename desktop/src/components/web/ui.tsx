@@ -1,4 +1,6 @@
 import { Icon, type IconName } from './icons';
+import { projectDeadline } from '@/shared/project-deadline';
+import { isValidElement } from 'react';
 export function PageHeading({ eyebrow, title, description, actions }: { eyebrow?: string; title: string; description?: string; actions?: React.ReactNode }) {
   return <div className="page-heading"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1>{description && <p className="page-description">{description}</p>}</div>{actions && <div className="heading-actions">{actions}</div>}</div>;
 }
@@ -15,6 +17,10 @@ export const display = (value: unknown): string => value == null || value === ''
 export function Status({ value, label }: { value?: string | null; label?: string }) {
   const tone = ['aprovado', 'finalizado', 'ativo', 'executando', 'em_dia'].includes(value || '') ? 'green' : ['reprovado', 'atrasado', 'cancelado', 'inativo'].includes(value || '') ? 'red' : ['direcionado', 'retornado', 'aguardando_aprova__o', 'em_an_lise'].includes(value || '') ? 'amber' : 'neutral';
   return <span className={`status status-${tone}`}><span />{label || display(value)}</span>;
+}
+export function ProjectDeadline({ project }: { project: Record<string, unknown> }) {
+  const { text, overdue } = projectDeadline(project);
+  return <span className={overdue ? 'project-deadline-overdue' : undefined}>{text}{overdue && ' · Prazo vencido'}</span>;
 }
 export const date = (value: unknown, withTime = false): string => {
   if (!value) return '—'; const parsed = new Date(String(value)); if (Number.isNaN(parsed.getTime())) return '—';
@@ -35,5 +41,5 @@ export function Pagination({ page, pageSize, total, base, filters = {} }: { page
   return <div className="pagination"><span>{total ? `${((page - 1) * pageSize + 1).toLocaleString('pt-BR')}–${Math.min(page * pageSize, total).toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} registros` : 'Nenhum registro'}</span><div>{page > 1 ? <a className="button small secondary" href={href(page - 1)}>Anterior</a> : <span className="button small secondary disabled">Anterior</span>}<span className="page-number">{page} / {pages}</span>{page < pages ? <a className="button small secondary" href={href(page + 1)}>Próxima<Icon name="chevron" size={14} /></a> : <span className="button small secondary disabled">Próxima</span>}</div></div>;
 }
 export function Details({ values }: { values: [string, unknown][] }) {
-  return <dl className="details-grid">{values.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value == null || value === '' ? '—' : String(value)}</dd></div>)}</dl>;
+  return <dl className="details-grid">{values.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{isValidElement(value) ? value : value == null || value === '' ? '—' : String(value)}</dd></div>)}</dl>;
 }

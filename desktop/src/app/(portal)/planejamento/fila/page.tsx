@@ -1,3 +1,4 @@
+import { ContextBackLink } from '@/components/web/portal-navigation';
 import { notFound } from 'next/navigation';
 import { getCellQueue, getPcpChoices } from '@/server/web/pcp-data';
 import { requireWebUser } from '@/server/web/auth';
@@ -34,7 +35,7 @@ export default async function FilaCelula({ searchParams }: { searchParams: Promi
   const current = !!item && queueAllocationMatches(item, allocation) && !!availability && !!projectData
     && availabilityMatchesContext(availability, projectData.project, allocation!);
   const planningChoices = item && current && canEdit && !availability?.project.closed ? await editorChoices('planning') : null;
-  return <><a className="back-link" href="/planejamento"><Icon name="back" size={15} />Voltar ao planejamento</a>
+  return <><ContextBackLink href="/planejamento"><Icon name="back" size={15} />Voltar ao planejamento</ContextBackLink>
     <PageHeading eyebrow="PCP · SEQUÊNCIA DA OPERAÇÃO" title={snapshot ? `Fila · ${snapshot.cell.nome || 'Célula'}` : 'Fila da célula'} description="Escolha uma célula para conferir os trabalhos abertos, definir prioridades e organizar a sequência. Alocações ocultas no mobile também participam desta fila." actions={snapshot && <a className="button secondary" href={`/cronograma?view=gantt&scope=cell&cell=${snapshot.cell.id}`}>Gantt da célula</a>} />
     <PcpNavigation active="queue" canProjects={canProjects} />
     <section className="panel"><div className="panel-content"><form action="/planejamento/fila" className={s.selector}><div className="field"><label htmlFor="queue-cell">Célula</label><select id="queue-cell" name="cell" required defaultValue={cellId}><option value="">Selecione a célula</option>{choices.cells.map(cell => <option key={cell.id} value={cell.id}>{cell.nome}</option>)}</select></div><button className="button secondary" type="submit">Abrir fila</button></form></div></section>

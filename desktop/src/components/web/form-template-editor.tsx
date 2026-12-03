@@ -1,4 +1,5 @@
 'use client';
+import { compatibleEquipmentField, equipmentFieldLabels, type EquipmentField } from '@/shared/form-equipment-fields';
 import { useEffect, useState } from 'react';
 import { formTemplateContentBytes } from '@/shared/form-template-size';
 import { Icon } from './icons';
@@ -55,11 +56,22 @@ export function FormTemplateEditor({ draft, choices }: { draft: TemplateDraft; c
       <div className={s.editor}><nav className={s.outline} aria-label="Questões do modelo">{questions.map(row => <button key={row.id} type="button" aria-pressed={selected === row.id} className={row.tipo === 'subt_tulo' ? s.heading : ''} onClick={() => { setSelected(row.id); setRemoving(''); }}><span>{row.indice}. {row.enunciado || (row.tipo === 'subt_tulo' ? 'Subtítulo sem nome' : 'Questão sem enunciado')}</span><small>{choices.questionTypes.find(item => item.option_key === row.tipo)?.bubble_display || row.tipo}{row.obrigatorio ? ' · Obrigatória' : ''}</small></button>)}{!questions.length && <p className={s.notes} style={{ padding: 18 }}>Adicione um subtítulo ou uma questão para começar.</p>}</nav>
         <section className={s.question}>{question ? <><h2>{question.tipo === 'subt_tulo' ? 'Editar subtítulo' : 'Editar questão'}</h2><div className="form-grid">
           <div className="field"><label htmlFor="question-position">Posição</label><input id="question-position" inputMode="decimal" maxLength={60} value={question.indice} onChange={event => updateQuestion({ indice: event.target.value.replace(',', '.') })} /><span className="form-note">Aceita frações. Alterar a posição pode mover a questão para outro subtítulo.</span></div>
-          <div className="field"><label htmlFor="question-type">Tipo de resposta</label><select id="question-type" value={question.tipo} onChange={event => updateQuestion({ tipo: event.target.value })}>{choices.questionTypes.map(item => <option key={item.option_key} value={item.option_key}>{item.bubble_display}</option>)}</select></div>
+          <div className="field"><label htmlFor="question-type">Tipo de resposta</label><select id="question-type" value={question.tipo} onChange={event => {
+            const tipo = event.target.value;
+            updateQuestion({ tipo, equipment_field: question.equipment_field && compatibleEquipmentField(question.equipment_field, tipo) ? question.equipment_field : null });
+          }}>{choices.questionTypes.map(item => <option key={item.option_key} value={item.option_key}>{item.bubble_display}</option>)}</select></div>
           <div className="field span-all"><label htmlFor="question-label">{question.tipo === 'subt_tulo' ? 'Título do subtítulo' : 'Enunciado'}</label><textarea id="question-label" value={question.enunciado} onChange={event => updateQuestion({ enunciado: event.target.value })} /></div>
           <div className="field span-all"><label htmlFor="question-help">Texto de orientação</label><textarea id="question-help" value={question.subtitulo ?? ''} onChange={event => updateQuestion({ subtitulo: textOrNull(event.target.value) })} /></div>
           <div className="field"><label htmlFor="question-tag">Identificação / tag</label><input id="question-tag" value={question.tag ?? ''} onChange={event => updateQuestion({ tag: textOrNull(event.target.value) })} /></div>
           {question.tipo !== 'subt_tulo' && <label className="check-label"><input type="checkbox" checked={question.obrigatorio} onChange={event => updateQuestion({ obrigatorio: event.target.checked })} />Resposta obrigatória</label>}
+          {dimensionTypes.has(question.tipo) && <div className="field"><label htmlFor="question-equipment-field">Alimentar cadastro do equipamento</label>
+            <select id="question-equipment-field" value={question.equipment_field ?? ''} onChange={event => updateQuestion({ equipment_field: (event.target.value || null) as EquipmentField | null })}>
+              <option value="">Sem vínculo</option>
+              {Object.entries(equipmentFieldLabels).filter(([field]) => compatibleEquipmentField(field, question.tipo)).map(([field, label]) =>
+                <option key={field} value={field} disabled={questions.some(row => row.id !== question.id && row.equipment_field === field)}>{label}</option>)}
+            </select>
+            <span className="form-note">A resposta válida pode preencher este campo após a conclusão e a aprovação exigida.</span>
+          </div>}
           {(question.tipo === 'data' || question.tipo === 'hora' || question.subtipo) && <div className="field"><label htmlFor="question-subtype">Intervalo</label><select id="question-subtype" value={question.subtipo ?? ''} onChange={event => updateQuestion({ subtipo: textOrNull(event.target.value) })}>{option(choices.subtypes.filter(item => item.option_key === (question.tipo === 'data' ? 'intervalo_de_datas' : question.tipo === 'hora' ? 'intervalo_de_hor_rios' : '')), question.subtipo, 'Valor único')}</select></div>}
           {(dimensionTypes.has(question.tipo) || question.dimensoes) && <div className="field"><label htmlFor="question-unit">Unidade</label><select id="question-unit" value={question.dimensoes ?? ''} onChange={event => updateQuestion({ dimensoes: textOrNull(event.target.value) })}>{option(dimensionTypes.has(question.tipo) ? choices.dimensions : [], question.dimensoes, 'Sem unidade')}</select></div>}
           {(question.tipo === 'colaborador' || question.colaborador_filtro_perfil) && <div className="field"><label htmlFor="question-profile">Perfil dos colaboradores</label><select id="question-profile" value={question.colaborador_filtro_perfil ?? ''} onChange={event => updateQuestion({ colaborador_filtro_perfil: textOrNull(event.target.value) })}>{option(question.tipo === 'colaborador' ? choices.profiles : [], question.colaborador_filtro_perfil, 'Todos os perfis ativos')}</select></div>}

@@ -1,3 +1,4 @@
+import { projectBusinessDayStart } from '@/shared/project-deadline';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { pageNumber, searchTerm, uuid } from './policy';
 import type { CorporateCapability } from './sso-policy';
@@ -138,6 +139,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
         return result;
       };
       const counts = { projects: count('projects', access.projects), activeProjects: count('activeProjects', access.projects),
+        overdueProjects: value?.counts?.overdueProjects === undefined ? null : count('overdueProjects', access.projects),
         awaitingReview: count('awaitingReview', access.forms), overdueCells: count('overdueCells', access.planning), documents: count('documents', access.documents) };
       const { recentProjects, recentRecords, overdue } = value;
       if (!rowArray(recentProjects) || !rowArray(recentRecords) || !rowArray(overdue)
@@ -146,8 +148,9 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
       return { access, counts, recentProjects, recentRecords, tasks: makeTasks(recentRecords, overdue) };
     }
     const none = { error: null, data: [] };
-    const [projects, activeProjects, awaitingReview, overdueCells, reportCount, attachmentCount, recent, records, overdue] = await Promise.all([
+    const [projects, activeProjects, overdueProjects, awaitingReview, overdueCells, reportCount, attachmentCount, recent, records, overdue] = await Promise.all([
       access.projects ? count('rm_projetos') : null, access.projects ? count('rm_projetos', q => q.is('data_real_de_entrega', null).or(ACTIVE)) : null,
+      access.projects ? count('rm_projetos', q => q.is('data_real_de_entrega', null).or(ACTIVE).lt('data_prevista_final', projectBusinessDayStart())) : null,
       access.forms ? count('rm_registros_formulario', q => q.eq('status', 'em_an_lise')) : null,
       access.planning ? count('rm_celulas_projeto', q => q.eq('retirada', false).lt('data_limite', new Date().toISOString()).neq('status', 'finalizado').eq('visibilidade', true)) : null,
       access.documents ? count('rm_documentos') : null, access.documents ? count('rm_docs') : null,
@@ -160,7 +163,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     const recentProjects: WebRow[] = recentRows.map(row => ({ ...row, cliente_nome: recentClients.find(customer => customer.id === row.cliente_id)?.nome || row.cliente_nome_exportacao || null }));
     const recentRecords = (checked(records) as any).data as WebRow[];
     const tasks = makeTasks(recentRecords, (checked(overdue) as any).data as WebRow[]);
-    return { access, counts: { projects, activeProjects, awaitingReview, overdueCells, documents: access.documents ? (reportCount ?? 0) + (attachmentCount ?? 0) : null }, recentProjects, recentRecords, tasks };
+    return { access, counts: { projects, activeProjects, overdueProjects, awaitingReview, overdueCells, documents: access.documents ? (reportCount ?? 0) + (attachmentCount ?? 0) : null }, recentProjects, recentRecords, tasks };
   }
   async function listProjects(filters: ProjectFilters = {}) {
     requireCapability('em.projects.read');

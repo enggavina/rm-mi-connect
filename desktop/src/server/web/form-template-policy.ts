@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { mutationError, uuid } from './policy';
 import { formTemplateContentBytes } from '../../shared/form-template-size';
+import { compatibleEquipmentField, equipmentFieldLabels } from '../../shared/form-equipment-fields';
 export { formTemplateContentBytes } from '../../shared/form-template-size';
 
 export const FORM_TEMPLATE_MAX_BYTES = 800_000;
@@ -24,19 +25,26 @@ export const formTemplateQuestionSchema = z.object({
   subtitulo: optionalText, tag: optionalText, tipo: z.enum(questionTypes),
   subtipo: z.enum(questionSubtypes).nullable(), dimensoes: z.enum(questionDimensions).nullable(),
   obrigatorio: z.boolean(), colaborador_filtro_perfil: z.enum(collaboratorProfiles).nullable(),
+  equipment_field: z.enum(Object.keys(equipmentFieldLabels) as (keyof typeof equipmentFieldLabels)[]).nullish(),
   items: z.array(formTemplateItemSchema).max(5000),
 }).strict();
 export const formTemplateContentSchema = z.object({
   titulo: z.string(), descricao: optionalText, title: optionalText, description: optionalText,
   tipo: z.enum(formTypes).nullable(), questions: z.array(formTemplateQuestionSchema).max(1000),
 }).strict().superRefine((content, context) => {
-  let totalItems = 0; const ids = new Set<string>();
+  let totalItems = 0; const ids = new Set<string>(); const destinations = new Set<string>();
   const add = (id: string, path: (string | number)[]) => {
     if (ids.has(id)) context.addIssue({ code: 'custom', path, message: 'Cada questão e opção deve ter um identificador exclusivo.' });
     ids.add(id);
   };
   content.questions.forEach((question, q) => {
     add(question.id, ['questions', q, 'id']); totalItems += question.items.length;
+    if (question.equipment_field) {
+      if (!compatibleEquipmentField(question.equipment_field, question.tipo) || destinations.has(question.equipment_field)) {
+        context.addIssue({ code: 'custom', path: ['questions', q, 'equipment_field'], message: 'Escolha um campo compatível ainda não usado neste formulário.' });
+      }
+      destinations.add(question.equipment_field);
+    }
     question.items.forEach((item, i) => add(item.id, ['questions', q, 'items', i, 'id']));
   });
   if (totalItems > 5000) context.addIssue({ code: 'custom', path: ['questions'], message: 'Use até 5.000 opções no formulário.' });

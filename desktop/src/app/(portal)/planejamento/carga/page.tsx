@@ -1,3 +1,4 @@
+import { ContextBackLink } from '@/components/web/portal-navigation';
 import { getPlanningLoad } from '@/server/web/pcp-data';
 import { requireWebUser } from '@/server/web/auth';
 import { hasWebCapability } from '@/server/web/auth-policy';
@@ -13,7 +14,7 @@ export default async function CargaPlanejada() {
   const estimated = data.cells.reduce((sum, cell) => sum + cell.estimated_allocations, 0);
   const withoutEstimate = data.cells.reduce((sum, cell) => sum + cell.unestimated_allocations, 0);
   const hours = estimated ? data.cells.reduce((sum, cell) => sum + Number(cell.planned_hours || 0), 0) : null;
-  return <><a className="back-link" href="/planejamento"><Icon name="back" size={15} />Voltar ao planejamento</a>
+  return <><ContextBackLink href="/planejamento"><Icon name="back" size={15} />Voltar ao planejamento</ContextBackLink>
     <PageHeading eyebrow="PCP · CARGA DA OFICINA" title="Carga planejada" description="Confira as alocações abertas e as estimativas de horas informadas em cada célula. Os indicadores incluem trabalhos que ainda estão ocultos no mobile." />
     <PcpNavigation active="load" canProjects={hasWebCapability(session, 'em.projects.read')} />
     <div className="stats-grid"><Stat label="Alocações abertas" value={total} icon="board" /><Stat label="Células com trabalho" value={data.cells.filter(cell => cell.open_allocations > 0).length} icon="users" /><Stat label="Horas previstas informadas" value={hours == null ? '—' : estimatedHours(hours)} detail={hours == null ? 'Sem estimativas de horas' : `${estimated} alocações com estimativa`} icon="clock" /><Stat label="Sem estimativa" value={withoutEstimate} detail="A carga está incompleta enquanto faltarem horas" icon="alert" accent /></div>

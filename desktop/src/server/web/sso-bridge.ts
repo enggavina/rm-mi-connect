@@ -253,6 +253,14 @@ export async function getSsoWebAccess(): Promise<WebAccess> {
   return readSsoWebAccessByHash(tokenHash(nonce));
 }
 
+export async function ssoSessionActivity(touch: boolean) {
+  const nonce = (await cookies()).get(SSO_SESSION_COOKIE)?.value;
+  if (!nonce || !NONCE.test(nonce)) return { enabled: true, expired: true };
+  const result = await rpc('rm_sso_session_activity_v1', { p_hash: tokenHash(nonce), p_touch: touch });
+  if (result?.enabled && result.expired) await endSso();
+  return result;
+}
+
 async function storedSession(hash: string) {
   const record = await rpc('rm_sso_session_get_v2', { p_hash: hash });
   if (!record) return null;

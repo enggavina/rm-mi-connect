@@ -9,6 +9,7 @@ import { CorporateAuthError } from '@/server/web/sso-policy';
 export const dynamic = 'force-dynamic';
 export const metadata = { referrer: 'same-origin' as const };
 const ssoErrors: Record<string, string> = {
+  inatividade: 'Sua sessão foi encerrada devido a 10 minutos de inatividade. Entre novamente para continuar.',
   sso: 'Não foi possível concluir o acesso corporativo. Tente novamente.',
   sso_indisponivel: 'O acesso corporativo está temporariamente indisponível. Tente novamente em instantes.',
   sso_permissao: 'Sua conta não tem acesso autorizado ao EM. Consulte o responsável pelos acessos.',

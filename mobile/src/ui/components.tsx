@@ -106,7 +106,10 @@ export function Screen({ title, subtitle, children, auth = false, backHref, back
     </View>}
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView ref={scrollRef} {...scrollEvents} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 56, gap: 20, maxWidth: auth ? 560 : 1200, width: '100%', alignSelf: 'center' }}>
-        {backHref && <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={() => router.navigate(backHref)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, alignSelf: 'flex-start' }}>
+        {backHref && <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace(backHref);
+        }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, alignSelf: 'flex-start' }}>
           <Feather name="arrow-left" color={C.primary} size={20} /><Text style={{ color: C.primary, fontSize: 15, fontWeight: '700' }}>{backLabel}</Text>
         </Pressable>}
         <View style={{ gap: 7 }}>

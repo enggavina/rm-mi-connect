@@ -11,8 +11,10 @@ export const WORKSHOP_MAX_BYTES = 10 * 1024 * 1024;
 export const activeWorkshopStatuses = [
   'equipamento_inspecionado', 'executando', 'aguardando_aprova__o', 'revis_o_comercial', 'revis_o_comercial0',
   'susponso__hold_', 'equipamento_em_inspe__o', 'sem_previs_o', 'investiga__o_de_garantia', 'executando_com_garantia',
+  'atrasado',
 ] as const;
 const projectLabels: Record<string, string> = {
+  atrasado: 'Atrasado',
   equipamento_inspecionado: 'Equipamento inspecionado', executando: 'Executando', aguardando_aprova__o: 'Aguardando aprovação',
   revis_o_comercial: 'Revisão comercial', revis_o_comercial0: 'Revisão comercial', susponso__hold_: 'Suspenso (HOLD)',
   equipamento_em_inspe__o: 'Equipamento em inspeção', sem_previs_o: 'Sem previsão',

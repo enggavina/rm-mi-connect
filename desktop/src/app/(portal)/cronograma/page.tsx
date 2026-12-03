@@ -1,3 +1,4 @@
+import { ContextBackLink } from '@/components/web/portal-navigation';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createWebData, listProjects } from '@/server/web/data';
@@ -10,7 +11,7 @@ import { createProjectScheduleData } from '@/server/web/project-schedule-data';
 import { getOperationalPhotos } from '@/server/web/operational-photo-data';
 import { createProjectRouteData } from '@/server/web/project-route-data';
 import { allocationRecords, orderedProjectAllocations, scheduleHref, scheduleId, scheduleTab, scheduleView, selectedAllocation, type ScheduleTab } from '@/server/web/project-schedule-policy';
-import { PageHeading, Status, Details, Empty, Pagination, date, display } from '@/components/web/ui';
+import { PageHeading, ProjectDeadline, Status, Details, Empty, Pagination, date, display } from '@/components/web/ui';
 import { Icon } from '@/components/web/icons';
 import { CellEditor } from '@/components/web/editor';
 import { StageApprovalTable } from '@/components/web/stage-approval-list';
@@ -122,9 +123,9 @@ export default async function Cronograma({ searchParams }: { searchParams: Promi
     </tr>)}</tbody></table></div> : <p className="form-note" key={formId}>Aguardando preenchimento pela equipe.</p>];
   }));
 
-  return <>{heading}{viewNavigation}<div className="heading-actions" style={{ marginBottom: 18 }}><a className="back-link" href={scheduleHref()}><Icon name="back" size={15} />Trocar projeto</a><a className="button small secondary" href={`/cronograma?view=gantt&scope=project&project=${projectId}`}>Gantt deste projeto</a></div>
+  return <>{heading}{viewNavigation}<div className="heading-actions" style={{ marginBottom: 18 }}><ContextBackLink href={scheduleHref()}><Icon name="back" size={15} />Trocar projeto</ContextBackLink><a className="button small secondary" href={`/cronograma?view=gantt&scope=project&project=${projectId}`}>Gantt deste projeto</a></div>
     <section className="panel"><div className={`panel-header ${s.projectHeader}`}><div><h2>{project.numero ? `OS ${project.numero}` : project.nome || 'Projeto sem OS'}</h2><p>{data.client?.nome || project.cliente_nome_exportacao || 'Cliente não informado'}</p></div><div className="heading-actions"><Status value={project.status_pcp} /><Link className="button small secondary" href={`/projetos/${projectId}`}>Informações do projeto</Link>{canEditProject && <Link className="button small secondary" href={`/projetos/${projectId}/editar`}><Icon name="edit" size={14} />Editar projeto</Link>}</div></div>
-      <div className="panel-content"><Details values={[[ 'Equipamento', project.descricao_equipamento_exibicao || project.nome ], ['Chegada', date(project.chegada_do_equipamento, true)], ['Início previsto', date(project.data_prevista_inicio)], ['Entrega prevista', date(project.data_prevista_final)], ['Data contratual', date(project.data_contratual)], ['Escopo', project.escopo_abreviado]]} /></div>
+      <div className="panel-content"><Details values={[[ 'Equipamento', project.descricao_equipamento_exibicao || project.nome ], ['Chegada', date(project.chegada_do_equipamento, true)], ['Início previsto', date(project.data_prevista_inicio)], ['Entrega prevista', <ProjectDeadline project={project} />], ['Data contratual', date(project.data_contratual)], ['Escopo', project.escopo_abreviado]]} /></div>
     </section>
     {closed && <p className="notice" role="status">Este projeto está encerrado. O planejamento permanece disponível para consulta.</p>}
     {route && route.total > 0 && canPlan && !closed && (!current || currentWritable) && <details className="panel"><summary className={s.orderSummary}><span>Organizar sequência de execução</span><span className={s.orderClosed}>Expandir</span><span className={s.orderOpen}>Recolher</span></summary><div className="panel-content">

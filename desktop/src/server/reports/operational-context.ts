@@ -1,3 +1,4 @@
+import { projectDeadline } from '@/shared/project-deadline';
 import { z } from 'zod';
 import { dailyLoad } from '@/components/web/capacity-model';
 import { hasWebCapability } from '@/server/web/auth-policy';
@@ -101,6 +102,10 @@ export function projectOperationalView(route: ProjectRouteSnapshot, gantt: Gantt
   const pending = open.filter(row => !row.apontamentos?.em_execucao && !row.apontamentos?.pausados);
   return {
     projeto: { id: route.project.id, os: route.project.numero, nome: route.project.nome, status: route.project.status_pcp,
+      status_rotulo: route.project.status_pcp === 'atrasado' ? 'Atrasado' : null,
+      prazo_vencido: !route.project.closed && planRevisionMatches && projectDeadline({
+        data_prevista_final: plan.planned_end, status_pcp: route.project.status_pcp, data_real_de_entrega: route.project.data_real_de_entrega,
+      }).overdue,
       encerrado: route.project.closed, entregue_em: route.project.data_real_de_entrega,
       inicio_previsto: planRevisionMatches ? plan.planned_start : null, fim_previsto: planRevisionMatches ? plan.planned_end : null,
       prazo_contratual: planRevisionMatches ? plan.contract_date : null, prazo_renegociado: planRevisionMatches ? plan.renegotiated_date : null,

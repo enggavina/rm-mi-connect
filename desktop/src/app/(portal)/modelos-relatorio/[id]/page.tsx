@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { ContextBackLink } from '@/components/web/portal-navigation';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { PageHeading } from '@/components/web/ui';
@@ -16,7 +16,7 @@ export default async function ReportTemplatePage({ params }: { params: Promise<{
   const { model, sources, workshopCode } = await readReportTemplateEditor(session, id).catch(reportPageFailure);
 
   return <>
-    <Link className="back-link" href="/modelos-relatorio">Modelos de relatório</Link>
+    <ContextBackLink href="/modelos-relatorio">Modelos de relatório</ContextBackLink>
     <PageHeading title={model.title} eyebrow={`OFICINA ${workshopCode}`} description={reportCategories[model.category]} />
     <WordTemplateEditor key={`word:${model.id}`} model={model} sources={sources} />
     <ReportTemplateEditor key={`${model.id}:${model.revision}`} model={model} sources={sources} />

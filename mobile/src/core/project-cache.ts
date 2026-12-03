@@ -29,6 +29,7 @@ export type ProjectCardSummary = {
   number: string | null; name: string | null; client: string | null; equipment: string | null;
   status: string | null; deadline: string | null; front_photo_url: string | null; front_thumbnail_url?: string | null;
   cover_photo_url?: string | null;
+  data_prevista_final?: string | null; data_real_de_entrega?: string | null; status_pcp?: string | null;
   approved_count: number; approval_log_count: number; pending_approval: boolean; blocked: boolean;
 };
 type ProjectCacheIdentity = { workshop_id: string; operator_id: string; cell_id: string; cell_name: string };
@@ -81,6 +82,43 @@ async function read(session: CatalogSession, body: object, request: typeof fetch
   } finally { clearTimeout(timeout); }
 }
 
+export type FormHistoryQuery = { recordId: string } | {
+  page: number; sort: 'latest' | 'title'; search?: string; responsible?: string; cellFilter?: string;
+  from?: string; until?: string; status?: string;
+};
+export type FormHistoryEntry = Row & {
+  title: string; cell_name: string; celula_id: string; completed_at: string; responsible: string | null;
+};
+export type FormHistoryPage = { page: number; total: number; cells: { id: string; nome: string }[]; items: FormHistoryEntry[] };
+export type FormHistoryDetail = { entry: FormHistoryEntry; answers: Row[]; headings: Row[] };
+
+export async function fetchFormHistory(session: CatalogSession, cellId: string, projectId: string, query: FormHistoryQuery,
+  request = fetch): Promise<FormHistoryPage | FormHistoryDetail> {
+  if (!isUuid(cellId) || !isUuid(projectId)) throw new ProjectCacheReadError(400);
+  const reply = projectRecord(await read(session, { cellId, projectId, query }, request, `${endpoint}/formularios-respondidos`));
+  if (!reply || reply.cell_id !== cellId || reply.project_id !== projectId ||
+    reply.workshop_id !== session.workshopId || reply.operator_id !== session.operatorId) throw new ProjectCacheReadError(503);
+  const isEntry = (value: unknown): value is FormHistoryEntry => {
+    const entry = projectRecord(value);
+    return !!entry && isUuid(entry.id) && isUuid(entry.celula_id) && isDate(entry.completed_at) &&
+      typeof entry.title === 'string' && typeof entry.cell_name === 'string' && optionalText(entry.responsible);
+  };
+  if ('recordId' in query) {
+    if (!isEntry(reply.entry) || reply.entry.id !== query.recordId || !Array.isArray(reply.headings) ||
+      !Array.isArray(reply.answers) || reply.answers.some(answer => {
+        const row = projectRecord(answer);
+        return !row || !isUuid(row.id) || row.registro_formulario_id !== query.recordId;
+      })) throw new ProjectCacheReadError(503);
+    return { entry: reply.entry, answers: reply.answers, headings: reply.headings };
+  }
+  if (reply.page !== query.page || !count(reply.total) || !Array.isArray(reply.items) || !reply.items.every(isEntry) ||
+    !Array.isArray(reply.cells) || reply.cells.some(value => {
+      const cell = projectRecord(value);
+      return !cell || !isUuid(cell.id) || typeof cell.nome !== 'string';
+    }) || reply.items.length !== Math.max(0, Math.min(25, reply.total - (query.page - 1) * 25))) throw new ProjectCacheReadError(503);
+  return { page: query.page, total: reply.total, items: reply.items, cells: reply.cells };
+}
+
 export async function saveProjectCover(session: CatalogSession, cellId: string, projectId: string, photoId: string, request = fetch) {
   if (![cellId, projectId, photoId].every(isUuid)) throw new ProjectCacheReadError(400);
   const receipt = projectRecord(await read(session, { cellId, projectId, photoId }, request, `${endpoint}/capa`));
@@ -107,6 +145,7 @@ export async function fetchProjectPage(session: CatalogSession, input: ProjectPa
       || ![row.number, row.name, row.client, row.equipment, row.status, row.deadline, row.front_photo_url].every(optionalText)
       || row.cover_photo_url !== undefined && !optionalText(row.cover_photo_url)
       || row.front_thumbnail_url !== undefined && !optionalText(row.front_thumbnail_url)
+      || [row.data_prevista_final, row.data_real_de_entrega, row.status_pcp].some(field => field !== undefined && !optionalText(field))
       || !count(row.approved_count) || !count(row.approval_log_count) || typeof row.pending_approval !== 'boolean'
       || typeof row.blocked !== 'boolean') throw new ProjectCacheReadError(503);
     ids.add(row.project_id);

@@ -1,3 +1,4 @@
+import { ContextBackLink } from '@/components/web/portal-navigation';
 import { notFound } from 'next/navigation';
 import { requireWebUser } from '@/server/web/auth';
 import { hasWebCapability } from '@/server/web/auth-policy';
@@ -19,7 +20,7 @@ export default async function AnexoProjeto({ params, searchParams }: {
   let snapshot: ProjectAttachmentSnapshot | null = null, unavailable = false;
   try { snapshot = await getProjectAttachment(projectId, attachmentId, page); } catch { unavailable = true; }
   if (!snapshot && !unavailable) notFound();
-  const back = <a className="back-link" href={`/projetos/${projectId}?tab=documentos`}><Icon name="back" size={15} />Voltar aos documentos do projeto</a>;
+  const back = <ContextBackLink href={`/projetos/${projectId}?tab=documentos`}><Icon name="back" size={15} />Voltar aos documentos do projeto</ContextBackLink>;
   if (!snapshot) return <>{back}<PageHeading eyebrow="DOCUMENTOS DO PROJETO" title="Anexo indisponível" description="Não foi possível conferir o anexo e suas versões agora." /><section className="panel"><div className={s.unavailable}><p className="notice" role="status">A consulta não foi concluída. <EngineeringReloadLink href={`${base}?page=${page}`}>Recarregar anexo</EngineeringReloadLink> para tentar novamente.</p></div></section></>;
   const { project, attachment, series, history } = snapshot;
   const manager = hasWebCapability(session, 'em.projects.manage') && ['administrador', 'padr_o'].includes(session.profile.perfil);

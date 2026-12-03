@@ -38,6 +38,8 @@ const envelope = z.object({ workshop_id: z.uuid(), operator_id: z.uuid(), cell_i
 const card = z.object({
   project_id: z.uuid(), allocation_id: z.uuid(), number: z.string().nullable(), name: z.string().nullable(),
   client: z.string(), equipment: z.string().nullable(), status: z.string(), deadline: z.iso.datetime({ offset: true }).nullable(),
+  data_prevista_final: z.iso.datetime({ offset: true }).nullable().optional(),
+  data_real_de_entrega: z.iso.datetime({ offset: true }).nullable().optional(), status_pcp: z.string().nullable().optional(),
   front_photo_url: z.string().nullable(), cover_photo_url: z.string().nullable().optional(),
   updated_at: z.iso.datetime({ offset: true }), allocation_updated_at: z.iso.datetime({ offset: true }),
   approved_count: z.number().int().nonnegative(), approval_log_count: z.number().int().nonnegative(), pending_approval: z.boolean(), blocked: z.boolean(),

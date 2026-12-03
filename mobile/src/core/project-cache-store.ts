@@ -145,6 +145,8 @@ function summaryFromSnapshot(snapshot: ProjectSnapshot): ProjectCardSummary | nu
     number: project.numero ?? allocation.numero_projeto ?? null, name: project.nome ?? null, client: client?.nome ?? project.cliente_nome_exportacao ?? null,
     equipment: project.descricao_equipamento ?? equipment?.descricao ?? allocation.tipo_equipamento_nome_export ?? null,
     status: allocation.status ?? null, deadline: allocation.data_limite ?? null, front_photo_url: null, blocked: allocation.bloqueada === 'sim',
+    data_prevista_final: project.data_prevista_final ?? null, data_real_de_entrega: project.data_real_de_entrega ?? null,
+    status_pcp: project.status_pcp ?? null,
     cover_photo_url: photos ? cover?.foto_url ?? null : undefined,
     approved_count: approvals.filter(row => row.status === 'aprovado').length, approval_log_count: snapshot.tables.rm_logs_aprovacao?.length ?? 0,
     pending_approval: approvals.some(row => row.status == null || row.status === 'nulo') };

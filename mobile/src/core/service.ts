@@ -1,3 +1,4 @@
+import { fetchFormHistory, type FormHistoryQuery } from './project-cache';
 import 'react-native-url-polyfill/auto';
 import { AppState, Image, Platform } from 'react-native';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -381,6 +382,27 @@ class MobileService {
     this.operatorToken = null; this.update({ operator: null, error: null });
     await this.refreshCounts();
   }
+  async readOperatorActivity(touch: boolean) {
+    const token = this.operatorToken;
+    const operator = this.snapshot.operator;
+    if (!token || !operator || !this.snapshot.online) return;
+    const { data, error } = await this.supabase().rpc('rm_mobile_operator_activity_v1', {
+      p_operator_token: token, p_touch: touch,
+    });
+    if (token !== this.operatorToken || this.snapshot.operator?.operador_id !== operator.operador_id) return;
+    if (error) throw error;
+    if (data?.enabled && !data.expired && typeof data.expires_at === 'string' && data.expires_at !== this.snapshot.operator?.token_expires_at) {
+      this.update({ operator: { ...this.snapshot.operator!, token_expires_at: data.expires_at } });
+    }
+    return data as { enabled: boolean; expired?: boolean; remaining_ms?: number } | undefined;
+  }
+
+  async expireOperatorActivity(operatorId: string, authenticatedAt: string | undefined) {
+    if (this.snapshot.operator?.operador_id !== operatorId || this.snapshot.operator.authenticated_at !== authenticatedAt) return;
+    this.operatorToken = null;
+    this.update({ operator: null, error: 'Sua sessão foi encerrada devido a 10 minutos de inatividade. Identifique-se novamente.' });
+    await this.refreshCounts();
+  }
   list = async (table: string, filter?: CatalogFilter) => {
     const rows = await this.database.list(table, filter);
     return this.visibleCatalogRows(table, rows);
@@ -459,6 +481,15 @@ class MobileService {
     scope.assertCurrent();
     this.projectServerRevision++;
     this.update({});
+  }
+
+  async projectFormHistory(cellId: string, projectId: string, query: FormHistoryQuery) {
+    const scope = await this.projectScope(cellId);
+    if (!this.snapshot.online) throw new ProjectCacheReadError(503);
+    const session = await this.projectNetworkScope(scope);
+    const result = await fetchFormHistory(session, cellId, projectId, query);
+    scope.assertCurrent();
+    return result;
   }
 
   async refreshProjectSection(cellId: string, projectId: string, section: ProjectSection): Promise<ProjectSnapshot> {

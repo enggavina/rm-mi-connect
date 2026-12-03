@@ -1,3 +1,4 @@
+import { ContextBackLink } from '@/components/web/portal-navigation';
 import { listReceiving, type ReceivingReason } from '@/server/web/pcp-data';
 import { requireWebUser } from '@/server/web/auth';
 import { hasWebCapability } from '@/server/web/auth-policy';
@@ -15,7 +16,7 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
   const [session, data] = await Promise.all([requireWebUser('em.projects.read'), listReceiving({ q, page, reason })]);
   const canPlanning = hasWebCapability(session, 'em.planning.read');
   const canEdit = hasWebCapability(session, 'em.projects.manage') && ['administrador', 'padr_o'].includes(session.profile.perfil);
-  return <><a className="back-link" href="/projetos"><Icon name="back" size={15} />Todos os projetos</a>
+  return <><ContextBackLink href="/projetos"><Icon name="back" size={15} />Todos os projetos</ContextBackLink>
     <PageHeading eyebrow="PCP · ENTRADA E IDENTIFICAÇÃO" title="Recebimentos" description="Organize as pendências de identificação e alocação dos projetos ativos. Abra o projeto para conferir o equipamento, atribuir a OS e planejar suas células." />
     <PcpNavigation active="receiving" canPlanning={canPlanning} />
     <ReceivingRefresh />

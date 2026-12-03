@@ -49,6 +49,7 @@ export default function Identify() {
       <Field label="Matrícula" value={matricula} onChangeText={setMatricula} autoCapitalize="none" autoCorrect={false} editable={!busy} placeholder="Sua matrícula" />
       <Field label="Palavra-chave" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} editable={!busy} onSubmitEditing={() => { if (matricula && password && !busy) void submit(); }} />
       {!!error && <Notice error>{error}</Notice>}
+      {!error && state.error?.includes('10 minutos de inatividade') && <Notice error>{state.error}</Notice>}
       <Button title={busy ? 'Validando operador…' : 'Escolher minha célula'} busy={busy} disabled={!matricula || !password} onPress={() => { void submit(); }} />
     </Card>
     <Text style={s.muted}>Seus rascunhos e envios são mantidos ao trocar de operador.</Text>

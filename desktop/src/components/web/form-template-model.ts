@@ -1,5 +1,7 @@
 export interface TemplateItem { id: string; indice: string; descricao: string; description: string | null }
-export interface TemplateQuestion { id: string; indice: string; enunciado: string; title: string | null; subtitulo: string | null; tag: string | null; tipo: string; subtipo: string | null; dimensoes: string | null; obrigatorio: boolean; colaborador_filtro_perfil: string | null; items: TemplateItem[] }
+import type { EquipmentField } from '@/shared/form-equipment-fields';
+
+export interface TemplateQuestion { id: string; indice: string; enunciado: string; title: string | null; subtitulo: string | null; tag: string | null; tipo: string; subtipo: string | null; dimensoes: string | null; obrigatorio: boolean; colaborador_filtro_perfil: string | null; equipment_field?: EquipmentField | null; items: TemplateItem[] }
 export interface TemplateContent { titulo: string; descricao: string | null; title: string | null; description: string | null; tipo: string | null; questions: TemplateQuestion[] }
 export interface TemplateDraft { id: string; kind: 'new' | 'copy' | 'version'; state: 'draft' | 'published'; family_id: string | null; source_form_id: string | null; source_version: number | null; content: TemplateContent; source_snapshot: { usa_aprovacao: boolean | null; has_cover: boolean; celulas_ids: string[]; equipes_ids: string[] }; created_at: string; updated_at: string; published_form_id: string | null }
 export interface TemplateOption { option_key: string; bubble_display: string }

@@ -9,13 +9,14 @@ import { useRows } from '../src/ui/state';
 import { C, Card, Notice, Screen, s } from '../src/ui/components';
 import { JourneyUnavailable, journeyLabel, projectHref, useJourney } from '../src/ui/journey';
 import { ProjectRefreshNotice, projectRows } from '../src/ui/project-cache';
+import { projectDeadline } from '../../desktop/src/shared/project-deadline';
 
-type Detail = [string, unknown];
+type Detail = [string, unknown, boolean?];
 function Details({ title, values, initiallyOpen = false }: { title: string; values: Detail[]; initiallyOpen?: boolean }) {
   const [open, setOpen] = useState(initiallyOpen);
   const present = values.filter(([, value]) => value !== null && value !== undefined && value !== '');
   return <Card><Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={[s.row, { justifyContent: 'space-between', minHeight: 44 }]}><View style={{ flex: 1 }}><Text style={s.h2}>{title}</Text><Text style={s.muted}>{present.length} informações disponíveis</Text></View><Feather name={open ? 'chevron-up' : 'chevron-down'} size={22} color={C.primary} /></Pressable>
-    {open && (!present.length ? <Text style={s.muted}>Nenhuma informação cadastrada nesta seção.</Text> : present.map(([caption, value]) => <View key={caption} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, gap: 4 }}><Text style={s.muted}>{caption}</Text><Text selectable style={s.body}>{typeof value === 'boolean' ? value ? 'Sim' : 'Não' : String(value)}</Text></View>))}
+    {open && (!present.length ? <Text style={s.muted}>Nenhuma informação cadastrada nesta seção.</Text> : present.map(([caption, value, overdue]) => <View key={caption} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12, gap: 4 }}><Text style={s.muted}>{caption}</Text><Text selectable style={[s.body, overdue && { color: C.danger, fontWeight: '700' }]}>{typeof value === 'boolean' ? value ? 'Sim' : 'Não' : String(value)}{overdue && ' · Prazo vencido'}</Text></View>))}
   </Card>;
 }
 const date = (value?: string) => value && !Number.isNaN(Date.parse(value)) ? new Date(value).toLocaleString('pt-BR') : value;
@@ -28,6 +29,7 @@ export default function InformacoesProjeto() {
   const users = useRows('rm_users', undefined, legacy); const types = useRows('rm_tipos_equipamento', undefined, legacy);
   if (!context.ok) return <JourneyUnavailable context={context} error={error} retry={retry} />;
   const p = context.project, a = context.allocation;
+  const deadline = projectDeadline(p);
   const equipmentIndex = indexProjectEquipment(projectRows(snapshot, 'rm_equipamentos', equipment.rows));
   const e = linkedProjectEquipment(p, equipmentIndex); const customer = projectRows(snapshot, 'rm_clientes', clients.rows).find(row => row.id === p.cliente_id);
   const userRows = projectRows(snapshot, 'rm_users', users.rows);
@@ -41,8 +43,8 @@ export default function InformacoesProjeto() {
       ['Contato', p.contato], ['Proprietário', p.proprietario], ['Parceiro', p.nome_parceiro], ['Tipo de equipamento', typeName], ['Descrição do equipamento', projectEquipmentDescription(p, equipmentIndex)], ['Escopo', p.escopo_abreviado], ['Descrição do escopo', p.descricao_cod_escopo],
       ['Status do projeto', label(p.status)], ['Status do planejamento', label(p.status_pcp)], ['Gestor responsável', person(p.gestor_responsavel_id)], ['Cadastrado por', person(p.created_by_user_id)], ['Unidade de negócio', p.unidade_de_negocio_bu], ['Centro de resultado', p.centro_de_resultado], ['Número da nota fiscal', p.nota_fiscal], ['Eventualidades', p.eventualidades],
     ]} />
-    <Details title="Prazos e datas" values={[
-      ['Chegada do equipamento', date(p.chegada_do_equipamento)], ['Nota de entrada', date(p.data_nota_entrada)], ['Início previsto', date(p.data_prevista_inicio)], ['Fim previsto', date(p.data_prevista_final)], ['Data contratual', date(p.data_contratual)], ['Data renegociada', date(p.data_renegociada)], ['Prazo de execução', p.prazo_execucao], ['Início do delineamento', date(p.data_inicio_delineamento)], ['Fim do delineamento', date(p.data_final_delineamento)], ['Envio para o comercial', date(p.data_envio_para_comercial)], ['Handover', date(p.data_de_handover)], ['Entrega realizada', date(p.data_real_de_entrega)], ['Motivo do replanejamento', p.replanejamento_motivo], ['Cadastro', date(p.created_at)], ['Última atualização', date(p.updated_at)],
+    <Details title="Prazos e datas" initiallyOpen={deadline.overdue} values={[
+      ['Chegada do equipamento', date(p.chegada_do_equipamento)], ['Nota de entrada', date(p.data_nota_entrada)], ['Início previsto', date(p.data_prevista_inicio)], ['Fim previsto', p.data_prevista_final ? deadline.text : null, deadline.overdue], ['Data contratual', date(p.data_contratual)], ['Data renegociada', date(p.data_renegociada)], ['Prazo de execução', p.prazo_execucao], ['Início do delineamento', date(p.data_inicio_delineamento)], ['Fim do delineamento', date(p.data_final_delineamento)], ['Envio para o comercial', date(p.data_envio_para_comercial)], ['Handover', date(p.data_de_handover)], ['Entrega realizada', date(p.data_real_de_entrega)], ['Motivo do replanejamento', p.replanejamento_motivo], ['Cadastro', date(p.created_at)], ['Última atualização', date(p.updated_at)],
     ]} />
     <Details title="Identificação do equipamento" values={[
       ['Placa do motor', e?.placa_motor ? e.placa_motor === 'c___placa' ? 'Com placa' : 'Sem placa' : null], ...fields(e, [['Descrição', 'descricao'], ['Fabricante', 'fabricante'], ['Modelo', 'modelo'], ['Número de série', 'numero_serie'], ['Embarcação', 'embarcacao'], ['Certificado', 'certificado'], ['Norma', 'norma']]),

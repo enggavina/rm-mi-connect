@@ -1,3 +1,4 @@
+import { ContextBackLink } from '@/components/web/portal-navigation';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Details, Empty, PageHeading, Status, date } from '@/components/web/ui';
@@ -32,7 +33,7 @@ export default async function AndroidProtocolPage({ searchParams }: { searchPara
   }
 
   return <>
-    <Link className="back-link" href="/projetos"><Icon name="back" size={15} />Todos os projetos</Link>
+    <ContextBackLink href="/projetos"><Icon name="back" size={15} />Todos os projetos</ContextBackLink>
     <PageHeading eyebrow="PROJETOS DA OFICINA" title="Protocolo do Android" description="Consulte o código exibido na confirmação do aplicativo para verificar se o registro chegou ao EM." />
     <section className="panel">
       <form action="/projetos/protocolo" className="filters">

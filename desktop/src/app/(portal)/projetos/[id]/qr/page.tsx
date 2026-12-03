@@ -1,3 +1,4 @@
+import { ContextBackLink } from '@/components/web/portal-navigation';
 import { notFound, redirect } from 'next/navigation';
 import { requireWebUser } from '@/server/web/auth';
 import { getProjectQr } from '@/server/web/project-qr-data';
@@ -16,7 +17,7 @@ export default async function IdentificacaoProjeto({ params }: { params: Promise
   try { project = await getProjectQr(id); } catch { unavailable = true; }
   if (!project && !unavailable) notFound();
   return <div className={s.page} data-project-qr-page>
-    <div className={s.screenOnly}><a className="back-link" href={`/projetos/${id}`}><Icon name="back" size={15} />Voltar ao projeto</a><div className={s.heading}><PageHeading eyebrow="IDENTIFICAÇÃO DO PROJETO" title="Identificação por QR" description="Etiqueta para localizar o projeto no aplicativo EM." /></div></div>
+    <div className={s.screenOnly}><ContextBackLink href={`/projetos/${id}`}><Icon name="back" size={15} />Voltar ao projeto</ContextBackLink><div className={s.heading}><PageHeading eyebrow="IDENTIFICAÇÃO DO PROJETO" title="Identificação por QR" description="Etiqueta para localizar o projeto no aplicativo EM." /></div></div>
     {project ? <ProjectQrLabel key={project.id} project={project} /> : <section className="panel"><div className={s.unavailable}><p className="notice" role="status">Não foi possível conferir a identificação deste projeto. <EngineeringReloadLink href={`/projetos/${id}/qr`}>Recarregar dados</EngineeringReloadLink> para tentar novamente.</p></div></section>}
   </div>;
 }

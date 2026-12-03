@@ -747,6 +747,18 @@ export async function loadNativeProjectCache(token: string, operatorToken: strin
   return readOperationProjects(scope, selection);
 }
 
+export async function loadNativeFormHistory(token: string, operatorToken: string, cellId: string, projectId: string, query: object) {
+  const scope = await operationService.authorizeNativeOperation(token, operatorToken);
+  const { data, error } = await operationClient(true).rpc('rm_mobile_form_history_v1', {
+    ...scope, p_cell_id: cellId, p_project_id: projectId, p_query: query,
+  });
+  if (error || data === null) return { data: null, error };
+  const actor = scope.p_workshop_context.principals.find(principal => principal.kind === 'operator');
+  return actor && data.operator_id === actor.subject && data.workshop_id === scope.p_workshop_context.workshop.id
+    && data.project_id === projectId.toLowerCase() && data.cell_id === cellId.toLowerCase()
+    ? { data, error: null } : { data: null, error: { code: 'PT503' } };
+}
+
 export async function setNativeProjectCover(token: string, operatorToken: string, selection: NativeProjectCover) {
   const scope = await operationService.authorizeNativeOperation(token, operatorToken);
   const { data, error } = await operationClient(true).rpc('rm_set_mobile_project_photo_cover_v1', {
