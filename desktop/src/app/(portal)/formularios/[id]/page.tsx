@@ -25,7 +25,7 @@ export default async function RegistroFormulario({ params, searchParams }: { par
   const historicalCount = sections.flatMap(section => section.answers).filter(answer => answer.historical).length;
   const title = form?.titulo || form?.title || record.descricao || 'Registro de formulário';
   const projectLabel = project?.numero || record.numero_projeto_rm;
-  const reportsForRecord = project && record.status === 'aprovado' && !!session.sso && projectReportsEnabled()
+  const reportsForRecord = project && ['aprovado', 'concluido'].includes(record.status) && !!session.sso && projectReportsEnabled()
     && hasWebCapability(session, 'em.projects.read') && hasWebCapability(session, 'em.documents.read');
   return <>
     <ContextBackLink href="/formularios"><Icon name="back" size={15} />Todos os formulários</ContextBackLink>
@@ -40,7 +40,7 @@ export default async function RegistroFormulario({ params, searchParams }: { par
     ]} /></div></section>
     {!!historicalCount && <div className="notice">{historicalCount} respostas históricas não têm uma questão atual vinculada. O conteúdo original permanece disponível para consulta.</div>}
     {!eligible && record.status === 'em_an_lise' && <div className="notice">A revisão está disponível ao avaliador designado ou a um administrador quando o formulário está preenchido.</div>}
-    {record.status === 'direcionado' && <div className="notice">Este formulário está com a equipe para correção. Uma nova decisão ficará disponível quando as respostas forem reenviadas para análise.</div>}
+    {record.status === 'direcionado' && <div className="notice">Este formulário está com a equipe para correção. O registro volta a ficar concluído após o envio das respostas corrigidas.</div>}
     {answers.length ? <RecordReview key={`${record.id}:${record.updated_at}:${focusAnswer ?? ''}`} recordId={record.id} version={record.updated_at} sections={sections} canReview={eligible} focusAnswer={focusAnswer} mediaOrigin={process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || ''} />
       : <section className="panel"><Empty title="Nenhuma resposta disponível" detail="Este registro permanece disponível para consulta. A revisão exige respostas enviadas pela equipe." icon="clipboard" /></section>}
   </>;

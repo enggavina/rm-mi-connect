@@ -54,15 +54,14 @@ function AnswerSection({ section, selected, selecting, disabled, onSelect, media
 export function RecordReview({ recordId, version, sections, canReview, mediaOrigin, focusAnswer }: {
   recordId: string; version: string; sections: RecordSection[]; canReview: boolean; mediaOrigin: string; focusAnswer?: string;
 }) {
-  const [decision, setDecision] = useState<'' | 'approve' | 'return'>('');
+  const [requestingCorrection, setRequestingCorrection] = useState(false);
   const [opinion, setOpinion] = useState(''); const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false); const [uncertain, setUncertain] = useState(false); const [stale, setStale] = useState(false);
   const [error, setError] = useState(''); const [success, setSuccess] = useState('');
   const inFlight = useRef(false); const attempt = useRef<Readonly<ReviewRequest> | null>(null);
   const answers = sections.flatMap(section => section.answers);
-  const correctionsPending = answers.some(answer => answer.revisar === true);
   const correctable = new Set(answers.filter(answer => answer.canCorrect).map(answer => answer.id));
-  const enabled = canReview && answers.length > 0 && !success;
+  const enabled = canReview && correctable.size > 0 && !success;
   const locked = busy || uncertain || stale || !!success;
   const selectAnswer = (id: string, checked: boolean) => {
     if (locked || !correctable.has(id)) return;
@@ -72,17 +71,15 @@ export function RecordReview({ recordId, version, sections, canReview, mediaOrig
     if (inFlight.current || !enabled || stale) return;
     if (!attempt.current) {
       const ids = [...selected].filter(id => correctable.has(id));
-      if (!decision) { setError('Escolha a decisão antes de confirmar.'); return; }
-      if (decision === 'return' && (!ids.length || !opinion.trim())) { setError('Abra as seções, selecione as respostas para correção e informe o parecer.'); return; }
-      if (decision === 'approve' && correctionsPending) { setError('A aprovação fica disponível quando as correções solicitadas forem concluídas.'); return; }
+      if (!requestingCorrection || !ids.length || !opinion.trim()) { setError('Selecione as respostas para correção e informe o parecer.'); return; }
       attempt.current = freezeReviewRequest({ submissionId: crypto.randomUUID(), registro_formulario_id: recordId,
-        expected_updated_at: version, decision, parecer: opinion.trim(), resposta_ids: decision === 'return' ? ids : [] });
+        expected_updated_at: version, decision: 'return', parecer: opinion.trim(), resposta_ids: ids });
     }
     inFlight.current = true; setBusy(true); setError('');
     try {
       const result = await reviewForm(attempt.current);
       if (result.ok) {
-        setSuccess(attempt.current.decision === 'approve' ? 'Formulário aprovado.' : 'Formulário devolvido para correção das respostas selecionadas.');
+        setSuccess('Formulário devolvido para correção das respostas selecionadas.');
         setUncertain(false); window.location.reload();
       } else {
         setError(result.error); setUncertain(result.code === 'UNAVAILABLE');
@@ -93,20 +90,19 @@ export function RecordReview({ recordId, version, sections, canReview, mediaOrig
     finally { inFlight.current = false; setBusy(false); }
   }
   return <>
-    {enabled && <div className="review-box"><h2>Revisar formulário</h2><p className="form-note">Confira as respostas antes de decidir. Para solicitar correções, escolha a devolução e marque as respostas nas seções abaixo.</p>
-      <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}><div className="field"><label htmlFor="review-decision">Decisão</label><select id="review-decision" value={decision} onChange={event => { setDecision(event.target.value as typeof decision); setError(''); }}>
-        <option value="">Escolha após conferir as respostas</option><option value="approve" disabled={correctionsPending}>Aprovar formulário</option><option value="return" disabled={!correctable.size}>Devolver para correção</option>
-      </select></div></fieldset>
-      {correctionsPending && <p className="form-note">Há respostas com correção pendente. A aprovação exige a conclusão dessas correções.</p>}
+    {enabled && <div className="review-box">
+      {requestingCorrection
+        ? <p className="form-note">Marque as respostas nas seções abaixo e informe o motivo da devolução.</p>
+        : <button type="button" className="button secondary" onClick={() => setRequestingCorrection(true)}>Solicitar correção</button>}
     </div>}
-    {sections.map(section => <AnswerSection key={section.id} section={section} selected={selected} selecting={enabled && decision === 'return'} disabled={locked} onSelect={selectAnswer} mediaOrigin={mediaOrigin} focusAnswer={focusAnswer} />)}
-    {enabled && <form className="review-box" onSubmit={event => { event.preventDefault(); void submit(); }}>
-      <h2>Confirmar revisão</h2>
+    {sections.map(section => <AnswerSection key={section.id} section={section} selected={selected} selecting={enabled && requestingCorrection} disabled={locked} onSelect={selectAnswer} mediaOrigin={mediaOrigin} focusAnswer={focusAnswer} />)}
+    {enabled && requestingCorrection && <form className="review-box" onSubmit={event => { event.preventDefault(); void submit(); }}>
+      <h2>Confirmar devolução para correção</h2>
       {error && <div role="alert" className="notice error">{error}</div>}
       {uncertain && <div className="notice">A decisão e as respostas permanecem protegidas até a confirmação. Tentar novamente repete o mesmo envio, sem duplicar a revisão.</div>}
-      <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}><div className="field"><label htmlFor="review-opinion">Parecer{decision === 'return' ? ' (obrigatório)' : ' (opcional)'}</label><textarea id="review-opinion" value={opinion} maxLength={10000} required={decision === 'return'} onChange={event => setOpinion(event.target.value)} /></div></fieldset>
-      {decision === 'return' && <p className="form-note">{selected.size} respostas selecionadas para correção.</p>}
-      <div className="form-actions">{stale ? <button type="button" className="button secondary" onClick={() => window.location.reload()}><Icon name="refresh" size={15} />Atualizar registro</button> : <button type="submit" className="button" disabled={busy || !decision}>{busy ? 'Confirmando…' : uncertain ? 'Tentar confirmar o mesmo envio' : decision === 'return' ? 'Confirmar devolução' : 'Confirmar aprovação'}</button>}</div>
+      <fieldset disabled={locked} style={{ border: 0, padding: 0, margin: 0 }}><div className="field"><label htmlFor="review-opinion">Motivo da correção</label><textarea id="review-opinion" value={opinion} maxLength={10000} required onChange={event => setOpinion(event.target.value)} /></div></fieldset>
+      <p className="form-note">{selected.size} respostas selecionadas para correção.</p>
+      <div className="form-actions">{stale ? <button type="button" className="button secondary" onClick={() => window.location.reload()}><Icon name="refresh" size={15} />Atualizar registro</button> : <button type="submit" className="button" disabled={busy}>{busy ? 'Confirmando…' : uncertain ? 'Tentar confirmar o mesmo envio' : 'Confirmar devolução'}</button>}</div>
     </form>}
     {success && <div role="status" className="notice success">{success}</div>}
   </>;

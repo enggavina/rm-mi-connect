@@ -2,7 +2,7 @@ import type { ProposedField, ProposedForm } from '@/server/operation/form-eviden
 import type { EvidenceValue } from './operation-form-evidence';
 
 export type FormEvidenceDraft = Omit<ProposedField, 'evidence'> & { evidence?: EvidenceValue[] };
-export type FormReceipt = { id: string; protocol: string; pending: number; code: string | null; status: 'direcionado' | 'em_an_lise' };
+export type FormReceipt = { id: string; protocol: string; pending: number; code: string | null; status: 'direcionado' | 'em_an_lise' | 'concluido' };
 type Draft = {
   proposal: ProposedForm;
   files: Map<string, File>;

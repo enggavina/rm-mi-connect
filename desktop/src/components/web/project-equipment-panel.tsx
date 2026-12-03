@@ -23,7 +23,7 @@ export function ProjectEquipmentPanel({ snapshot: suppliedSnapshot, project, can
             : 'O tipo do equipamento é a classificação atual. A classificação legada do projeto foi preservada para compatibilidade, sem substituir seu roteiro.'}</p>}
           <div className={s.groups}>{equipmentFieldGroups.map(group => <section key={group.id} className={s.group} aria-label={group.title}><h3>{group.title}</h3><dl className={s.values}>{group.fields.map(field => <div key={field.key} className={'multiline' in field ? s.spanAll : undefined}><dt>{field.label}</dt><dd>{equipmentDisplayValue(field.key, snapshot.equipment?.[field.key])}</dd></div>)}</dl></section>)}</div>
         </div>
-          {editable ? <ProjectEquipmentEditor key={snapshot.context_version} snapshot={snapshot} /> : <div className={s.readonly}><p className="form-note">{snapshot.project.closed ? 'Projeto encerrado. Os dados técnicos permanecem disponíveis para consulta.' : current ? snapshot.reason || 'Dados técnicos disponíveis para consulta conforme seu perfil de acesso.' : 'A edição ficará disponível após conferir a versão atual do projeto.'}</p></div>}
+          {editable ? <><ProjectEquipmentEditor key={`description:${snapshot.context_version}`} snapshot={snapshot} descriptionOnly /><ProjectEquipmentEditor key={snapshot.context_version} snapshot={snapshot} /></> : <div className={s.readonly}><p className="form-note">{snapshot.project.closed ? 'Projeto encerrado. Os dados técnicos permanecem disponíveis para consulta.' : current ? snapshot.reason || 'Dados técnicos disponíveis para consulta conforme seu perfil de acesso.' : 'A edição ficará disponível após conferir a versão atual do projeto.'}</p></div>}
         </>}
   </section>;
 }

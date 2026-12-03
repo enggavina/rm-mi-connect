@@ -8,11 +8,11 @@ const project: Row = { id: 'project-1', equipamento_id: 'equipment-1', nome: 'Pr
 const equipment: Row = { id: 'equipment-1', projeto_id: 'project-1', descricao: 'Motor trifásico' };
 const allocation: Row = { id: 'allocation-1', projeto_id: 'project-1', celula_id: 'cell-1', visibilidade: true };
 
-test('equipment display requires both canonical links and preserves a legacy description first', () => {
+test('equipment display prefers the current description with a verified link', () => {
   const index = indexProjectEquipment([equipment]);
   assert.equal(linkedProjectEquipment(project, index), equipment);
   assert.equal(projectEquipmentDescription(project, index), 'Motor trifásico');
-  assert.equal(projectEquipmentDescription({ ...project, descricao_equipamento: 'Descrição legada' }, index), 'Descrição legada');
+  assert.equal(projectEquipmentDescription({ ...project, descricao_equipamento: 'Descrição legada' }, index), 'Motor trifásico');
   assert.equal(projectEquipmentDescription({ ...project, equipamento_id: null }, index), undefined);
   assert.equal(projectEquipmentDescription({ ...project, equipamento_id: 'other' }, index), undefined);
   assert.equal(projectEquipmentDescription(project, indexProjectEquipment([{ ...equipment, projeto_id: 'other-project' }])), undefined);
@@ -41,5 +41,6 @@ test('local search matches the linked description only within the already permit
   assert.equal(find('Turbina reservada').length, 0);
   assert.equal(projectMatchesSearch('Turbina reservada', other, allocation, [], index), false);
   assert.equal(projectMatchesSearch('Motor trifásico', project, allocation, [], indexProjectEquipment([])), false);
-  assert.equal(projectMatchesSearch('legada', { ...project, descricao_equipamento: 'Descrição legada' }, allocation, [], index), true);
+  assert.equal(projectMatchesSearch('legada', { ...project, descricao_equipamento: 'Descrição legada' }, allocation, [], index), false);
+  assert.equal(projectMatchesSearch('legada', { ...project, descricao_equipamento: 'Descrição legada' }, allocation, [], indexProjectEquipment([])), true);
 });

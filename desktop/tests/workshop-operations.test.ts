@@ -150,7 +150,9 @@ test('overview uses only the requested workshop indicators and refuses injected 
     assert.deepEqual(args, { projects: false, forms: true, planning: false, documents: false });
     return result;
   });
-  assert.equal((await data.getOverview()).tasks[0].title, 'Consultar formulário 4');
+  const overview = await data.getOverview();
+  assert.deepEqual(overview.tasks, []);
+  assert.deepEqual(overview.recentRecords, result.recentRecords);
   assert.deepEqual(workshopReadCapabilities('overview', { forms: true }), ['em.portal.read', 'em.forms.read']);
   const invalid = createWebData(client, formsOnly, undefined, async () => ({ ...result, recentProjects: [{ id: cell }] }));
   await assert.rejects(invalid.getOverview(), /Não foi possível/);

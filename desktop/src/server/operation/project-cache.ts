@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { operatorToken, readOperationText } from './policy';
 import { WorkshopContextError } from '../web/workshop-context';
 import { cellStatuses } from '../web/cell-statuses';
+import { validProjectCellStatusFilter } from '../../shared/project-cell-status-filter';
 
 const modes = ['list', 'project', 'forms', 'gallery', 'comments', 'documents', 'offline'] as const;
 export const projectListStatuses = ['', 'waiting', ...cellStatuses] as const;
@@ -9,7 +10,7 @@ const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const requestSchema = z.object({
   operatorToken, mode: z.enum(modes), cellId: z.uuid(), projectId: z.uuid().optional(),
   page: z.number().int().min(1).max(10_000).optional(), search: z.string().trim().max(120).optional(),
-  status: z.enum(projectListStatuses).optional(), revision: revision.optional(), includeCover: z.literal(true).optional(),
+  status: z.string().refine(validProjectCellStatusFilter).optional(), revision: revision.optional(), includeCover: z.literal(true).optional(),
 }).strict().refine(input => input.mode === 'list'
   ? input.revision === undefined && (!input.projectId || ((input.page ?? 1) === 1 && !input.search && !input.status))
   : !!input.projectId && input.page === undefined && input.search === undefined && input.status === undefined && input.includeCover === undefined);
@@ -44,7 +45,9 @@ const card = z.object({
   updated_at: z.iso.datetime({ offset: true }), allocation_updated_at: z.iso.datetime({ offset: true }),
   approved_count: z.number().int().nonnegative(), approval_log_count: z.number().int().nonnegative(), pending_approval: z.boolean(), blocked: z.boolean(),
 }).strict();
-const page = envelope.extend({ mode: z.literal('list'), page: z.number().int(), total: z.number().int().nonnegative(), items: z.array(card).max(25) }).strict();
+const page = envelope.extend({ mode: z.literal('list'), page: z.number().int(), total: z.number().int().nonnegative(), items: z.array(card).max(25),
+  status_options: z.array(z.strictObject({ value: z.string(), label: z.string() })).max(100).optional(),
+}).strict();
 export type OperationProjectPage = z.infer<typeof page>;
 const core = ['rm_celulas', 'rm_projetos', 'rm_celulas_projeto', 'rm_equipamentos', 'rm_clientes', 'rm_tipos_equipamento', 'rm_users'] as const;
 const sections = {
@@ -98,7 +101,7 @@ export async function readNativeProjectCache(request: Request, { enabled, load }
   const { operatorToken: delegation, ...selection } = input;
   try {
     const { data, error } = await load(bearer, delegation, selection);
-    if (error) return failure(error.code === '28000' ? 401 : error.code === '42501' ? 403 : error.code === 'PT413' ? 413 : 503);
+    if (error) return failure(error.code === '22023' ? 400 : error.code === '28000' ? 401 : error.code === '42501' ? 403 : error.code === 'PT413' ? 413 : 503);
     if (data === null) return failure(404);
     const checked = checkedProjectResult(data, selection);
     return checked ? Response.json(checked, { headers }) : failure(503);

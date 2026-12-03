@@ -14,7 +14,7 @@ const inputSchema = z.object({
       page: z.number().int().min(1).max(10000), search: z.string().max(120).optional(),
       cellFilter: z.uuid().optional(), responsible: z.string().max(120).optional(),
       from: z.iso.date().optional(), until: z.iso.date().optional(),
-      status: z.enum(['em_an_lise','aprovado','direcionado','reprovado','nulo']).optional(),
+      status: z.enum(['em_an_lise','aprovado','concluido','direcionado','reprovado','nulo']).optional(),
       sort: z.enum(['latest','title']),
     }).refine(query => !query.from || !query.until || query.from <= query.until),
   ]),

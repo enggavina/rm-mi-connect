@@ -57,7 +57,7 @@ test('general project reader never substitutes the first equipment for a conflic
   assert.equal((await data.getProject(id(1)))?.equipment?.id, id(2));
 });
 
-test('project equipment description is presentation-only, uses legacy first, and requires both relationship directions', async () => {
+test('project equipment description prefers the current link without changing the receiving text', async () => {
   const { db, data } = setup(['em.portal.read', 'em.projects.read']);
   const project = { id: id(1), equipamento_id: id(2), descricao_equipamento: null };
   db.tables.set('rm_projetos', [project]);
@@ -67,7 +67,8 @@ test('project equipment description is presentation-only, uses legacy first, and
   assert.equal(result?.project.descricao_equipamento_exibicao, 'Motor novo');
   db.tables.set('rm_projetos', [{ ...project, descricao_equipamento: 'Legado preservado' }]);
   result = await data.getProject(id(1));
-  assert.equal(result?.project.descricao_equipamento_exibicao, 'Legado preservado');
+  assert.equal(result?.project.descricao_equipamento_exibicao, 'Motor novo');
+  assert.equal(result?.project.descricao_equipamento, 'Legado preservado');
   db.tables.set('rm_projetos', [project]);
   db.tables.set('rm_equipamentos', [{ id: id(2), projeto_id: id(3), descricao: 'Outro projeto' }]);
   result = await data.getProject(id(1));
@@ -85,14 +86,15 @@ test('project list resolves equipment descriptions in one bounded batch without 
   assert.equal(result.rows.length, 25);
   assert.equal(result.rows[0].descricao_equipamento_exibicao, 'Motor 1');
   assert.equal(result.rows[0].descricao_equipamento, null);
-  assert.equal(result.rows[1].descricao_equipamento_exibicao, 'Texto legado');
+  assert.equal(result.rows[1].descricao_equipamento_exibicao, 'Motor 2');
+  assert.equal(result.rows[1].descricao_equipamento, 'Texto legado');
   assert.equal(result.rows[2].descricao_equipamento_exibicao, null);
   const calls = db.calls.filter(call => call.table === 'rm_equipamentos');
   assert.equal(calls.length, 1);
   const selected = calls[0].filters.find(([op, key]) => op === 'in' && key === 'id')?.[2] as string[];
-  assert.equal(selected.length, 24); assert.ok(!selected.includes(id(102))); assert.ok(!selected.includes(id(130)));
+  assert.equal(selected.length, 25); assert.ok(selected.includes(id(102))); assert.ok(!selected.includes(id(130)));
   const projectIds = calls[0].filters.find(([op, key]) => op === 'in' && key === 'projeto_id')?.[2] as string[];
-  assert.equal(projectIds.length, 24); assert.ok(!projectIds.includes(id(2))); assert.ok(!projectIds.includes(id(30)));
+  assert.equal(projectIds.length, 25); assert.ok(projectIds.includes(id(2))); assert.ok(!projectIds.includes(id(30)));
   assert.deepEqual(db.calls.find(call => call.table === 'rm_projetos')?.range, [0, 24]);
 });
 
