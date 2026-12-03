@@ -5,6 +5,7 @@ export interface StageApprovalRequest {
   expected_updated_at: string;
   expected_cell_updated_at: string;
   acao: StageAction;
+  expected_movement?: string;
   observacao: string;
 }
 export const stageActionLabels: Record<StageAction, string> = {

@@ -1,3 +1,4 @@
+import { measurementCode } from '../../shared/measurement-units';
 import { z } from 'zod';
 import { reportLegacyAnswerTag } from './authoring';
 import { ReportCatalogError } from './catalog';
@@ -72,7 +73,9 @@ export function legacyFormAnswers(project: string, model: NonNullable<Form['lega
     mapped.add(binding);
     const items = source.Itens?.length ? source.Itens : (source['Itens Questoes'] ?? []).map(value => question?.items[value]);
     const type = source.Tipo ? options.get(`tipo_quest_o:${source.Tipo}`) : question?.type;
-    const unit = source['Dimensões'] ? options.get(`dimensoes:${source['Dimensões']}`) : question?.unit;
+    const rawUnit = source['Dimensões'];
+    const catalogUnit = rawUnit ? options.get(`dimensoes:${rawUnit}`) : undefined;
+    const unit = rawUnit ? catalogUnit === undefined ? measurementCode(rawUnit) : catalogUnit : question?.unit;
     const recognized = Boolean(type) && (!source['Dimensões'] || Boolean(unit)) && items.every(value => value !== undefined);
     answers.push({ id: stableReportId(['bubble-answer', project, source._id]), bubbleId: source._id,
       question_id: question?.id ?? null, ...(historicalTag ? { legacy_tag: historicalTag } : {}),

@@ -1,3 +1,4 @@
+import { measurementDisplay } from '../../shared/measurement-units';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { onlineQuestionKind } from '../../shared/online-form';
@@ -123,7 +124,7 @@ function formSections(detail: OperationProjectDetail, data: FormModel & { record
     return { id: answer.id, questionId, index, type, kind, flagged, editable,
       title: text(answer.enunciado) ?? (template ? text(template.enunciado) : null) ?? 'Questão sem enunciado',
       description: text(answer.subtitulo) ?? (template ? text(template.subtitulo) : null),
-      unit: text(answer.dimensoes) ?? (template ? text(template.dimensoes) : null),
+      unit: measurementDisplay(text(answer.dimensoes) ?? (template ? text(template.dimensoes) : null)) || null,
       required: template ? template.obrigatorio === true : false,
       interval: template ? ['intervalo_de_datas', 'intervalo_de_hor_rios'].includes(String(template.subtipo)) : !!answer.data_fim,
       items, answer: stored, na: answer.is_na === true || stored === 'N/A',

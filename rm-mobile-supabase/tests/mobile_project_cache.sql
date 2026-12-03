@@ -298,8 +298,8 @@ begin
    observation:=case when choice='retornar' then 'Motivo do ensaio de retorno' end;
    update public.rm_celulas_projeto set visibilidade=true,
     status=case when choice='retornar' then 'retornado' else 'pendente' end::public.rm_status_cel_proj_enum where id=allocation;
-   insert into public.rm_aprovacoes_etapas(id,projeto_id,celula_origem_id,celula_projeto_id,status,status_cel_proj,aprovadores_ids,aprovadores_retorno_ids)
-   values(stage,project,cell,allocation,'nulo',case when step=1 then 'pendente' else 'retornado' end::public.rm_status_cel_proj_enum,
+   insert into public.rm_aprovacoes_etapas(id,projeto_id,celula_origem_id,celula_destino_id,celula_projeto_id,status,status_cel_proj,aprovadores_ids,aprovadores_retorno_ids)
+   values(stage,project,cell,case when choice='retornar' then pg_temp.mc_id(103) end,allocation,'nulo',case when step=1 then 'pendente' else 'retornado' end::public.rm_status_cel_proj_enum,
     case when office=1 and step=1 then array[actor] else '{}'::uuid[] end,
     case when choice='retornar' then array[actor] else '{}'::uuid[] end);
 
@@ -311,7 +311,8 @@ begin
     pg_temp.mc_context(3-office),cell,project) is null,'outra oficina não consulta a etapa ou o histórico');
 
    protocol:=gen_random_uuid();
-   args:=jsonb_build_object('p_aprovacao_etapa_id',stage,'p_acao',choice,'p_observacao',observation);
+   args:=jsonb_build_object('p_aprovacao_etapa_id',stage,'p_acao',choice,'p_observacao',observation,
+    'p_expected_movement',public.rm_stage_movement_preview_v1(stage,choice)->>'version');
    begin
     perform public.rm_authorize_online_stage_approval_v1(pg_temp.mc_id(13-office),pg_temp.mc_id(23-office),repeat((3-office)::text,64),
      pg_temp.mc_context(3-office),cell,project,allocation,protocol,args);
@@ -348,7 +349,8 @@ begin
     pg_temp.mc_context(office),cell,project);
    perform pg_temp.mc_check((snapshot->>'available')::boolean=(office=1)
     and jsonb_array_length(snapshot->'history')=step
-    and snapshot->'history'->0->>'author'='Operador local '||office,
+    and snapshot->'history'->0->>'author'='Operador local '||office
+    and snapshot->'history'->0->'movement'->>'stageId'=stage::text,
     'histórico e autoria permanecem disponíveis após a decisão, inclusive em alocação oculta');
    perform pg_temp.mc_check((select count(*) from public.rm_logs_aprovacao l where l.projeto_id=project and l.celula_id=cell)=step,
     'a escrita do Android deixa histórico único para o portal');
