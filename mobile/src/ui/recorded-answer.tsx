@@ -1,3 +1,4 @@
+import { measurementDisplay } from '../../../desktop/src/shared/measurement-units';
 import { Text, View } from 'react-native';
 import type { Row } from '../core';
 import { hasQuestionId, type DisplayAnswer } from '../domain/forms';
@@ -13,7 +14,7 @@ export function RecordedAnswer({ question, answer, onCorrect }: { question: Row;
   const na = answer?.is_na || answer?.resposta === 'N/A';
   const photos = answer?.fotos_urls ?? [];
   const hasContent = answer && (na || answer.resposta || answer.itens?.length || photos.some(Boolean) || answer.assinatura_url || answer.date_inicio || answer.data_fim || answer.hora);
-  return <Card><Text style={s.h2}>{question.indice}. {question.enunciado}</Text>{!!question.dimensoes && <Text style={s.muted}>Unidade: {String(question.dimensoes).replace(/_/g, ' ')}</Text>}
+  return <Card><Text style={s.h2}>{question.indice}. {question.enunciado}</Text>{!!question.dimensoes && <Text style={s.muted}>Unidade: {measurementDisplay(String(question.dimensoes))}</Text>}
     {answer && !hasQuestionId(answer) ? <Text style={s.muted}>Resposta histórica disponível somente para consulta.</Text> : answer?.revisar && <Badge text="Correção solicitada" alert />}
     {na ? <Notice>Não se aplica (N/A)</Notice> : <>
       {!!answer?.resposta && <Text selectable style={s.body}>{answer.resposta}</Text>}

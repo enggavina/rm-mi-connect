@@ -223,8 +223,10 @@ export function submitBrowserStageApproval(path: ActivityPath, input: StageAppro
     const target = allocationScope(scope, path.cellId.toLowerCase(), path.projectId.toLowerCase());
     const proof = readStageApprovalProof(input, target);
     if (!proof) throw new WorkshopContextError('WORKSHOP_FORBIDDEN');
+    const movement = proof.movementVersions?.[input.action];
+    if (!movement) return { status: 'changed' as const };
     const reply = await sendWorkshopMutation(scope, token, input.protocol, 'rm_transition_stage_approval_v1', {
-      p_aprovacao_etapa_id: proof.stage, p_acao: input.action, p_observacao: input.note,
+      p_aprovacao_etapa_id: proof.stage, p_acao: input.action, p_observacao: input.note, p_expected_movement: movement,
     }, { cell: target.cell, project: target.project, allocation: proof.allocation });
     if (reply.error?.code === 'P0002' || reply.error?.code === 'PT410') return null;
     if (reply.error?.code === 'PT412') return { status: 'changed' as const };

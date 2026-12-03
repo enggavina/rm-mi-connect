@@ -1,5 +1,6 @@
 'use client';
 
+import { measurementDisplay } from '../../shared/measurement-units';
 import { useEffect, useRef, useState } from 'react';
 import { reviewForm } from '@/server/web/actions';
 import { Icon } from './icons';
@@ -41,7 +42,7 @@ function AnswerSection({ section, selected, selecting, disabled, onSelect, media
     <summary><span>{section.title}</span><span className="panel-caption">{section.answers.length} respostas{selectedCount ? ` · ${selectedCount} para correção` : ''}<Icon name="chevron" size={15} /></span></summary>
     {open && <>{section.description && <p className="form-note" style={{ padding: '0 22px' }}>{section.description}</p>}{section.answers.map(answer => <div className="answer-row" key={answer.id} id={`resposta-${answer.id}`}>
       <div className="answer-question"><h3>{answer.indice != null ? `${answer.indice}. ` : ''}{answer.label}</h3>
-        {(answer.tag || answer.dimensoes) && <p className="form-note">{[answer.tag, answer.dimensoes].filter(Boolean).join(' · ')}</p>}
+        {(answer.tag || answer.dimensoes) && <p className="form-note">{[answer.tag, measurementDisplay(answer.dimensoes)].filter(Boolean).join(' · ')}</p>}
         {answer.historical && <p className="form-note">Histórico · somente consulta</p>}
         {answer.revisar && <p className="form-note">Correção solicitada</p>}
         {selecting && answer.canCorrect && <label className="check-label"><input type="checkbox" checked={selected.has(answer.id)} disabled={disabled} onChange={event => onSelect(answer.id, event.target.checked)} />Devolver esta resposta para correção</label>}

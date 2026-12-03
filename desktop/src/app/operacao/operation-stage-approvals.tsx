@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { StageApprovalEntry, StageApprovalReceipt, StageApprovalSubmission } from '@/server/operation/stage-approvals';
+import { StageMovementConfirmation } from '../../components/web/stage-movement-confirmation';
+import { recordedMovement } from '../../shared/stage-movement';
 import { cellStatusLabels } from '@/server/web/cell-statuses';
 import s from './operation.module.css';
 
@@ -120,7 +122,7 @@ export function OperationStageApprovals({ entry, endpoint, cellHref, operator }:
       <h2>Histórico de decisões</h2>
       {current.history.length ? <ul className={s.activityRows}>{current.history.map(item => <li key={item.id}>
         <span className={item.status === 'reprovado' ? s.alertBadge : s.badge}>{stageLabels[item.status]}</span>
-        <p>{item.author || 'Aprovador registrado'}</p>
+        <p>{item.author || 'Aprovador registrado'}</p>{item.movement && <p>{recordedMovement(item.movement)}</p>}
         <p className={s.muted}>{localDate.format(new Date(item.at))}</p>
       </li>)}</ul> : <p className={s.muted}>Nenhum registro de aprovação para esta célula.</p>}
     </section>
@@ -137,6 +139,8 @@ function ApprovalStage({ stage, cellStatus, disabled, sending, submit, retry, fe
   const label = stage.trigger === 'retornado' ? 'Etapa de retorno' : `Liberação · ${stage.trigger ? cellStatusLabels[stage.trigger] : 'Status não informado'}`;
   const decided = stage.status && stage.status !== 'nulo';
   const selected = action && stage.actions.includes(action) ? action : null;
+  const movement = selected ? stage.movementOptions?.[selected] : null;
+  const validMovement = !!movement && movement.kind !== 'invalid';
   return <section className={s.card} aria-label={label} aria-busy={sending}>
     <h2>{label}</h2>
     {stage.destination && <p>Destino · {stage.destination}</p>}
@@ -148,7 +152,7 @@ function ApprovalStage({ stage, cellStatus, disabled, sending, submit, retry, fe
       {cellStatus && ` Status da célula · ${cellStatusLabels[cellStatus]}.`}</div> :
       <form className={s.approvalForm} onSubmit={event => {
         event.preventDefault();
-        if (!selected || disabled) return;
+        if (!selected || disabled || !validMovement) return;
         const text = note.trim();
         if (selected === 'retornar' && !text) return setMissingNote(true);
         submit(selected, text || null);
@@ -161,11 +165,13 @@ function ApprovalStage({ stage, cellStatus, disabled, sending, submit, retry, fe
         <div className={s.row}>{stage.actions.map(option => <button key={option} type="button" disabled={disabled}
           className={selected === option ? s.primaryButton : s.secondaryButton} aria-pressed={selected === option}
           onClick={() => { setAction(option); setMissingNote(false); }}>{actionLabels[option]}</button>)}</div>
-        {selected && <div className={s.notice}>Decisão selecionada · {actionLabels[selected]}. Ela será registrada com sua identidade.</div>}
+        {movement ? <StageMovementConfirmation movement={movement} stage={label} /> :
+          selected && <div className={s.notice}>Atualize a consulta para conferir o destino.</div>}
+        {selected && !disabled && <button type="button" className={s.secondaryButton} onClick={() => { setAction(null); setMissingNote(false); }}>Cancelar</button>}
         {feedback}
         {retry ? <button type="button" className={s.primaryButton} onClick={retry}>Tentar o mesmo envio</button>
-          : <button type="submit" className={s.primaryButton} disabled={disabled || !selected}>
-            {sending ? 'Enviando decisão…' : 'Confirmar decisão'}
+          : <button type="submit" className={s.primaryButton} disabled={disabled || !selected || !validMovement}>
+            {sending ? 'Enviando decisão…' : selected === 'liberar' ? 'Confirmar liberação' : 'Confirmar decisão'}
           </button>}
       </form>}
   </section>;

@@ -1,3 +1,4 @@
+import { measurementDisplay } from '../../../desktop/src/shared/measurement-units';
 import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -18,7 +19,7 @@ export function Question({ q, answer, items, users, clients, onChange, disabled,
   function selected(ids: string[]) { update({ itens_questoes_ids: ids, itens: options.filter(i => ids.includes(i.value)).map(i => i.label), resposta: ['lista_suspensa', 'escolha__nica'].includes(q.tipo) ? options.find(i => i.value === ids[0])?.label ?? '' : null }); }
   let input;
   switch (q.tipo) {
-    case 'texto_curto': case 'texto_longo': case 'numero': input = <Field label={q.dimensoes ? `Resposta · ${String(q.dimensoes).replace(/_/g, ' ')}` : 'Resposta'} value={a.resposta ?? ''} editable={!disabled} multiline={q.tipo === 'texto_longo'} keyboardType={q.tipo === 'numero' ? 'decimal-pad' : 'default'} onChangeText={resposta => update({ resposta })} />; break;
+    case 'texto_curto': case 'texto_longo': case 'numero': input = <Field label={q.dimensoes ? `Resposta · ${measurementDisplay(String(q.dimensoes))}` : 'Resposta'} value={a.resposta ?? ''} editable={!disabled} multiline={q.tipo === 'texto_longo'} keyboardType={q.tipo === 'numero' ? 'decimal-pad' : 'default'} onChangeText={resposta => update({ resposta })} />; break;
     case 'data': case 'hora': {
       const interval = ['intervalo_de_datas','intervalo_de_hor_rios'].includes(q.subtipo);
       const mode = q.tipo === 'hora' ? 'time' : 'date';

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { movementOptionsSchema, movementRecordSchema } from '../web/stage-approval-policy';
 import { cellStatuses } from '../web/cell-statuses';
 import { openSso, sealSso } from '../web/sso-crypto';
 import { projectAllocationBinding } from './project-activity';
@@ -9,13 +10,13 @@ const status = z.enum(cellStatuses);
 const date = z.iso.datetime({ offset: true });
 const stage = z.object({
   id: z.uuid(), trigger: status.nullable(), status: stageStatus.nullable(),
-  destination: z.string().nullable(), decidedBy: z.string().nullable(), decidedAt: date.nullable(), actions: z.array(action).max(2),
+  movementOptions: movementOptionsSchema.optional(), destination: z.string().nullable(), decidedBy: z.string().nullable(), decidedAt: date.nullable(), actions: z.array(action).max(2),
 });
 const scope = z.object({ workshopId: z.uuid(), operatorId: z.uuid(), projectId: z.uuid(), cellId: z.uuid() });
 const snapshot = scope.extend({
   allocationId: z.uuid(),
   number: z.string().nullable(), cell: z.string(), cellStatus: status.nullable(), available: z.boolean(),
-  stages: z.array(stage), history: z.array(z.object({ id: z.uuid(), status: stageStatus, at: date, author: z.string().nullable() })),
+  stages: z.array(stage), history: z.array(z.object({ id: z.uuid(), status: stageStatus, at: date, author: z.string().nullable(), movement: movementRecordSchema.nullish() })),
 });
 
 export const stageApprovalSubmission = z.object({
@@ -24,7 +25,11 @@ export const stageApprovalSubmission = z.object({
 }).strict().refine(value => value.action !== 'retornar' || value.note !== null);
 export type StageApprovalSubmission = z.infer<typeof stageApprovalSubmission>;
 
-const binding = projectAllocationBinding.extend({ stage: z.uuid(), actions: z.array(action).min(1).max(2) });
+const version = z.string().regex(/^[a-f0-9]{32}$/).optional();
+const binding = projectAllocationBinding.extend({ stage: z.uuid(), actions: z.array(action).min(1).max(2),
+  movementVersions: z.object({ liberar: version, retornar: version, aprovar: version }).optional(),
+});
+
 type Target = Omit<z.infer<typeof projectAllocationBinding>, 'allocation'>;
 
 const matchesScope = (value: z.infer<typeof scope>, target: Target) =>
@@ -44,7 +49,10 @@ export function stageApprovalEntry(value: unknown, target: Target) {
     cell: parsed.cell, cellStatus: parsed.cellStatus, available: parsed.available, operatorId: parsed.operatorId,
     title: parsed.number ? `OS ${parsed.number}` : 'Projeto em recebimento',
     stages: parsed.stages.map(item => ({ ...item, proof: item.actions.length && parsed.available
-      ? sealSso(binding.parse({ ...target, allocation: parsed.allocationId, stage: item.id, actions: item.actions }), 'operation-approval') : null,
+      ? sealSso(binding.parse({ ...target, allocation: parsed.allocationId, stage: item.id, actions: item.actions, movementVersions: item.movementOptions && Object.fromEntries(item.actions.map(option => {
+        const movement = item.movementOptions?.[option];
+        return [option, movement?.kind !== 'invalid' ? movement?.version : undefined];
+      })) }), 'operation-approval') : null,
     })),
     history: parsed.history,
   };

@@ -1,3 +1,4 @@
+import { projectCalendarDay } from '../../shared/project-deadline';
 import { projectBusinessDayStart } from '@/shared/project-deadline';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { pageNumber, searchTerm, uuid } from './policy';
@@ -23,7 +24,7 @@ type ProjectDetail = {
 type RecordDetail = {
   record: WebRow; project: WebRow | null; form: WebRow | null; answers: WebRow[]; questions: WebRow[]; items: WebRow[]; users: WebRow[];
 };
-export type ProjectFilters = { q?: string; status?: string; client?: string; cell?: string; page?: number | string };
+export type ProjectFilters = { q?: string; status?: string; client?: string; cell?: string; page?: number | string; mobile_visibility?: string; equipment_type?: string; from?: string; until?: string; due?: string; sort?: string };
 export type PlanningFilters = { q?: string; status?: string; cell?: string; page?: number | string };
 export type FormFilters = { q?: string; status?: string; page?: number | string };
 export type CatalogKind = 'users' | 'cells' | 'types' | 'clients' | 'forms';
@@ -168,14 +169,37 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
   async function listProjects(filters: ProjectFilters = {}) {
     requireCapability('em.projects.read');
     if (filters.cell) requireCapability('em.planning.read');
+    const visibility = filters.mobile_visibility === 'visible' || filters.mobile_visibility === 'hidden' ? filters.mobile_visibility : null;
+    const filterDate = (value?: string) => value?.length === 10 ? projectCalendarDay(value) : null;
+    const extra = { type: filters.equipment_type ? uuid.parse(filters.equipment_type) : null,
+      from: filterDate(filters.from), until: filterDate(filters.until), due: filterDate(filters.due),
+      sort: filters.sort === 'number' || filters.sort === 'deadline' ? filters.sort : null,
+    };
+    const extraApplied = Object.values(extra).some(value => value !== null);
     if (operationRead) {
       const page = pageNumber(filters.page);
       const result = checkedWorkshopPage(await operationRead('project_list', {
         q: searchTerm(filters.q), status: filters.status || null, client: filters.client ? uuid.parse(filters.client) : null,
         cell: filters.cell ? uuid.parse(filters.cell) : null, page, planning: allowed('em.planning.read'),
+        ...(visibility ? { mobile_visibility: visibility } : {}),
+        ...(extraApplied ? { extra } : {}),
       }), page, 25);
       if (!rowArray(result.clients) || !rowArray(result.cells) || !Array.isArray(result.statuses)) throw queryUnavailable();
-      return result as WebPage & { clients: WebRow[]; cells: WebRow[]; statuses: WebRow[] };
+      return { ...result as WebPage, clients: result.clients as WebRow[], cells: result.cells as WebRow[],
+        statuses: result.statuses as WebRow[], types: rowArray(result.types) ? result.types as WebRow[] : [] };
+    }
+    if (filters.mobile_visibility !== undefined || extraApplied) {
+      const pageNo = pageNumber(filters.page);
+      const [found, clients, cells, statuses] = await Promise.all([
+        client.rpc('rm_legacy_project_visibility_list_v1', { p_search: searchTerm(filters.q), p_status: filters.status || null,
+          p_client: filters.client ? uuid.parse(filters.client) : null, p_cell: filters.cell ? uuid.parse(filters.cell) : null,
+          p_page: pageNo, p_visibility: visibility, p_extra: extra }),
+        all('rm_clientes', 'id,nome', undefined, 'nome'), allowed('em.planning.read') ? all('rm_celulas', CELL, undefined, 'nome') : [], options('status_pcp'),
+      ]);
+      const payload = checked(found).data;
+      const result = checkedWorkshopPage(payload, pageNo, 25) as WebPage;
+      const names = new Map(clients.map(row => [row.id, row.nome]));
+      return { ...result, rows: result.rows.map<WebRow>(row => ({ ...row, cliente_nome: names.get(row.cliente_id) || row.cliente_nome_exportacao })), clients, cells, statuses, types: rowArray(payload.types) ? payload.types as WebRow[] : [] };
     }
     let query: any = client.from('rm_projetos').select(projectColumns + (filters.cell ? ',allocations:rm_celulas_projeto!inner(celula_id,retirada)' : ''), { count: 'exact' });
     query = applySearch(query, filters.q, ['numero', 'nome', 'cliente_nome_exportacao', 'descricao_equipamento']);
@@ -196,7 +220,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     const equipmentById = new Map(equipment.map(row => [row.id, row]));
     result.rows = result.rows.map(row => ({ ...row, cliente_nome: names.get(row.cliente_id) || row.cliente_nome_exportacao || null,
       descricao_equipamento_exibicao: projectEquipmentDisplay(row, equipmentById.get(row.equipamento_id)) }));
-    return { ...result, clients, cells, statuses };
+    return { ...result, clients, cells, statuses, types: [] as WebRow[] };
   }
   async function getProject(id: string, filters: ProjectReadFilters = {}): Promise<ProjectDetail | null> {
     requireCapability('em.projects.read');
