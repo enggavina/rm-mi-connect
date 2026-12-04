@@ -2,7 +2,7 @@
 
 ## Regra aplicada
 
-O Status PCP geral fica em `rm_projetos.status_pcp`. A etapa comercial usa `rm_projetos.status` e cada alocação usa `rm_celulas_projeto.status`. A migração 228 acrescenta Pendente, Para execução e Atrasado ao catálogo PCP, com as chaves estáveis `pendente`, `para_execu__o` e `atrasado`. O cadastro, os filtros e o Gêmeo Digital passam a reconhecer as três opções. Uma ampliação do catálogo na EM-004 pode reaproveitar essas chaves.
+O Status PCP geral fica em `rm_projetos.status_pcp`. A etapa comercial usa `rm_projetos.status` e cada alocação usa `rm_celulas_projeto.status`. A migração 245 acrescenta Pendente, Para execução e Atrasado ao catálogo PCP, com as chaves estáveis `pendente`, `para_execu__o` e `atrasado`. O cadastro, os filtros e o Gêmeo Digital passam a reconhecer as três opções. Uma ampliação do catálogo na EM-004 pode reaproveitar essas chaves.
 
 O prazo é `rm_projetos.data_contratual`, a data usada como compromisso do projeto no Gêmeo Digital. A comparação usa a meia-noite do dia atual em `America/Sao_Paulo`. Prazos anteriores a esse instante entram na rotina. Datas ausentes, infinitas ou do próprio dia e projetos com entrega real ficam fora dela. Datas previstas e renegociadas continuam como campos de planejamento.
 
@@ -30,4 +30,4 @@ Em PostgreSQL descartável, aplicar o bootstrap de testes e todas as migrações
 
 Em `desktop`, executar `npm run typecheck` e `npm test`. Os testes do worker usam respostas simuladas, relógio controlado e verificação dos logs. Os testes do histórico e do Gêmeo Digital conferem o escopo da oficina e o uso dos novos status.
 
-Na validação local de 03/12/2026, as 181 migrações foram aplicadas em PostgreSQL descartável. Passaram os testes de elegibilidade, virada do dia, lote, nova execução, isolamento da auditoria, concorrência e rollback. As suítes existentes de auditoria do projeto e do Gêmeo Digital também passaram. O worker real, ligado ao banco local por HTTP em loopback, fez zero chamadas com o recurso desativado. Com o recurso habilitado, mudou um projeto e preservou um único evento após reinício. O Web passou na verificação TypeScript e em 826 testes. A execução em produção aguarda autorização.
+Na validação local de 03/12/2026, as 181 migrações foram aplicadas em PostgreSQL descartável. Passaram os testes de elegibilidade, virada do dia, lote, nova execução, isolamento da auditoria, concorrência e rollback. As suítes existentes de auditoria do projeto e do Gêmeo Digital também passaram. O worker real, ligado ao banco local por HTTP em loopback, fez zero chamadas com o recurso desativado. Com o recurso habilitado, mudou um projeto e preservou um único evento após reinício. O Web passou na verificação TypeScript e em 826 testes.
