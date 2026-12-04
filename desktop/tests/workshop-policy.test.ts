@@ -67,7 +67,7 @@ test('project cohort uses São Paulo civil arrival date and explicit PCP allowli
   for (const status of [null, 'sem_status', 'aguardando_recebimento_equipamento', 'cancelado', 'finalizando_para_faturar', 'inventado']) {
     const data = raw(); data.projects[0].status_pcp = status; assert.throws(() => mapWorkshopSnapshot(data));
   }
-  for (const status of ['equipamento_inspecionado', 'aguardando_aprova__o', 'revis_o_comercial', 'revis_o_comercial0', 'susponso__hold_', 'sem_previs_o', 'executando_com_garantia']) {
+  for (const status of ['equipamento_inspecionado', 'aguardando_aprova__o', 'revis_o_comercial', 'revis_o_comercial0', 'susponso__hold_', 'sem_previs_o', 'executando_com_garantia', 'pendente', 'para_execu__o', 'atrasado']) {
     const data = raw(); data.projects[0].status_pcp = status;
     const snapshot = mapWorkshopSnapshot(data); assert.equal(getMetrics(snapshot.orders, snapshot.referenceAt).open, 1);
   }

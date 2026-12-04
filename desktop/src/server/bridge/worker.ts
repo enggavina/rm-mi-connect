@@ -4,6 +4,7 @@ import { Bridge } from './engine';
 import { adminClient } from '../config';
 import { processReceivingNotifications, receivingMailConfiguration } from '../mail/receiving-delivery';
 import { budgetMailConfiguration, processBudgetReleaseNotifications } from '../mail/budget-release';
+import { createProjectOverdueTick } from '../planning/project-overdue-worker';
 
 const mailQueues = [
   { event: 'receiving_mail', config: receivingMailConfiguration, process: processReceivingNotifications },
@@ -15,10 +16,16 @@ export async function runWorker() {
   const once = process.argv.includes('--once');
   let stopping = false;
   const readyQueues = new Set<string>();
+  const tickProjectOverdue = createProjectOverdueTick(async () =>
+    adminClient().rpc('rm_process_project_overdue_v1').abortSignal(AbortSignal.timeout(20_000)));
   process.once('SIGTERM', () => { stopping = true; });
   process.once('SIGINT', () => { stopping = true; });
   const interval = Math.max(5000, Number(process.env.SYNC_POLL_INTERVAL_MS) || 15000);
   do {
+    if (process.env.EM_PROJECT_OVERDUE_ENABLED === 'true') {
+      const ok = await tickProjectOverdue();
+      if (!ok && once) process.exitCode = 1;
+    }
     for (const queue of mailQueues) {
       try {
         const settings = queue.config(process.env);

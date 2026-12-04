@@ -17,7 +17,8 @@ function cellStatus(value: unknown) {
 
 export function projectLabel(value: unknown) {
   const labels: Record<string, string> = { direcionado: 'Revisar', aprovado: 'Concluído', nulo: 'Ag. aprovação',
-    reprovado: 'Retornado', em_an_lise: 'Em análise', sim: 'Sim', n_o: 'Não' };
+    reprovado: 'Retornado', em_an_lise: 'Em análise', sim: 'Sim', n_o: 'Não',
+    pendente: 'Pendente', para_execu__o: 'Para execução', atrasado: 'Atrasado' };
   const text = projectText(value);
   return text ? (Object.hasOwn(labels, text) ? labels[text] : text.replace(/_/g, ' ')) : 'Pendente';
 }
