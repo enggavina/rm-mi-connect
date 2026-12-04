@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { ContextBackLink } from '@/components/web/portal-navigation';
 import { notFound } from 'next/navigation';
 import { requireWebUser } from '@/server/web/auth';
@@ -25,7 +26,7 @@ export default async function AnexoProjeto({ params, searchParams }: {
   const { project, attachment, series, history } = snapshot;
   const manager = hasWebCapability(session, 'em.projects.manage') && ['administrador', 'padr_o'].includes(session.profile.perfil);
   const editable = manager && attachmentVersionEligible(snapshot), selectedCurrent = !!series && attachment.id === series.head_id;
-  const projectLabel = project.numero ? `OS ${project.numero.trim()}` : 'Projeto em recebimento';
+  const projectLabel = displayProjectNumber(project.numero) || 'Projeto em recebimento';
   return <>{back}<div className={s.heading}><PageHeading eyebrow="DOCUMENTOS DO PROJETO" title={attachment.nome || 'Anexo do projeto'} description={projectLabel} /></div>
     <section className="panel" id="anexo" data-project-attachment-detail={attachment.id}>
       <div className="panel-header"><h2>{series ? `Versão ${series.selected_revision}` : 'Arquivo do projeto'}</h2>{selectedCurrent && <span className={s.badge}>Versão atual</span>}</div>

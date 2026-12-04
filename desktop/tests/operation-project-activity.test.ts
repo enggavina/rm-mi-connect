@@ -35,7 +35,7 @@ test('each timeline enforces the cell and project, exposing only the selected fi
     rm_logs_aprovacao: [{ ...row, aprovador_id: sample.operator, status_aprovacao: 'aprovado', data_aprovacao: later }],
     rm_projetos: [{ id: sample.project, numero: null }], rm_celulas_projeto: [{ id: sample.allocation, numero_projeto: '9' }],
   };
-  assert.deepEqual(commentTarget(tables), { allocation: sample.allocation, title: 'OS 9' });
+  assert.deepEqual(commentTarget(tables), { allocation: sample.allocation, title: '9' });
   assert.deepEqual(commentTimeline(tables, sample.cell, sample.project), [
     { id: id(8), text: 'Último', at: later, author: 'Autor registrado' },
     { id: id(7), text: 'Primeiro', at: earlier, author: 'Rita' },

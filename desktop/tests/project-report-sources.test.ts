@@ -55,6 +55,12 @@ test('campos obrigatórios da OS rejeitam traços de preenchimento e mantêm có
   const result = resolveProjectReport(sources, new Map());
   assert.equal(result.values.ordem_servico, 'LOCAL-01');
   assert.equal(result.checks.find(check => check.field === 'ordem_servico')?.state, 'ready');
+  const withLegacyLabel = { ...sources.project, numero: 'OS 0001-02 #3',
+    fields: { ...sources.project.fields, ordem_servico: 'OS 0001-02 #3', equipamento: 'OS Motores' } };
+  const formatted = resolveProjectReport({ ...sources, project: withLegacyLabel }, new Map());
+  assert.equal(formatted.values.ordem_servico, '0001-02 #3');
+  assert.equal(formatted.values.equipamento, 'OS Motores');
+  assert.equal(withLegacyLabel.numero, 'OS 0001-02 #3');
 });
 
 test('uma aprovação de etapa obrigatória usa a transição exata e bloqueia a emissão mesmo com o bloco oculto', () => {

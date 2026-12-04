@@ -1,4 +1,5 @@
 'use client';
+import { displayProjectNumber } from '@/shared/project-number';
 
 import { useEffect, useRef, useState } from 'react';
 import type { ExecutionEntry, ExecutionReceipt, ExecutionSnapshot, ExecutionSubmission } from '@/server/operation/project-execution';
@@ -161,7 +162,7 @@ export function OperationExecution({ entry, endpoint, operator }: { entry: Execu
       {receipt.disposition === 'review' && <p>{reviewLabel(receipt.review_reason)}</p>}
     </div>}
     <section className={s.card} aria-label="Situação do apontamento" aria-busy={busy === 'read'}>
-      <h2>{allocation.numero_projeto ? `OS ${allocation.numero_projeto}` : 'Projeto sem OS'} · {allocation.cell_name || 'Célula'}</h2>
+      <h2>{displayProjectNumber(allocation.numero_projeto) || 'Projeto sem OS'} · {allocation.cell_name || 'Célula'}</h2>
       <p>{operator}</p>
       <span className={session?.needs_review ? s.alertBadge : s.badge}>{session ? states[session.state] : 'Sem apontamento aberto nesta etapa'}</span>
       <p className={s.muted}>Consulta confirmada em {date(current.snapshot.as_of)}.</p>

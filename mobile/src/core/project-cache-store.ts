@@ -1,3 +1,4 @@
+import { displayProjectNumber, projectNumberSearch } from '../domain/project-number';
 import { matchesProjectCellStatuses } from '../../../desktop/src/shared/project-cell-status-filter';
 import { PROJECT_PAGE_SIZE, projectPageKey, sectionFromOffline, type ProjectCardSummary, type ProjectPage,
   type ProjectPageQuery, type ProjectSection, type ProjectSnapshot } from './project-cache';
@@ -129,8 +130,8 @@ export async function storeProjectPage(db: ProjectCacheSql, scope: ProjectCacheS
 function matchesProject(summary: ProjectCardSummary, query: ProjectPageQuery) {
   if (query.projectId && summary.project_id !== query.projectId) return false;
   if (!matchesProjectCellStatuses(query.status, summary.status, summary.pending_approval)) return false;
-  const term = query.search?.toLocaleLowerCase('pt-BR').trim();
-  return !term || [summary.number, summary.name, summary.client, summary.equipment].some(value => value?.toLocaleLowerCase('pt-BR').includes(term));
+  const term = projectNumberSearch(query.search).toLocaleLowerCase('pt-BR');
+  return !term || [displayProjectNumber(summary.number), summary.name, summary.client, summary.equipment].some(value => value?.toLocaleLowerCase('pt-BR').includes(term));
 }
 
 function summaryFromSnapshot(snapshot: ProjectSnapshot): ProjectCardSummary | null {

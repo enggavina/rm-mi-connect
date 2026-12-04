@@ -1,4 +1,5 @@
 'use client';
+import { displayProjectNumber } from '@/shared/project-number';
 import{useEffect,useRef,useState}from'react';
 import{deleteProject,inspectProjectDeletion}from'@/server/web/project-delete-actions';
 import type{ProjectDeleteSnapshot,DeleteProjectInput}from'@/server/web/project-delete-policy';
@@ -22,7 +23,7 @@ export function ProjectDeleteButton({projectId}:{projectId:string}){
   catch{setUncertain(true);setError('A conexão foi interrompida. Tente confirmar o mesmo envio para consultar o resultado sem duplicar a exclusão.');}
   finally{inFlight.current=false;setBusy(false);}
  }
- const name=snapshot?.project.numero?`OS ${snapshot.project.numero}`:snapshot?.project.nome||'Projeto';
+ const name=displayProjectNumber(snapshot?.project.numero) || snapshot?.project.nome || 'Projeto';
  return<><button type="button" className="button secondary" onClick={open}><Icon name="trash" size={15}/>Excluir projeto</button>
  <dialog ref={dialog} className={s.dialog} aria-labelledby="delete-project-title" onCancel={event=>{event.preventDefault();close();}}><div className={s.body}>
   <h2 id="delete-project-title">{deleted?'Projeto excluído':`Excluir ${name}`}</h2>

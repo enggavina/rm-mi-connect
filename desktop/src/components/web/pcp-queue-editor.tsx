@@ -1,4 +1,5 @@
 'use client';
+import { displayProjectNumber } from '@/shared/project-number';
 
 import { useEffect, useRef, useState } from 'react';
 import { saveCellQueue } from '@/server/web/pcp-actions';
@@ -73,7 +74,7 @@ export function CellQueueEditor({ snapshot, canEdit, canProjects }: { snapshot: 
   return <form onSubmit={event => { event.preventDefault(); void submit(); }}>
     {canEdit && <div className={s.normalization}><p className={s.note}>A prioridade classifica o trabalho. Use os controles de posição para mudar a sequência da célula.</p><button className="button small secondary" type="button" disabled={locked || normalize} onClick={() => { setNormalize(true); setConfirmed(false); }}>{normalize ? 'Sequência selecionada' : 'Confirmar sequência exibida'}</button></div>}
     <div className={s.queue}>{items.map((item, index) => {
-      const label = item.numero_projeto ? `OS ${item.numero_projeto}` : `Projeto sem OS, posição ${index + 1}`;
+      const label = displayProjectNumber(item.numero_projeto) || `Projeto sem OS, posição ${index + 1}`;
       return <article key={item.id} className={s.item} data-queue-item={item.id}>
         <span className={s.position} aria-label={`Posição ${index + 1}`}>{index + 1}</span>
         <div>{canProjects ? <a href={`/projetos/${item.projeto_id}?tab=planejamento`} className={s.title}>{label}</a> : <span className={s.title}>{label}</span>}<p className={s.description}>{item.cliente_nome_export || 'Cliente não informado'}{item.tipo_equipamento_nome_export ? ` · ${item.tipo_equipamento_nome_export}` : ''}</p><div className={s.meta}><Status value={item.status} /><Status value={item.visibilidade ? 'ativo' : 'pendente'} label={item.visibilidade ? 'Visível no mobile' : 'Oculta no mobile'} />{item.bloqueada === 'sim' && <Status value="inativo" label="Bloqueada" />}</div><p className={s.description}>Prazo: {date(item.data_limite)} · {item.responsavel_nome || 'Responsável não definido'} · {estimatedHours(item.horas_previstas == null ? null : Number(item.horas_previstas))}</p>{item.bloqueada === 'sim' && item.motivo_bloqueio && <p className={s.description}>{item.motivo_bloqueio}</p>}</div>

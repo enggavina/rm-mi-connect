@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { getCapacitySnapshot } from '@/server/web/capacity-data';
 import { projectCalendarDay } from '@/shared/project-deadline';
 import { notFound } from 'next/navigation';
@@ -26,7 +27,7 @@ export async function GanttSchedule({ params, canProjects, canManage }: {
     return <>{nav}<section className="panel"><div className="panel-header"><div><h2>Escolher projeto</h2><p>Pesquise pela OS ou pelo nome do projeto da sua oficina.</p></div></div>
       {value('project') && <p className="notice">O identificador do projeto é inválido. Selecione um projeto da lista.</p>}
       <form action="/cronograma" className="filters"><input type="hidden" name="view" value="gantt" /><input type="hidden" name="scope" value="project" /><input aria-label="Pesquisar projeto para Gantt" name="q" defaultValue={value('q')} maxLength={100} placeholder="Pesquisar OS ou nome do projeto" /><button className="button secondary">Pesquisar</button><a className="button secondary" href="/cronograma?view=gantt&scope=general">Voltar ao Gantt geral</a></form>
-      {projects.items.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Projeto / OS</th><th>Nome</th><th>Abrir</th></tr></thead><tbody>{projects.items.map(project => <tr key={project.id}><td>{project.numero ? `OS ${project.numero}` : 'Projeto sem OS'}</td><td>{project.nome || 'Não informado'}</td><td><a className="text-link" href={`/cronograma?view=gantt&scope=project&project=${project.id}`}>Abrir Gantt</a></td></tr>)}</tbody></table></div> : <Empty title="Nenhum projeto encontrado" detail="Ajuste a pesquisa para abrir o cronograma." icon="calendar" />}
+      {projects.items.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Projeto / OS</th><th>Nome</th><th>Abrir</th></tr></thead><tbody>{projects.items.map(project => <tr key={project.id}><td>{displayProjectNumber(project.numero) || 'Projeto sem OS'}</td><td>{project.nome || 'Não informado'}</td><td><a className="text-link" href={`/cronograma?view=gantt&scope=project&project=${project.id}`}>Abrir Gantt</a></td></tr>)}</tbody></table></div> : <Empty title="Nenhum projeto encontrado" detail="Ajuste a pesquisa para abrir o cronograma." icon="calendar" />}
       <Pagination page={projects.page} pageSize={projects.page_size} total={projects.total} base="/cronograma" filters={{ view: 'gantt', scope: 'project', q: value('q') }} />
     </section></>;
   }

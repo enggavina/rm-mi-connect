@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { z } from 'zod';
 import { openSso, sealSso } from '../web/sso-crypto';
 
@@ -66,7 +67,7 @@ export function commentTarget(tables: ActivityTables) {
   const [source] = z.tuple([project]).parse(tables.rm_projetos);
   const [target] = z.tuple([allocation]).parse(tables.rm_celulas_projeto);
   const number = source.numero || target.numero_projeto;
-  return { allocation: target.id, title: number ? `OS ${number}` : 'Projeto em recebimento' };
+  return { allocation: target.id, title: displayProjectNumber(number) || 'Projeto em recebimento' };
 }
 
 const commentReceipt = z.object({ comentario_id: z.uuid(), projeto_id: z.uuid(), celula_id: z.uuid() });

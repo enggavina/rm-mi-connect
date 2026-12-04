@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '../src/domain/project-number';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -84,7 +85,7 @@ function ProjectCard({ allocation, project, clients, equipmentIndex, records, ca
   const [history, setHistory] = useState(false);
   const photos = useRows('rm_fotos', { field: 'projeto_id', value: allocation.projeto_id }, !service.projectCacheEnabled || visible);
   const cover = projectCoverPhoto(allocation.projeto_id, photos.rows, project?.foto_capa_id); const ownStages = cellProjectStages(allocation, stages); const ownLogs = cellProjectLogs(allocation, logs);
-  const number = project?.numero || allocation.numero_projeto; const title = number ? `OS ${number}` : 'Projeto em recebimento';
+  const number = project?.numero || allocation.numero_projeto; const title = displayProjectNumber(number) || 'Projeto em recebimento';
   const description = project?.id === allocation.projeto_id ? projectEquipmentDescription(project, equipmentIndex) : undefined;
   const params = { celula: allocation.celula_id, projeto: allocation.projeto_id };
   const approved = ownStages.filter(stage => stage.status === 'aprovado').length;
@@ -216,7 +217,7 @@ function CachedProjectCard({ summary, cellId, visible, queue }: { summary: Proje
   const allocation = { id: summary.allocation_id, projeto_id: summary.project_id, celula_id: cellId };
   const logs = cellProjectLogs(allocation, projectRows(read.value, 'rm_logs_aprovacao', read.legacy ? legacyLogs.rows : []));
   const users = projectRows(read.value, 'rm_users', read.legacy ? legacyUsers.rows : []);
-  const number = summary.number; const title = number ? `OS ${number}` : 'Projeto em recebimento';
+  const number = summary.number; const title = displayProjectNumber(number) || 'Projeto em recebimento';
   const params = { celula: cellId, projeto: summary.project_id };
   const cover = (summary.cover_photo_url === undefined ? summary.front_photo_url : summary.cover_photo_url) || undefined;
   return <ProjectListCard title={title} client={summary.client || 'Cliente não informado'} name={summary.name}

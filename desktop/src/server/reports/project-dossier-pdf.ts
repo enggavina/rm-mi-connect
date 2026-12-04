@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '../../shared/project-number';
 import type { Schema } from '@pdfme/common';
 import { PDFDocument } from '@pdfme/pdf-lib';
 import { image, text } from '@pdfme/schemas';
@@ -95,7 +96,7 @@ function drawCover(cover: ProjectDossierCover, total: number) {
   return [
     header(),
     label('titulo', 'Dossiê técnico da OS', left, 49, totalWidth, 15, 27),
-    label('os', clean(cover.os, 100), left, 68, totalWidth, 14, 18),
+    label('os', clean(displayProjectNumber(cover.os), 100), left, 68, totalWidth, 14, 18),
     label('rotulo_oficina', 'OFICINA', left, 105, 60, 6, 9, muted),
     label('oficina', clean(cover.workshop, 60), left, 112, 70, 10, 13),
     label('rotulo_revisao', 'REVISÃO DO DOSSIÊ', 105, 105, 75, 6, 9, muted),
@@ -171,7 +172,7 @@ export async function composeProjectDossier(cover: ProjectDossierCover, items: D
     await copyAll(pdf, source);
   }
   if (pdf.getPageCount() !== totalPages) throw new DossierPdfError('invalid');
-  pdf.setTitle(`Dossiê técnico da OS ${clean(cover.os)} · Revisão ${cover.revision}`);
+  pdf.setTitle(`Dossiê técnico · ${clean(displayProjectNumber(cover.os))} · Revisão ${cover.revision}`);
   pdf.setAuthor('MI Electric Brasil');
   const bytes = await pdf.save();
   if (bytes.length > maxBytes) throw new DossierPdfError('limit');

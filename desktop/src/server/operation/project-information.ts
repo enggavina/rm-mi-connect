@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { cellStatusLabels, type CellStatus } from '../web/cell-statuses';
 import type { OperationProjectDetail, OperationProjectRow } from './project-cache';
 
@@ -57,10 +58,10 @@ export function readProjectContext(detail: OperationProjectDetail) {
   const equipment = detail.tables.rm_equipamentos?.find(row => row.id === project.equipamento_id && row.projeto_id === project.id);
   const customer = detail.tables.rm_clientes?.find(row => row.id === project.cliente_id);
   const type = detail.tables.rm_tipos_equipamento?.find(row => row.id === (project.tipo_equipamento_id || equipment?.tipo_equipamento_id));
-  const number = projectText(project.numero);
+  const number = displayProjectNumber(projectText(project.numero));
   const client = projectText(customer?.nome) || projectText(project.cliente_nome_exportacao) || projectText(allocation.cliente_nome_export);
   const description = projectText(project.descricao_equipamento) || projectText(equipment?.descricao);
-  const title = number ? `OS ${number}` : 'Projeto em recebimento';
+  const title = number || 'Projeto em recebimento';
   return { project, allocation, equipment, customer, client, description, number, title,
     typeName: projectText(type?.nome) || projectText(allocation.tipo_equipamento_nome_export),
     cell: detail.cell_name, cellId: detail.cell_id, projectId: detail.project_id };

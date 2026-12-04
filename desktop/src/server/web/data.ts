@@ -1,7 +1,8 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { projectCalendarDay } from '../../shared/project-deadline';
 import { projectBusinessDayStart } from '@/shared/project-deadline';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { pageNumber, searchTerm, uuid } from './policy';
+import { pageNumber, projectSearchTerm, searchTerm, uuid } from './policy';
 import type { CorporateCapability } from './sso-policy';
 import { editableCatalogKindSchema, type EditableCatalogKind } from './catalog-policy';
 import { withFormVersionLabels } from './form-version-labels';
@@ -74,8 +75,7 @@ function hasMediaReference(value: unknown): boolean {
   const text = typeof value === 'string' ? value : JSON.stringify(value);
   return typeof text === 'string' && /https?:\/\/|(?:^|[\s"'])\/\/[a-z0-9]|data:image\/|blob:|file:\/\/|content:\/\//i.test(text);
 }
-function applySearch(query: any, value: unknown, columns: string[], referencedTable?: string) {
-  const term = searchTerm(value);
+function applySearch(query: any, term: string, columns: string[], referencedTable?: string) {
   return term ? query.or(columns.map(column => `${column}.ilike.%${term}%`).join(','), referencedTable ? { referencedTable } : undefined) : query;
 }
 async function page(query: any, number: unknown, pageSize: number): Promise<WebPage> {
@@ -129,7 +129,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     requireCapability('em.portal.read');
     const access = { projects: allowed('em.projects.read'), forms: allowed('em.forms.read'), planning: allowed('em.planning.read'), documents: allowed('em.documents.read') };
     const makeTasks = (overdue: WebRow[]): WebRow[] => overdue.map(row => ({
-      ...row, kind: 'overdue', title: `Prazo vencido · ${row.numero_projeto || 'Projeto'}`,
+      ...row, kind: 'overdue', title: `Prazo vencido · ${displayProjectNumber(row.numero_projeto) || 'Projeto'}`,
       href: access.projects ? `/projetos/${row.projeto_id}?tab=planejamento` : '/planejamento',
     }));
     if (operationRead) {
@@ -179,7 +179,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     if (operationRead) {
       const page = pageNumber(filters.page);
       const result = checkedWorkshopPage(await operationRead('project_list', {
-        q: searchTerm(filters.q), status: filters.status || null, client: filters.client ? uuid.parse(filters.client) : null,
+        q: projectSearchTerm(filters.q), status: filters.status || null, client: filters.client ? uuid.parse(filters.client) : null,
         cell: filters.cell ? uuid.parse(filters.cell) : null, page, planning: allowed('em.planning.read'),
         ...(visibility ? { mobile_visibility: visibility } : {}),
         ...(extraApplied ? { extra } : {}),
@@ -202,7 +202,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
       return { ...result, rows: result.rows.map<WebRow>(row => ({ ...row, cliente_nome: names.get(row.cliente_id) || row.cliente_nome_exportacao })), clients, cells, statuses, types: rowArray(payload.types) ? payload.types as WebRow[] : [] };
     }
     let query: any = client.from('rm_projetos').select(projectColumns + (filters.cell ? ',allocations:rm_celulas_projeto!inner(celula_id,retirada)' : ''), { count: 'exact' });
-    query = applySearch(query, filters.q, ['numero', 'nome', 'cliente_nome_exportacao', 'descricao_equipamento']);
+    query = applySearch(query, projectSearchTerm(filters.q), ['numero', 'nome', 'cliente_nome_exportacao', 'descricao_equipamento']);
     if (filters.status) query = query.eq('status_pcp', filters.status);
     if (filters.client) query = query.eq('cliente_id', uuid.parse(filters.client));
     if (filters.cell) query = query.eq('allocations.celula_id', uuid.parse(filters.cell)).eq('allocations.retirada', false);
@@ -360,7 +360,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     if (read) {
       const page = pageNumber(filters.page);
       const result = checkedWorkshopPage(await read('planning_list', {
-        q: searchTerm(filters.q), status: filters.status || null, cell: filters.cell ? uuid.parse(filters.cell) : null,
+        q: projectSearchTerm(filters.q), status: filters.status || null, cell: filters.cell ? uuid.parse(filters.cell) : null,
         page, project_details: allowed('em.projects.read'),
       }), page, 50);
       if (!rowArray(result.projects) || !rowArray(result.cells) || !Array.isArray(result.statuses)) throw queryUnavailable();
@@ -369,7 +369,8 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     let query: any = client.from('rm_celulas_projeto').select(ALLOCATION + (allowed('em.projects.read') ? ',project:rm_projetos!inner(id,numero,nome,status_pcp,data_real_de_entrega,cliente_nome_exportacao)' : ''), { count: 'exact' }).eq('retirada', false);
     if (filters.cell) query = query.eq('celula_id', uuid.parse(filters.cell));
     if (filters.status) query = query.eq('status', filters.status);
-    query = allowed('em.projects.read') ? applySearch(query, filters.q, ['numero', 'nome', 'cliente_nome_exportacao'], 'project') : applySearch(query, filters.q, ['numero_projeto', 'cliente_nome_export']);
+    const term = projectSearchTerm(filters.q);
+    query = allowed('em.projects.read') ? applySearch(query, term, ['numero', 'nome', 'cliente_nome_exportacao'], 'project') : applySearch(query, term, ['numero_projeto', 'cliente_nome_export']);
     const [result, projects, cells, statuses] = await Promise.all([
       page(query.order('posicao').order('id'), filters.page, 50),
       allowed('em.projects.read') ? all('rm_projetos', 'id,numero,nome,status_pcp,data_real_de_entrega', undefined, 'numero') : [], all('rm_celulas', CELL, undefined, 'nome'), options('status_cel_proj'),
@@ -382,7 +383,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
       const current = pageNumber(filters.page);
       const showProject = allowed('em.projects.read');
       const [value, statuses] = await Promise.all([operationRead('form_record_list', {
-        page: current, project_details: showProject, q: searchTerm(filters.q), status: filters.status?.slice(0, 64) || null,
+        page: current, project_details: showProject, q: projectSearchTerm(filters.q), status: filters.status?.slice(0, 64) || null,
       }), options('status_registro0')]);
       const result = checkedWorkshopPage(value, current, 25);
       if (!rowArray(result.forms) || !rowArray(result.projects) || (!showProject && result.projects.length)) throw queryUnavailable();
@@ -393,7 +394,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     }
     let query: any = client.from('rm_registros_formulario').select(RECORD, { count: 'exact' });
     if (filters.status) query = query.eq('status', filters.status);
-    query = applySearch(query, filters.q, ['numero_projeto_rm', 'codigo_text', 'descricao']);
+    query = applySearch(query, projectSearchTerm(filters.q), ['numero_projeto_rm', 'codigo_text', 'descricao']);
     const [result, forms, projects, statuses] = await Promise.all([
       page(query.order('updated_at', { ascending: false }).order('id'), filters.page, 25), all('rm_forms', FORM, undefined, 'titulo'),
       allowed('em.projects.read') ? all('rm_projetos', 'id,numero,nome', undefined, 'numero') : [], options('status_registro0'),
@@ -412,7 +413,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     }
     const catalog = catalogs[kind];
     let query: any = client.from(catalog.table).select(kind === 'users' ? userColumns : catalog.columns, { count: 'exact' });
-    query = applySearch(query, filters.q, catalog.search.split(','));
+    query = applySearch(query, searchTerm(filters.q), catalog.search.split(','));
     const result = await page(query.order(catalog.order).order('id'), filters.page, 50);
     return { ...result, rows: kind === 'forms' ? await withFormVersionLabels(client, result.rows) : result.rows, kind, kinds: catalogKinds };
   }

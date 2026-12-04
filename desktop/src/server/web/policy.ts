@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { projectEquipmentChangesSchema } from './project-equipment-policy';
 import { cellStatuses } from './cell-statuses';
+import { displayProjectNumber, projectNumberSearch } from '../../shared/project-number';
 
 export const uuid = z.string().uuid();
 const timestamp = z.string().datetime({ offset: true });
@@ -12,7 +13,8 @@ const option = z.string().min(1).max(100).regex(/^[a-z0-9_]+$/).nullable().optio
 const version = timestamp.nullable();
 
 const projectChangesSchema = z.object({
-    numero: nullableText(100), nome: nullableText(500), cliente_id: nullableId, tipo_equipamento_id: nullableId,
+    numero: nullableText(100).transform(value => value == null ? value : displayProjectNumber(value.trim()) || null),
+    nome: nullableText(500), cliente_id: nullableId, tipo_equipamento_id: nullableId,
     descricao_equipamento: nullableText(10_000), contato: nullableText(500), proprietario: nullableText(500),
     escopo_abreviado: nullableText(5000), eventualidades: nullableText(10_000), gestor_responsavel_id: nullableId,
     status: option, status_pcp: option, chegada_do_equipamento: nullableDate, data_prevista_inicio: nullableDate,
@@ -75,6 +77,10 @@ export function pageNumber(value: unknown): number {
 /** Values interpolated in PostgREST OR syntax cannot introduce filters/wildcards. */
 export function searchTerm(value: unknown): string {
   return typeof value === 'string' ? value.trim().slice(0, 100).replace(/[,()%_*"\\.]/g, ' ').replace(/\s+/g, ' ').trim() : '';
+}
+
+export function projectSearchTerm(value: unknown): string {
+  return typeof value === 'string' ? searchTerm(projectNumberSearch(value)) : '';
 }
 
 export function mutationError(code?: string): { code: string; error: string } {

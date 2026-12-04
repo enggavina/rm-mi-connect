@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
+import { displayProjectNumber } from '../../shared/project-number';
 import { measurementDisplay } from '../../shared/measurement-units';
 import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportFormCalculations, reportLegacyAnswerTag, reportProjectFields,
   type ReportBinding, type ReportCalculatedTableCell, type ReportFormTableCell } from './authoring';
@@ -450,8 +451,10 @@ export function resolveProjectReport(sources: Sources, assets: ReadonlyMap<strin
     if (binding.kind === 'answer' || binding.kind === 'measurements') return readFormBinding(sources, binding);
     if (binding.kind !== 'project') return readPhotoBinding(sources, binding, assets);
     const raw = sources.project.fields[binding.key];
-    const storedValue = typeof raw === 'string' ? raw.trim().slice(0, valueLength) || null : raw ?? null;
-    const isPlaceholder = binding.required && typeof storedValue === 'string' && /^[-–—−]+$/u.test(storedValue);
+    const text = typeof raw === 'string'
+      ? (binding.key === 'ordem_servico' ? displayProjectNumber(raw) : raw.trim()) : null;
+    const storedValue = text === null ? raw ?? null : text.slice(0, valueLength) || null;
+    const isPlaceholder = binding.required && typeof storedValue === 'string' && /^[-–—−]+$/u.test(storedValue.trim());
     const value = isPlaceholder ? null : storedValue;
     return { field: binding.field, label: reportProjectFields[binding.key], value, required: binding.required,
       href: `/projetos/${sources.project.id}?tab=informacoes`, notice: value === null ? 'Campo da OS não informado.' : undefined,

@@ -1,3 +1,4 @@
+import { projectNumberSearch } from '../domain/project-number';
 import type { CatalogTable, Row } from './types';
 import type { CatalogSession } from './catalog-workshop';
 import { encodeProjectCellStatuses } from '../../../desktop/src/shared/project-cell-status-filter';
@@ -40,7 +41,7 @@ export type ProjectSnapshot = ProjectCacheIdentity & { mode: ProjectSection; pro
 export type ProjectOfflineStatus = { ready: boolean; pinned: boolean; preparing: boolean; error?: string };
 
 export function normalizeProjectPage(query: ProjectPageQuery): ProjectPageQuery {
-  return { cellId: query.cellId, page: query.page, search: query.search?.trim().slice(0, 120) || undefined,
+  return { cellId: query.cellId, page: query.page, search: projectNumberSearch(query.search).slice(0, 120) || undefined,
     status: query.status ? encodeProjectCellStatuses(query.status.split(',')) : undefined, projectId: query.projectId };
 }
 

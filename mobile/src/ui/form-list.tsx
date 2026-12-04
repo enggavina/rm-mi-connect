@@ -5,6 +5,7 @@ import { useRows } from './state';
 import { Badge, Button, Card, Field, Notice, Screen, s } from './components';
 import { label, submittedFormRecord } from '../domain/forms';
 import { assignedForms } from '../domain/journey';
+import { displayProjectNumber, projectNumberSearch } from '../domain/project-number';
 import { CellWorkNotice, JourneyUnavailable, journeyLabel, projectHref, useJourney } from './journey';
 import { ProjectRefreshNotice, projectRows } from './project-cache';
 import { FormHistoryList } from './form-history';
@@ -18,13 +19,16 @@ export function FormList({ peritagem = false, projectId, cellId, historyInitiall
   const [history, setHistory] = useState(historyInitially);
   if (!context.ok) return <JourneyUnavailable context={context} error={error} retry={retry} title="Selecione um projeto" />;
   const matches = (text: string) => text.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+  const numberQuery = projectNumberSearch(search).toLocaleLowerCase();
   const formRows = projectRows(snapshot, 'rm_forms', forms.rows);
   const assigned = assignedForms(context.allocation, formRows).filter(form => !peritagem || form.tipo === 'peritagem');
   const ids = new Set(assigned.map(form => form.id));
   const available = assigned.filter(form => matches(`${form.titulo ?? ''} ${form.descricao ?? ''}`));
   const recordRows = projectRows(snapshot, 'rm_registros_formulario', records.rows);
   const pending = available.filter(form => peritagem || !submittedFormRecord(recordRows, context.project.id, context.cell.id, form.id));
-  const submitted = recordRows.filter(record => record.projeto_id === projectId && record.celula_id === cellId && record.preenchido === true && ids.has(record.form_id) && matches(`${record.descricao ?? ''} ${record.numero_projeto_rm ?? ''} ${record.codigo_text ?? ''} ${formRows.find(form => form.id === record.form_id)?.titulo ?? ''}`))
+  const submitted = recordRows.filter(record => record.projeto_id === projectId && record.celula_id === cellId && record.preenchido === true && ids.has(record.form_id)
+    && (matches(`${record.descricao ?? ''} ${record.codigo_text ?? ''} ${formRows.find(form => form.id === record.form_id)?.titulo ?? ''}`)
+      || displayProjectNumber(record.numero_projeto_rm).toLocaleLowerCase().includes(numberQuery)))
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const localEntries: FormHistoryEntry[] = history ? recordRows.filter(record =>
     record.projeto_id === context.project.id && record.celula_id === context.cell.id && record.preenchido === true)

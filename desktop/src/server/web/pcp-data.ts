@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { pageNumber, searchTerm, uuid } from './policy';
+import { pageNumber, projectSearchTerm, uuid } from './policy';
 import { queuePriorities, receivingReasons, type ReceivingReason } from './pcp-policy';
 import type { CorporateCapability } from './sso-policy';
 import type { WorkshopRead } from './workshop-read-policy';
@@ -102,7 +102,7 @@ export function createPcpData(client: SupabaseClient, capabilities?: readonly Co
     authorize('em.projects.read');
     const reason = filters.reason ?? 'all', page = pageNumber(filters.page), page_size = 25;
     if (reason !== 'all' && !receivingReasons.includes(reason)) throw queryError();
-    const q = searchTerm(filters.q);
+    const q = projectSearchTerm(filters.q);
     let payload: unknown;
     if (workshopRead) {
       payload = await workshopRead('receiving_list', { reason, q, page });

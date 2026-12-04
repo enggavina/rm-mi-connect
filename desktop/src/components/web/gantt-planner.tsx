@@ -1,4 +1,5 @@
 'use client';
+import { displayProjectNumber, projectNumberSearch } from '@/shared/project-number';
 
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import type { GanttSnapshot, GanttItem, GanttLink } from '@/server/web/gantt-data';
@@ -21,7 +22,7 @@ export type GanttScope = 'general' | 'project' | 'cell';
 type Props = { snapshot: GanttSnapshot; capacity?: CapacitySnapshot | null; scope: GanttScope; canManage: boolean; canProjects: boolean; destination: string; initialStart?: string; initialDays?: string; initialAllocation?: string };
 const linkSignature = (links: readonly GanttLink[]) => links.map(link => `${link.projeto_id}:${link.predecessor_id}:${link.successor_id}:${link.lag_days}`).sort().join('|');
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const rowLabel = (row: GanttItem) => `${row.numero_projeto ? `OS ${row.numero_projeto}` : 'Projeto sem OS'} · ${row.celula_nome || 'Célula'}`;
+const rowLabel = (row: GanttItem) => `${displayProjectNumber(row.numero_projeto) || 'Projeto sem OS'} · ${row.celula_nome || 'Célula'}`;
 const dayLabel = (value: string | null | undefined) => { const parsed = planningDay(value); return parsed === null ? 'Não informado' : formatGanttDay(parsed); };
 
 export function GanttPlanner({ snapshot, capacity, scope, canManage, canProjects, destination, initialStart, initialDays, initialAllocation }: Props) {
@@ -97,7 +98,7 @@ export function GanttPlanner({ snapshot, capacity, scope, canManage, canProjects
   const chartWidth = daysWidth * period.days;
   const nonWorkingOffsets = useMemo(() => project ? Array.from({ length: period.days }, (_, offset) => offset).filter(offset => !isWorkingDay(projectCalendar, period.start + offset)) : [], [project, projectCalendar, period.days, period.start]);
   const filtered = useMemo(() => rows.filter(row => {
-    if (search && !normalize(`${rowLabel(row)} ${row.cliente_nome_export || ''} ${row.responsavel_nome || ''}`).includes(normalize(search))) return false;
+    if (search && !normalize(`${rowLabel(row)} ${row.cliente_nome_export || ''} ${row.responsavel_nome || ''}`).includes(normalize(projectNumberSearch(search)))) return false;
     if (status && row.status !== status) return false;
     const bar = plannerBar(row, period);
     return mode === 'all' || mode === 'unscheduled' && (bar.kind === 'missing' || bar.kind === 'invalid') || mode === 'period' && bar.kind !== 'outside';
@@ -106,7 +107,7 @@ export function GanttPlanner({ snapshot, capacity, scope, canManage, canProjects
     const grouped = new Map<string, { id: string; label: string; rows: GanttItem[] }>();
     for (const row of filtered) {
       const id = groupBy === 'project' ? row.projeto_id : row.celula_id;
-      const label = groupBy === 'project' ? `${row.numero_projeto ? `OS ${row.numero_projeto}` : 'Projeto sem OS'}${row.cliente_nome_export ? ` · ${row.cliente_nome_export}` : ''}` : row.celula_nome || 'Célula';
+      const label = groupBy === 'project' ? `${displayProjectNumber(row.numero_projeto) || 'Projeto sem OS'}${row.cliente_nome_export ? ` · ${row.cliente_nome_export}` : ''}` : row.celula_nome || 'Célula';
       const group = grouped.get(id) ?? { id, label, rows: [] }; group.rows.push(row); grouped.set(id, group);
     }
     for (const group of grouped.values()) group.rows.sort((a, b) => (groupBy === 'project' ? (a.indice ?? 1e9) - (b.indice ?? 1e9) : (a.posicao ?? 1e9) - (b.posicao ?? 1e9)) || a.id.localeCompare(b.id));
@@ -249,7 +250,7 @@ export function GanttPlanner({ snapshot, capacity, scope, canManage, canProjects
                 const title = `${rowLabel(row)}. ${dayLabel(row.data_inicio)} a ${dayLabel(row.data_limite)}. ${display(row.status)}.`;
                 const writable = editable && row.can_edit;
                 return <div className={`${s.row} ${selectedId === row.id ? s.selected : ''}`} key={row.id} data-gantt-row={row.id}>
-                  <button type="button" className={s.rowTitle} data-gantt-row-title={row.id} onClick={() => choose(original, true)} aria-label={`Planejar ${rowLabel(row)}`} aria-pressed={selectedId === row.id}><strong>{groupBy === 'project' ? row.celula_nome || 'Célula' : row.numero_projeto ? `OS ${row.numero_projeto}` : 'Projeto sem OS'}</strong><small>{display(row.status)}{row.bloqueada === 'sim' ? ' · Bloqueada' : ''}{!row.visibilidade ? ' · Oculta no mobile' : ''}</small><small>{row.responsavel_nome || 'Responsável não informado'}</small></button>
+                  <button type="button" className={s.rowTitle} data-gantt-row-title={row.id} onClick={() => choose(original, true)} aria-label={`Planejar ${rowLabel(row)}`} aria-pressed={selectedId === row.id}><strong>{groupBy === 'project' ? row.celula_nome || 'Célula' : displayProjectNumber(row.numero_projeto) || 'Projeto sem OS'}</strong><small>{display(row.status)}{row.bloqueada === 'sim' ? ' · Bloqueada' : ''}{!row.visibilidade ? ' · Oculta no mobile' : ''}</small><small>{row.responsavel_nome || 'Responsável não informado'}</small></button>
                   <div className={s.track}>
                     {nonWorkingOffsets.map(offset => <span aria-hidden="true" className={s.nonWorking} key={offset} style={{ left: offset * daysWidth, width: daysWidth }} />)}
                     {period.today >= period.start && period.today <= period.end && <span className={s.today} style={{ left: (period.today - period.start + .5) * daysWidth }} />}
@@ -279,7 +280,7 @@ export function GanttPlanner({ snapshot, capacity, scope, canManage, canProjects
           {!filtered.length && <div className={s.noResults}>Nenhuma etapa corresponde aos filtros. Amplie o período, limpe a pesquisa ou consulte as etapas sem programação.</div>}
         </div></div>
         {selected && selectedDates && <aside className={s.detail} tabIndex={-1} ref={detail} aria-label="Planejamento da etapa selecionada">
-          <div className={s.detailHead}><div><small>{selected.numero_projeto ? `OS ${selected.numero_projeto}` : 'Projeto sem OS'}</small><h3>{selected.celula_nome || 'Célula'}</h3></div><button type="button" className="button small secondary" onClick={() => { document.querySelector<HTMLButtonElement>(`[data-gantt-row-title="${selectedId}"]`)?.focus(); setSelectedId(''); }} aria-label="Fechar etapa"><Icon name="close" size={14} /></button></div>
+          <div className={s.detailHead}><div><small>{displayProjectNumber(selected.numero_projeto) || 'Projeto sem OS'}</small><h3>{selected.celula_nome || 'Célula'}</h3></div><button type="button" className="button small secondary" onClick={() => { document.querySelector<HTMLButtonElement>(`[data-gantt-row-title="${selectedId}"]`)?.focus(); setSelectedId(''); }} aria-label="Fechar etapa"><Icon name="close" size={14} /></button></div>
           <p>{display(selected.status)} · {selected.visibilidade ? 'Visível no mobile' : 'Oculta no mobile'}</p>
           <p>Calendário: {calendarFor(selected).weekdays.length === 7 && !calendarFor(selected).exceptions.length ? 'todos os dias' : `${calendarFor(selected).weekdays.length} dia(s) por semana, com ${calendarFor(selected).exceptions.length} exceção(ões)`}. {(() => { const value = countWorkingDays(calendarFor(selected), selectedDates.data_inicio ?? '', selectedDates.data_limite ?? ''); return value === null ? '' : `Duração: ${value} dia(s) de trabalho.`; })()}</p>
           {selectedAnalysis && <GanttStageAnalysis node={selectedAnalysis} />}

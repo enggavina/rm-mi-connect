@@ -26,9 +26,13 @@ test('project and planning lists rely on the scoped projection for rows, selecto
   const data = createWebData(client, caps, undefined, read);
   assert.equal((await data.listProjects({ q: ' abc%', cell, page: 2 })).cells[0].id, cell);
   assert.equal((await data.listPlanning({ q: ' xyz_', page: '2' })).total, 1);
+  assert.equal((await data.listProjects({ q: 'OS 2026-12-18001 #2', cell, page: 2 })).rows[0].id, project);
+  assert.equal((await data.listProjects({ q: '2026-12-18001 #2', cell, page: 2 })).rows[0].id, project);
   assert.deepEqual(calls, [
     ['project_list', { q: 'abc', status: null, client: null, cell, page: 2, planning: true }],
     ['planning_list', { q: 'xyz', status: null, cell: null, page: 2, project_details: true }],
+    ['project_list', { q: '2026-12-18001 #2', status: null, client: null, cell, page: 2, planning: true }],
+    ['project_list', { q: '2026-12-18001 #2', status: null, client: null, cell, page: 2, planning: true }],
   ]);
 });
 

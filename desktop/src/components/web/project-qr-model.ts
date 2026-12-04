@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import type { ProjectQrProject } from '@/server/web/project-qr-policy';
 
 const canonicalId = (value: string) => {
@@ -6,7 +7,7 @@ const canonicalId = (value: string) => {
 };
 export const projectQrImageHref = (id: string, download = false) => `/api/web/projects/${canonicalId(id)}/qr${download ? '?download=1' : ''}`;
 export function projectQrLabel(project: Pick<ProjectQrProject, 'numero'>) {
-  return project.numero?.trim() ? `OS ${project.numero.trim()}` : 'Projeto em recebimento';
+  return displayProjectNumber(project.numero) || 'Projeto em recebimento';
 }
 /** A short visible description supports a label; only the UUID enters the QR. */
 export function projectQrSummary(project: Pick<ProjectQrProject, 'nome' | 'descricao_equipamento'>) {

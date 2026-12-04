@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { MessageSquare } from 'lucide-react';
 import { date, Pagination } from '@/components/web/ui';
 import type { BrowserProjectFilters } from '@/server/operation/browser-catalog';
@@ -47,7 +48,7 @@ export function OperationProjectList({ result, filters }: {
       <Pagination page={data.page} pageSize={25} total={data.total} base={base} filters={filterParams} />}
     {!!data.items.length && <ul className={styles.cards} aria-label="Projetos liberados">
       {data.items.map(project => {
-        const title = project.number ? `OS ${project.number}` : 'Projeto em recebimento';
+        const title = displayProjectNumber(project.number) || 'Projeto em recebimento';
         const projectPath = `${base}/projetos/${project.project_id}`;
         const expired = project.deadline && Date.parse(project.deadline) < Date.now() && project.status !== 'finalizado';
         return <li className={styles.card} key={project.allocation_id}>

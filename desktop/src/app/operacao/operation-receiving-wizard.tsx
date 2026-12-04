@@ -1,4 +1,5 @@
 'use client';
+import { displayProjectNumber, projectNumberSearch } from '@/shared/project-number';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { executionInputInstant, executionSaoPauloInput } from '@/components/web/execution-model';
@@ -26,7 +27,7 @@ const messages: Record<string, string> = {
   unavailable: 'O servidor ainda não confirmou. Mantenha a tela aberta e tente a mesma operação.',
 };
 const receiptDate = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
-const projectLabel = (project: ReceivingProject) => project.number ? `OS ${project.number}` : project.name || 'Projeto da etiqueta';
+const projectLabel = (project: ReceivingProject) => displayProjectNumber(project.number) || project.name || 'Projeto da etiqueta';
 const issue = (error: unknown) => error instanceof ReceivingProblem ? error.status : 'unavailable';
 
 export function OperationReceivingWizard({ setup }: { setup: Setup }) {
@@ -82,7 +83,7 @@ export function OperationReceivingWizard({ setup }: { setup: Setup }) {
     update({ projectId: next.id, customerId: next.client_id || form.customerId, description: form.description || next.equipment || '' });
   }
   const searchOrder = useCallback(async (value: string) => {
-    const query = value.trim().replace(/^OS\s+/i, '');
+    const query = projectNumberSearch(value);
     if (!query) return;
     setProjectSearch(query);
     setSearching('project');

@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '../domain/project-number';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -47,7 +48,7 @@ export function CellStatusAction({ allocation, queue, ready, records, photos, ca
   return <>
     {!dismiss && <CellStatusTrigger status={allocation.status} pending={!!receipt} open={() => setOpen(true)} />}
     <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}><SafeAreaView style={{ flex: 1, backgroundColor: C.bg, padding: 24, gap: 20 }}>
-      <Text style={s.h2}>Status da célula{allocation.numero_projeto ? ` · OS ${allocation.numero_projeto}` : ''}</Text><Text style={s.body}>Status atual: {cellStatusLabel(allocation.status)}</Text>
+      <Text style={s.h2}>Status da célula{allocation.numero_projeto ? ` · ${displayProjectNumber(allocation.numero_projeto)}` : ''}</Text><Text style={s.body}>Status atual: {cellStatusLabel(allocation.status)}</Text>
       {!ready || !action.draft ? <Notice>Consultando alterações salvas neste dispositivo…</Notice> : receipt ? <><Notice>{pending ? `Há uma alteração para ${cellStatusLabel(String(pending.params.p_status))} aguardando confirmação. Ela mantém o operador que registrou o envio.` : 'Esta alteração já foi registrada. Aguarde a atualização do projeto antes de alterar novamente.'}</Notice>{!!pending?.operation.last_error && <Notice error>{pending.operation.last_error}</Notice>}<Button title="Consultar envio" onPress={() => showReceipt(receipt)} /></> : <>
         {reopening ? <Notice>A célula voltará para Em execução e os registros existentes serão preservados.</Notice>
           : <Select label="Novo status" value={action.draft.values.status} options={[...cellStatusOptions]} onChange={values => action.update({ status: values[0] })} disabled={action.busy} />}

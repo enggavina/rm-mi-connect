@@ -9,7 +9,9 @@ test('QR controls use only a canonical project identity, never visible title or 
   for (const invalid of ['OS 42', 'https://example.invalid/project', '../project', id + '?download=1']) assert.throws(() => projectQrImageHref(invalid), /inválido/);
 });
 test('QR labels preserve a real OS while receiving projects are identified truthfully', () => {
-  assert.equal(projectQrLabel({ numero: ' 123 / A ' }), 'OS 123 / A');
+  assert.equal(projectQrLabel({ numero: ' 123 / A ' }), ' 123 / A ');
+  assert.equal(projectQrLabel({ numero: 'OS 2026-12-18001 #2' }), '2026-12-18001 #2');
+  assert.equal(projectQrLabel({ numero: 'OS-42' }), 'OS-42');
   assert.equal(projectQrLabel({ numero: null }), 'Projeto em recebimento');
   assert.equal(projectQrLabel({ numero: ' ' }), 'Projeto em recebimento');
 });

@@ -1,4 +1,5 @@
 'use client';
+import { displayProjectNumber } from '@/shared/project-number';
 
 import { useEffect, useRef, useState } from 'react';
 import { saveProjectEquipment } from '@/server/web/project-equipment-actions';
@@ -59,7 +60,7 @@ export function ProjectEquipmentEditor({ snapshot, descriptionOnly = false }: { 
       : <form onSubmit={event => { event.preventDefault(); submit(); }}>
         <h3 ref={heading} tabIndex={-1}>{descriptionOnly ? 'Editar descrição do equipamento' : 'Editar dados técnicos do equipamento'}</h3>
         {!descriptionOnly && <p className={s.intro}>Confira os dados e revise as alterações antes de salvar. Campos vazios removem somente a informação alterada.</p>}
-        <p className={s.context}>Projeto: <strong>{snapshot.project.numero ? `OS ${snapshot.project.numero.trim()}` : 'Projeto em recebimento'}</strong> · Equipamento: <strong>{snapshot.equipment?.numero_serie || snapshot.equipment?.modelo || snapshot.equipment?.fabricante || 'Equipamento vinculado'}</strong></p>
+        <p className={s.context}>Projeto: <strong>{displayProjectNumber(snapshot.project.numero) || 'Projeto em recebimento'}</strong> · Equipamento: <strong>{snapshot.equipment?.numero_serie || snapshot.equipment?.modelo || snapshot.equipment?.fabricante || 'Equipamento vinculado'}</strong></p>
         <EngineeringSaveNotice state={save} reload={destination} />
         {save.busy && <p role="status" className="notice">Salvando dados técnicos…</p>}{saved && <p role="status" className="notice success">Dados técnicos salvos. Atualizando o projeto…</p>}
         <fieldset className={s.fields} disabled={locked}>
@@ -79,7 +80,7 @@ export function ProjectEquipmentEditor({ snapshot, descriptionOnly = false }: { 
             <h4>{changedFields.length ? `${changedFields.length} ${changedFields.length === 1 ? 'alteração para conferir' : 'alterações para conferir'}` : 'Nenhuma alteração para salvar'}</h4>
             {!!changedFields.length && <><div className={s.tableHead} aria-hidden="true"><span>Campo</span><span>Atual</span><span>Após salvar</span></div><div className={s.changes}>{changedFields.map(key => <div key={key} className={s.change} data-equipment-change={key}>
               <strong>{equipmentFieldLabels[key]}</strong><span><small>Atual</small>{equipmentDisplayValue(key, snapshot.equipment?.[key])}</span><span><small>Após salvar</small>{equipmentDisplayValue(key, changes[key])}</span>
-            </div>)}</div><label className={s.confirmation}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />Confirmo a alteração dos dados técnicos deste equipamento no projeto {snapshot.project.numero ? `OS ${snapshot.project.numero.trim()}` : 'em recebimento'}.</label></>}
+            </div>)}</div><label className={s.confirmation}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />Confirmo a alteração dos dados técnicos deste equipamento no projeto {displayProjectNumber(snapshot.project.numero) || 'em recebimento'}.</label></>}
             {!changedFields.length && <p className={s.notice}>Edite um campo para visualizar a comparação com o valor atual.</p>}
           </section>
         </fieldset>

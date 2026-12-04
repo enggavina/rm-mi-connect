@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { z } from 'zod';
 import type { WorkshopActivity, WorkshopOrder, WorkshopSnapshot, ModelKind } from '@/components/workshop/domain/types';
 import { calendarDay, isValidDateValue } from '@/components/workshop/domain/metrics';
@@ -122,7 +123,7 @@ export function mapWorkshopSnapshot(input: unknown): WorkshopSnapshot {
     if (!model) genericModels++;
     if (!activities.length) unallocated++;
     return {
-      id: project.id, code: present(project.numero) ?? 'Recebimento sem OS',
+      id: project.id, code: displayProjectNumber(project.numero) || 'Recebimento sem OS',
       equipment: present(project.descricao_equipamento) ?? present(project.equipamento_descricao)
         ?? ([present(project.fabricante), present(project.modelo)].filter(Boolean).join(' · ') || present(project.nome) || 'Equipamento sem descrição'),
       client: present(project.cliente_nome), stage: running.length === 1 ? running[0].name : running.length > 1 ? 'Múltiplas etapas em execução' : null,
