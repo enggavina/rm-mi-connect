@@ -11,7 +11,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { LocalDatabase } from './database';
 import { submittedFormRecord } from '../domain/forms';
 import { cacheIdentity, forgetCachedIdentity, offlineIdentity, prepareIdentityVerifier, refreshCachedIdentity, secureStorage } from './secure';
-import { assertFormDraftDefinition, assertFormDraftReservation, FORM_DRAFT_CONFLICT_LABEL, FORM_DRAFT_REMOTE_SQL, formDraftDefinition, formDraftStamp, inheritedAnswersMatch, removeConfirmedInspectionDraft, type FormDraftDefinition, type FormDraftRemoteState, type FormDraftReservation, type FormDraftState, type PendingFormDraftSave } from './form-draft-store';
+import { assertFormDraftDefinition, assertFormDraftReservation, FORM_DRAFT_CONFLICT_LABEL, FORM_DRAFT_REMOTE_SQL, PRIOR_FORM_SUBMISSION_SQL, formDraftDefinition, formDraftStamp, inheritedAnswersMatch, removeConfirmedInspectionDraft, type FormDraftDefinition, type FormDraftRemoteState, type FormDraftReservation, type FormDraftState, type PendingFormDraftSave } from './form-draft-store';
 import { sendFormDraft, type RemoteFormDraft } from './form-draft-network';
 import { applyOperatorContext } from './operator-policy';
 import { operatorWorkshopDenied, readWorkshopOperatorCells } from './operator-workshop';
@@ -852,10 +852,7 @@ class MobileService {
     return snapshot;
   }
   private priorLocalFormSubmission(db: ReturnType<LocalDatabase['connection']>, project: string, cell: string, form: string, protocol?: string) {
-    return db.getFirstAsync<{id: string}>(`SELECT id FROM local_rpc_outbox
-      WHERE rpc_name='rm_submit_form_inspection_v1' AND (id<>? OR ? IS NULL)
-      AND json_extract(params_json,'$.p_projeto_id')=? AND json_extract(params_json,'$.p_celula_id')=?
-      AND json_extract(params_json,'$.p_form_id')=? LIMIT 1`, protocol ?? null, protocol ?? null, project, cell, form);
+    return db.getFirstAsync<{id: string}>(PRIOR_FORM_SUBMISSION_SQL, protocol ?? null, protocol ?? null, project, cell, form);
   }
 
   private async draftDefinition(context: DraftContext, snapshot: ProjectSnapshot | null): Promise<FormDraftDefinition> {

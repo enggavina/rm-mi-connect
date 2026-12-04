@@ -4,13 +4,39 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { assertFormDraftDefinition, assertFormDraftReservation, FORM_DRAFT_STATE_DDL, formDraftDefinition, inheritedAnswersMatch, removeConfirmedInspectionDraft } from '../src/core/form-draft-store';
+import { assertFormDraftDefinition, assertFormDraftReservation, FORM_DRAFT_STATE_DDL, PRIOR_FORM_SUBMISSION_SQL, formDraftDefinition, inheritedAnswersMatch, removeConfirmedInspectionDraft } from '../src/core/form-draft-store';
 import { RM_MOBILE_SQLITE_DDL } from '../src/core/schema';
 
 const model = { id: 'model', updated_at: '2026-12-01T10:00:00Z' };
 const question = { id: 'question', form_id: model.id, tipo: 'escolha__nica', enunciado: 'Condição', indice: 1 };
 const option = { id: 'option', questao_id: question.id, descricao: 'Aprovado' };
 const definition = formDraftDefinition(model, [question, { ...question, id: 'foreign', form_id: 'another' }], [option], 'engine');
+
+test('only a parked submission with its matching preserved conflict stops blocking the adopted draft', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(RM_MOBILE_SQLITE_DDL + FORM_DRAFT_STATE_DDL);
+    db.exec('CREATE TABLE local_queue_meta (id TEXT PRIMARY KEY, actor_id TEXT, token_key TEXT, draft_id TEXT, workshop_id TEXT)');
+    const params = JSON.stringify({ p_projeto_id: 'p', p_celula_id: 'c', p_form_id: 'f' });
+    db.prepare('insert into local_rpc_outbox(id,rpc_name,params_json,created_at) values (?,?,?,?)')
+      .run('old', 'rm_submit_form_inspection_v1', params, model.updated_at);
+    db.prepare('insert into local_queue_meta(id,actor_id,token_key,draft_id,workshop_id) values (?,?,?,?,?)')
+      .run('old', 'operator', 'key', 'draft', 'BMA');
+    const prior = db.prepare(PRIOR_FORM_SUBMISSION_SQL);
+    assert.equal(prior.get('new', 'new', 'p', 'c', 'f')?.id, 'old');
+    db.prepare('insert into local_form_draft_outbox_reviews(protocol,reason,recorded_at) values (?,?,?)')
+      .run('old', 'PT409', model.updated_at);
+    assert.equal(prior.get('new', 'new', 'p', 'c', 'f')?.id, 'old');
+    const archive = db.prepare(`insert into local_form_draft_conflicts
+      (id,draft_id,revision,workshop_id,actor_id,project_id,cell_id,form_id,saved_at,snapshot) values (?,?,?,?,?,?,?,?,?,?)`);
+    archive.run('unrelated', 'draft', 1, 'BRJ', 'operator', 'p', 'c', 'f', model.updated_at, '{}');
+    assert.equal(prior.get('new', 'new', 'p', 'c', 'f')?.id, 'old');
+    archive.run('preserved', 'draft', 1, 'BMA', 'operator', 'p', 'c', 'f', model.updated_at, '{}');
+    assert.equal(prior.get('new', 'new', 'p', 'c', 'f'), undefined);
+    db.prepare('delete from local_form_draft_outbox_reviews where protocol=?').run('old');
+    assert.equal(prior.get('new', 'new', 'p', 'c', 'f')?.id, 'old');
+  } finally { db.close(); }
+});
 
 test('the frozen version includes options and the linked equipment and refuses changes before sending', () => {
   assert.deepEqual(definition.questions, [question]);
