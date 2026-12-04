@@ -39,7 +39,7 @@ export default async function Decisoes({ searchParams }: { searchParams: Promise
       {data.rows.length ? <div className="table-scroll"><table className="data-table"><thead><tr>
         <th>OS / Célula</th><th>Motivos</th><th>Compromisso / Previsão</th><th>Responsável</th><th>Ações</th>
       </tr></thead><tbody>{data.rows.map(row => <tr key={row.id}>
-        <td><a className="table-title" href={`/projetos/${row.project}`}>{displayProjectNumber(row.number) || row.project_name ?? 'Recebimento sem OS'}</a><span className="table-subtitle">{row.cell_name}</span></td>
+        <td><a className="table-title" href={`/projetos/${row.project}`}>{displayProjectNumber(row.number) || (row.project_name ?? 'Recebimento sem OS')}</a><span className="table-subtitle">{row.cell_name}</span></td>
         <td><strong>{labels[row.reasons[0]]}</strong>{row.reasons.slice(1).length > 0 && <span className="table-subtitle">{row.reasons.slice(1).map(reason => labels[reason]).join(' · ')}</span>}
           {(row.block_reason || row.resource) && <span className="table-subtitle">{[row.block_reason, row.resource].filter(Boolean).join(' · ')}</span>}</td>
         <td>{civil(row.committed)} / {civil(row.forecast)}<span className="table-subtitle">Prazo da célula {civil(row.due)}</span></td>
