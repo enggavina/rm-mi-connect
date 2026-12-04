@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import type { CapacitySnapshot } from '@/server/web/capacity-data';
 import type { GanttItem } from '@/server/web/gantt-data';
 import { isoCalendarDay, planningDay } from '@/server/web/gantt';
@@ -56,7 +57,7 @@ export function comparePcpScenario(original: GanttItem[], proposed: GanttItem[],
     if (old.bookedMinutes === day.bookedMinutes) return [];
     return [{ resource: row.resource.name, day: day.date, before: old.bookedMinutes, after: day.bookedMinutes,
       available: day.availableMinutes, conflict: day.overloaded,
-      otherOrders: [...new Set(day.bookings.filter(item => !own.has(item.project_id)).map(item => item.numero_projeto || 'Projeto sem OS'))] }];
+      otherOrders: [...new Set(day.bookings.filter(item => !own.has(item.project_id)).map(item => displayProjectNumber(item.numero_projeto) || 'Projeto sem OS'))] }];
   }));
   return { beforeEnd, proposedEnd, affected, moves, missing, outside: [...outside], complete: true };
 }

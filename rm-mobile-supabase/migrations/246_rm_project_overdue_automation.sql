@@ -127,7 +127,8 @@ declare
  definition text;
  event_marker constant text := ') select ''audit:''';
  actor_marker constant text := '''actor_name'',u.nome,';
- twin_marker constant text := '''executando_com_garantia'')';
+ twin_marker constant text := '''executando_com_garantia''';
+ twin_following text;
  office_argument text;
 begin
  foreach target in array array[
@@ -160,7 +161,7 @@ begin
   elsif ltrim(twin_following) like ')%' then
    execute replace(definition,twin_marker,twin_marker||',''pendente'',''para_execu__o'',''atrasado''');
   else
-   raise exception 'Ordem dos status do g?meo digital divergente';
+   raise exception 'Ordem dos status do gêmeo digital divergente';
   end if;
  end loop;
 end
