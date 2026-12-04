@@ -8,9 +8,10 @@ import { getProject, type WebRow } from '@/server/web/data';
 import { requireWebUser } from '@/server/web/auth';
 import { hasWebCapability } from '@/server/web/auth-policy';
 import { editorChoices } from '@/server/web/choices';
-import { PageHeading, ProjectDeadline, Status, Details, Empty, Pagination, date, calendarDate, display } from '@/components/web/ui';
+import { PageHeading, ProjectDeadline, Status, Details, Empty, date, calendarDate, display } from '@/components/web/ui';
 import { Icon } from '@/components/web/icons';
-import { ProjectPhotoGallery } from '@/components/web/project-photo-gallery';
+import { ProjectGallerySection } from '@/components/web/project-gallery-section';
+import { galleryCellFilters, galleryPhotoOrder } from '@/shared/project-gallery';
 import { CellEditor } from '@/components/web/editor';
 import { getCellAvailability } from '@/server/web/cell-availability-data';
 import { scheduleId } from '@/server/web/project-schedule-policy';
@@ -46,14 +47,15 @@ import s from './project-detail.module.css';
 export default async function Projeto({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id: rawId } = await params; const id = rawId.toLowerCase(); const query = await searchParams;
   const selection = query.selection === 'selected' ? 'selected' : 'all';
-  const photoOrder = query.photo_order === 'selected' ? 'selected' : 'sequence';
+  const photoOrder = galleryPhotoOrder(query.photo_order);
+  const cellFilter = galleryCellFilters(query.photo_cells);
   const session = await requireWebUser('em.projects.read');
   const reportsEnabled = !!session.sso && projectReportsEnabled();
   const tabs = projectTabs.filter(item => hasWebCapability(session, item.capability) && (item.id !== 'relatorios' || reportsEnabled));
   const tab = selectedProjectTab(query, tabs.map(item => item.id));
   const reportRecordId = tab === 'relatorios' ? scheduleId(query.registro) : undefined;
   const liveTab = projectLiveTab(tab);
-  const data = await getProject(id, { photoPage: typeof query.page === 'string' ? query.page : undefined, selection, photoOrder, includeDossier: false, includeEquipment: false, liveTab });
+  const data = await getProject(id, { photoPage: typeof query.page === 'string' ? query.page : undefined, selection, photoOrder, photoCells: query.photo_cells, gallery: tab === 'fotos', includeDossier: false, includeEquipment: false, liveTab });
   if (!data) notFound();
   const commentQuery = readDossierSearchQuery('comments', query), documentQuery = readDossierSearchQuery('documents', query);
   let commentPage: ProjectCommentPage | null = null, documentPage: ProjectDocumentPage | null = null;
@@ -137,7 +139,7 @@ export default async function Projeto({ params, searchParams }: { params: Promis
     };
   });
   const title = project.numero ? `OS ${project.numero.trim()}` : 'Projeto em recebimento';
-  return <>{liveTab && data.liveVersion && <ProjectLiveUpdates id={id} tab={liveTab} version={data.liveVersion} selected={liveTab === 'fotos' && selection === 'selected'} />}
+  return <>{liveTab && data.liveVersion && <ProjectLiveUpdates id={id} tab={liveTab} version={data.liveVersion} selected={liveTab === 'fotos' && !data.photoGallery && selection === 'selected'} />}
     <ContextBackLink href="/projetos"><Icon name="back" size={15} />Todos os projetos</ContextBackLink><PageHeading eyebrow="ACOMPANHAMENTO DO PROJETO" title={title} description={equipmentDescription || project.nome || 'Informações e registros do equipamento em uma mesma jornada.'} actions={<>{hasWebCapability(session, 'em.planning.read') && <Link className="button secondary" href={`/cronograma?view=gantt&scope=project&project=${id}`}><Icon name="calendar" size={15} />Gantt do projeto</Link>}{['administrador', 'padr_o', 'auditor'].includes(session.profile.perfil) && <a className="button secondary" href={`/projetos/${id}/qr`}><Icon name="image" size={15} />Identificação por QR</a>}{canEdit && <Link className="button secondary" href={`/projetos/${id}/editar`}><Icon name="edit" size={15} />Editar projeto</Link>}{session.profile.perfil === 'administrador' && canEdit && <ProjectDeleteButton projectId={id} />}</>} />
     <section className="panel"><div className="panel-content project-summary"><div><h2>{data.client?.nome || project.cliente_nome_exportacao || 'Cliente não informado'}</h2><div className="summary-meta"><span>Chegada: {date(project.chegada_do_equipamento)}</span><span>Entrega prevista: <ProjectDeadline project={project} /></span>{hasWebCapability(session, 'em.planning.read') && <span>{activeAllocations.length} células no planejamento{retiredAllocations.length ? ` · ${retiredAllocations.length} retiradas` : ''}</span>}</div></div><Status value={project.status_pcp} /></div></section>
     <nav className="tabs" aria-label="Áreas do projeto">{tabs.map(item => <a key={item.id} href={`/projetos/${id}?tab=${item.id}`} aria-current={tab === item.id ? 'page' : undefined}>{item.label}</a>)}</nav>
@@ -169,20 +171,12 @@ export default async function Projeto({ params, searchParams }: { params: Promis
       {hasWebCapability(session, 'em.history.read') && <ProjectAuditPanel projectId={id} kind="cells" data={cellAudit} names={{ cells: data.cells, users: data.users, forms: data.forms }} />}
     </>}
     {tab === 'formularios' && <section className="panel"><div className="panel-header"><h2>Registros do projeto <span className="inline-count">{data.records.length}</span></h2></div>{data.records.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Formulário</th><th>Célula</th><th>Operador</th><th>Status</th><th>Enviado em</th><th className="table-action">Abrir</th></tr></thead><tbody>{data.records.map(record => <tr key={record.id}><td><Link className="table-title" href={`/formularios/${record.id}`}>{formNames.get(record.form_id) || 'Formulário'}</Link><span className="table-subtitle">Registro {record.codigo_text || record.codigo || 'sem código'}</span></td><td>{cellNames.get(record.celula_id) || 'Projeto'}</td><td>{userNames.get(record.identidade_user_id) || userNames.get(record.created_by_user_id) || 'Não informado'}</td><td><Status value={record.status} /></td><td>{date(record.created_at)}</td><td className="table-action"><Link href={`/formularios/${record.id}`} aria-label="Consultar respostas"><Icon name="arrow" size={15} /></Link></td></tr>)}</tbody></table></div> : <Empty title="Nenhum formulário enviado" detail="Os registros enviados pelos operadores aparecerão aqui após a sincronização." icon="clipboard" />}</section>}
-    {tab === 'fotos' && <>
-      <div className="section-divider"><h2>Fotos registradas <span className="inline-count">{data.photoTotal}</span></h2><span className="panel-caption">Toque em uma foto para ampliar</span></div>
-      <form className="filters" action={`/projetos/${id}`}><input type="hidden" name="tab" value="fotos" />
-        <select name="selection" aria-label="Seleção para relatório" defaultValue={selection}><option value="all">Todas as fotos</option><option value="selected">Selecionadas para relatório</option></select>
-        <select name="photo_order" aria-label="Ordenação das fotos" defaultValue={photoOrder}><option value="sequence">Número da foto</option><option value="selected">Selecionadas primeiro</option></select>
-        <button type="submit" className="button secondary">Aplicar</button>
-      </form>
-      {data.photos.length ? <ProjectPhotoGallery projectId={id} canSelect={canEdit && hasWebCapability(session, 'em.photos.read')}
-        destination={`/projetos/${id}?tab=fotos&selection=${selection}&photo_order=${photoOrder}&page=${data.photoPage}`}
-        photos={data.photos.map(photo => ({ id: photo.id, titulo: photo.titulo, foto_url: photo.foto_url, categoria_foto: photo.categoria_foto,
-          cellName: cellNames.get(photo.celula_id) || 'Projeto / recebimento', legenda: photo.legenda, selecao_relatorio: photo.selecao_relatorio, updated_at: photo.updated_at }))} />
-        : <section className="panel"><Empty title={selection === 'selected' ? 'Nenhuma foto selecionada' : 'Nenhuma foto registrada'} detail={selection === 'selected' ? 'Exiba todas as fotos para selecionar as que devem compor o relatório.' : 'As fotos capturadas pela equipe aparecerão aqui após a sincronização.'} icon="image" /></section>}
-      <Pagination page={data.photoPage} pageSize={data.photoPageSize} total={data.photoTotal} base={`/projetos/${id}`} filters={{ tab: 'fotos', selection, photo_order: photoOrder }} />
-    </>}
+    {tab === 'fotos' && data.photoGallery && <ProjectGallerySection projectId={id}
+      selection={selection} order={photoOrder} cellFilter={cellFilter} page={data.photoPage} pageSize={data.photoPageSize}
+      total={data.photoTotal} meta={data.photoGallery} canSelect={canEdit && hasWebCapability(session, 'em.photos.read')}
+      photos={data.photos.map(photo => ({ id: photo.id, titulo: photo.titulo, foto_url: photo.foto_url, categoria_foto: photo.categoria_foto,
+        cellId: photo.celula_id, cellName: photo.origin_name, group: photo.origin_group, position: photo.route_position, groupTotal: photo.group_total,
+        legenda: photo.legenda, selecao_relatorio: photo.selecao_relatorio, updated_at: photo.updated_at, created_at: photo.created_at, author: photo.author }))} />}
     {tab === 'documentos' && <ProjectDocumentsPanel projectId={id} projectVersion={project.updated_at} data={documentPage} filters={documentQuery.filters} error={documentError || undefined} canAdd={canEdit} closed={closed} />}
     {tab === 'relatorios' && (query.registro !== undefined && !reportRecordId
       ? <p className="notice error" role="alert">Registro de formulário inválido. <Link href={`/projetos/${id}?tab=relatorios`}>Ver todos os modelos da OS</Link></p>

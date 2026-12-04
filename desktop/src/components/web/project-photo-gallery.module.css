@@ -1,0 +1,46 @@
+.filters {
+  align-items: flex-start;
+  margin-bottom: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.filters > :global(.button) { margin-top: 19px; }
+.picker {
+  min-width: min(245px, 100%);
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--ink);
+}
+.picker summary, .group summary { cursor: pointer; font-weight: 650; }
+.picker summary { min-height: 20px; font-size: 12px; }
+.options {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0 3px;
+  max-height: 250px;
+  overflow: auto;
+}
+.options small, .group small { color: var(--muted); margin-inline-start: 8px; }
+.chips { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 8px; }
+.chips a:hover { text-decoration: underline; }
+.groups { display: grid; gap: 14px; }
+.group {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.group summary { padding: 5px 0; }
+.group[open] summary { margin-bottom: 10px; }
+.group summary > :global(.inline-count) { margin-inline-start: 8px; }
+.position { color: var(--muted); font-variant-numeric: tabular-nums; }
+.meta { margin-top: 8px !important; }
+.options input[type='checkbox'] {
+  width: 16px;
+  min-height: 16px;
+  flex: none;
+  padding: 0;
+}
