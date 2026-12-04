@@ -71,6 +71,19 @@ export interface PendingFormDraftSave { localRevision: number; command: FormDraf
 
 export const FORM_DRAFT_REMOTE_SQL = 'SELECT remote_revision,synced_local_revision,pending,conflict FROM local_form_draft_remote WHERE draft_id=?';
 
+export const PRIOR_FORM_SUBMISSION_SQL = `SELECT o.id FROM local_rpc_outbox o
+  WHERE o.rpc_name='rm_submit_form_inspection_v1' AND (o.id<>? OR ? IS NULL)
+  AND json_extract(o.params_json,'$.p_projeto_id')=? AND json_extract(o.params_json,'$.p_celula_id')=?
+  AND json_extract(o.params_json,'$.p_form_id')=? AND NOT EXISTS (
+    SELECT 1 FROM local_form_draft_outbox_reviews r
+    JOIN local_queue_meta m ON m.id=r.protocol
+    JOIN local_form_draft_conflicts c ON c.draft_id=m.draft_id AND c.actor_id=m.actor_id AND c.workshop_id=m.workshop_id
+    WHERE r.protocol=o.id
+      AND c.project_id=json_extract(o.params_json,'$.p_projeto_id')
+      AND c.cell_id=json_extract(o.params_json,'$.p_celula_id')
+      AND c.form_id=json_extract(o.params_json,'$.p_form_id')
+  ) LIMIT 1`;
+
 export function formDraftStamp(definition: FormDraftDefinition) {
   return { form: definition.modelVersion, questions: Object.fromEntries(definition.questions.map(row => [row.id, row.updated_at])),
     items: Object.fromEntries(definition.items.map(row => [row.id, row.updated_at])) };
