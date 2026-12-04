@@ -514,6 +514,8 @@ select 'PASS: scoped photo upload, exact replay and distinct complementary photo
 rollback to savepoint photo_contract;
 release savepoint photo_contract;
 
+\ir mobile_inspection_draft_contract.sql
+
 insert into public.rm_equipamentos(id,projeto_id,descricao,numero_serie,potencia,grau_ip)
  values(pg_temp.mc_id(920),pg_temp.mc_id(301),'Descrição cadastrada no equipamento','Serial isolado','80 kW','IP55');
 update public.rm_projetos set equipamento_id=pg_temp.mc_id(920),nota_fiscal='NF-ISOLADA',

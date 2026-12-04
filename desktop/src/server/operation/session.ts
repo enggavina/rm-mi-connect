@@ -904,6 +904,13 @@ export async function sendNativeReceivingDraft(token: string, operatorToken: str
   return accessReceivingDraft(scope, token, args);
 }
 
+export async function sendNativeInspectionDraft(token: string, operatorToken: string, workshopOrigin: string,
+  context: { projectId: string; cellId: string; formId: string }, command: Record<string, unknown>) {
+  const scope = await operationService.authorizeNativeOperation(token, operatorToken, workshopOrigin);
+  return operationClient(true).rpc('rm_mobile_inspection_draft_v1', { ...scope, p_project_id: context.projectId,
+    p_cell_id: context.cellId, p_form_id: context.formId, p_command: command });
+}
+
 async function accessReceivingDraft(scope: OperationScope, token: string, args: Record<string, unknown>) {
   const request = { p_request_id: randomUUID(), p_args: args, p_operator_token: scope.p_operator_token };
   const permit = await operationClient(true).rpc('rm_authorize_receiving_draft_workshop_v1', { ...scope, ...request });

@@ -11,6 +11,8 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { LocalDatabase } from './database';
 import { submittedFormRecord } from '../domain/forms';
 import { cacheIdentity, forgetCachedIdentity, offlineIdentity, prepareIdentityVerifier, refreshCachedIdentity, secureStorage } from './secure';
+import { assertFormDraftDefinition, assertFormDraftReservation, FORM_DRAFT_CONFLICT_LABEL, FORM_DRAFT_REMOTE_SQL, formDraftDefinition, formDraftStamp, inheritedAnswersMatch, removeConfirmedInspectionDraft, type FormDraftDefinition, type FormDraftRemoteState, type FormDraftReservation, type FormDraftState, type PendingFormDraftSave } from './form-draft-store';
+import { sendFormDraft, type RemoteFormDraft } from './form-draft-network';
 import { applyOperatorContext } from './operator-policy';
 import { operatorWorkshopDenied, readWorkshopOperatorCells } from './operator-workshop';
 import { androidUpdateBuild, requestAndroidUpdate, type AndroidUpdate } from './android-update';
@@ -57,6 +59,7 @@ const scopedMedia = scopedCatalog && process.env.EXPO_PUBLIC_EM_SCOPED_MEDIA ===
 const scopedUploads = scopedMedia && scopedMutations && process.env.EXPO_PUBLIC_EM_SCOPED_UPLOADS === 'true';
 const scopedDrafts = scopedCatalog && process.env.EXPO_PUBLIC_EM_SCOPED_DRAFTS === 'true';
 const scopedDraftMedia = scopedDrafts && scopedUploads && scopedReceiving;
+const scopedInspectionDrafts = scopedUploads && process.env.EXPO_PUBLIC_EM_FORM_DRAFTS === 'true';
 const scopedExecution = scopedMutations && process.env.EXPO_PUBLIC_EM_SCOPED_EXECUTION === 'true';
 const androidBuild = Platform.OS === 'android' && scopedDraftMedia && scopedExecution && Constants.expoConfig?.version
   && Constants.expoConfig.android?.versionCode ? `${Constants.expoConfig.version}/${Constants.expoConfig.android.versionCode}` : undefined;
@@ -66,6 +69,7 @@ const mediaDirectory = `${FileSystem.documentDirectory}rm-media/`;
 const timestamp = () => new Date().toISOString();
 const errorText = (error: unknown) => error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String(error.message) : String(error);
 type OperatorWorkshop = QueueScope & { owner: string; token: string; assertCurrent(): void };
+type InspectionAsset = { draft: Draft; kind: 'photo' | 'signature' };
 type OutboxBatch = { owner: string; scope: OperatorWorkshop | null; rows: readonly OutboxRow[];
   session: { access_token: string; expires_at?: number } };
 
@@ -104,6 +108,9 @@ class MobileService {
   private offlineErrors = new Map<string, string>();
   private resumeOfflinePins?: Promise<void>;
   private receivingDebounce?: ReturnType<typeof setTimeout>;
+  private inspectionDebounce?: ReturnType<typeof setTimeout>;
+  private inspectionSaves = new Map<string, Promise<void>>();
+  private finalizingInspections = new Map<string, Promise<string>>();
   private receivingDrafts = new ReceivingDraftCoordinator({
     load: async actor => { await this.database.idle(); return this.readReceivingEntry(this.database.connection(), actor); },
     change: async (actor, change) => this.database.write(async db => {
@@ -353,7 +360,8 @@ class MobileService {
       const actor = identity.operator.operador_id;
       const pending = await this.database.connection().getAllAsync<Pick<OutboxRow, 'actor_id' | 'token_key' | 'workshop_id'>>(
         `SELECT m.actor_id,m.token_key,m.workshop_id FROM local_rpc_outbox o JOIN local_queue_meta m USING(id)
-          WHERE o.status<>'completed' AND m.actor_id=?`, actor);
+          WHERE o.status<>'completed' AND m.actor_id=?
+          AND NOT EXISTS(SELECT 1 FROM local_form_draft_outbox_reviews r WHERE r.protocol=o.id)`, actor);
       const workshop = verifiedWorkshop;
       const grants = scopedCatalog ? pending.filter(row => workshop && queueMatchesWorkshop(row, { actor, workshop })) : pending;
       for (let offset = 0; offset < grants.length; offset += 8) {
@@ -849,91 +857,392 @@ class MobileService {
       AND json_extract(params_json,'$.p_projeto_id')=? AND json_extract(params_json,'$.p_celula_id')=?
       AND json_extract(params_json,'$.p_form_id')=? LIMIT 1`, protocol ?? null, protocol ?? null, project, cell, form);
   }
+
+  private async draftDefinition(context: DraftContext, snapshot: ProjectSnapshot | null): Promise<FormDraftDefinition> {
+    const [form, questions, items, project] = snapshot ? [
+      snapshot.tables.rm_forms?.find(row => row.id === context.form_id), snapshot.tables.rm_questoes ?? [],
+      snapshot.tables.rm_itens_questoes ?? [], snapshot.tables.rm_projetos?.find(row => row.id === context.projeto_id),
+    ] : await Promise.all([this.get('rm_forms', context.form_id), this.list('rm_questoes', { field: 'form_id', value: context.form_id }),
+      this.list('rm_itens_questoes'), this.get('rm_projetos', context.projeto_id)]);
+    if (!form || !project) throw new Error('Modelo e projeto ainda não estão disponíveis neste dispositivo.');
+    const definition = formDraftDefinition(form, questions, items, project.equipamento_id ?? null);
+    if (!definition.questions.some(question => question.tipo !== 'subt_tulo')) throw new Error('Sincronize as perguntas antes de iniciar o preenchimento.');
+    return definition;
+  }
+
+  async findDraft(context: DraftContext) {
+    const local = await this.accessDraft(context, false);
+    if (!scopedInspectionDrafts || !this.snapshot.online || context.registro_formulario_id
+      || local?.status === 'ready_to_sync' || local?.status === 'synced'
+      || local && (!local.state?.remote || local.state.remote.pending || local.state.remote.synced_local_revision !== local.state.local_revision)) return local;
+    const remote = await this.readInspectionFromServer(context).catch(() => null);
+    return remote ? this.accessDraft(context, true, remote) : local;
+  }
+
+  async readInspectionFromServer(context: DraftContext): Promise<RemoteFormDraft | null> {
+    if (!scopedInspectionDrafts || !this.snapshot.online || context.registro_formulario_id) return null;
+    const scope = await this.operatorWorkshop();
+    const device = await this.syncSession(scope.owner);
+    scope.assertCurrent();
+    const remote = await sendFormDraft({ device: device.access_token, actor: scope.actor, workshop: scope.workshop, operator: scope.token }, context, { action: 'read' });
+    scope.assertCurrent();
+    return remote as RemoteFormDraft | null;
+  }
+
+  async useServerInspection(context: DraftContext, remote: RemoteFormDraft, previousId: string) {
+    const draft = await this.accessDraft(context, true, remote, previousId);
+    if (!draft || draft.draft_id !== remote.id || draft.state?.remote?.remote_revision !== remote.revision) {
+      throw new Error('A versão do servidor não foi aplicada. O rascunho local foi preservado.');
+    }
+    return draft;
+  }
+
+  async preservedInspection(context: DraftContext): Promise<Pick<Draft, 'answers' | 'started_at'> | null> {
+    if (!scopedInspectionDrafts) return null;
+    const scope = await this.operatorWorkshop();
+    await this.draftProjectSection(context);
+    await this.database.idle();
+    scope.assertCurrent();
+    const row = await this.database.connection().getFirstAsync<{ snapshot: string }>(`SELECT snapshot FROM local_form_draft_conflicts
+      WHERE workshop_id=? AND actor_id=? AND project_id=? AND cell_id=? AND form_id=? ORDER BY saved_at DESC LIMIT 1`,
+    scope.workshop, scope.actor, context.projeto_id, context.celula_id, context.form_id);
+    scope.assertCurrent();
+    return row ? JSON.parse(row.snapshot) : null;
+  }
+
   async getDraft(context: DraftContext): Promise<Draft> {
+    const draft = await this.accessDraft(context, true);
+    if (!draft) throw new Error('Rascunho indisponível.');
+    if (!context.registro_formulario_id && draft.status === 'in_progress') this.scheduleInspectionSave();
+    return draft;
+  }
+
+  private async accessDraft(context: DraftContext, create: boolean, remote?: RemoteFormDraft, previousId?: string): Promise<Draft | null> {
     const actor = this.actor();
+    const token = this.operatorToken;
+    const scope = scopedCatalog ? await this.operatorWorkshop() : null;
     const snapshot = await this.draftProjectSection(context);
-    const db = this.database.connection();
-    let draft = await db.getFirstAsync<Omit<Draft, 'answers'>>('SELECT d.*, c.registro_formulario_id FROM local_form_drafts d LEFT JOIN local_draft_context c USING(draft_id) WHERE projeto_id=? AND celula_id=? AND form_id=? AND operador_id=?', context.projeto_id, context.celula_id, context.form_id, actor.operador_id);
     if (!context.registro_formulario_id) {
       const records = snapshot ? snapshot.tables.rm_registros_formulario ?? []
         : await this.list('rm_registros_formulario', { field: 'projeto_id', value: context.projeto_id });
       if (submittedFormRecord(records, context.projeto_id, context.celula_id, context.form_id)) {
         throw new Error('Este formulário já foi respondido. Consulte as respostas enviadas.');
       }
-      if (await this.priorLocalFormSubmission(db, context.projeto_id, context.celula_id, context.form_id, draft?.client_submission_id)) {
-        throw new Error('Já existe um envio deste formulário neste dispositivo. Aguarde a confirmação para consultar as respostas.');
-      }
     }
-    const sourceRecord = context.registro_formulario_id ? snapshot
+    const sourceRecord = create && context.registro_formulario_id ? snapshot
       ? snapshot.tables.rm_registros_formulario?.find(record => record.id === context.registro_formulario_id)
       : await this.get('rm_registros_formulario', context.registro_formulario_id) : null;
-    const sourceVersion = draft ? await this.database.local<string>(`draft_version:${draft.draft_id}`) : null;
-    const newRevisionCycle = draft?.status === 'synced' && sourceRecord?.status === 'direcionado' && sourceRecord.updated_at !== sourceVersion;
-    if (draft && ((draft.registro_formulario_id ?? null) !== (context.registro_formulario_id ?? null) || newRevisionCycle)) {
-      if (draft.status !== 'synced') throw new Error('Há um rascunho ou envio pendente deste formulário. Conclua e sincronize antes de iniciar outro registro.');
-      await this.database.write(tx => tx.runAsync('DELETE FROM local_form_drafts WHERE draft_id=?', draft!.draft_id));
-      draft = null;
-    }
-    if (!draft) {
-      const id = Crypto.randomUUID();
-      const created: Omit<Draft, 'answers'> = { ...context, draft_id: id, client_submission_id: Crypto.randomUUID(), operador_id: actor.operador_id, started_at: timestamp(), status: 'in_progress' };
-      await this.database.write(async tx => {
-        await tx.runAsync(`INSERT INTO local_form_drafts(draft_id,client_submission_id,projeto_id,celula_id,form_id,operador_id,started_at) VALUES (?,?,?,?,?,?,?)`, id, created.client_submission_id, context.projeto_id, context.celula_id, context.form_id, actor.operador_id, created.started_at);
-        await tx.runAsync('INSERT INTO local_draft_context(draft_id,registro_formulario_id) VALUES (?,?)', id, context.registro_formulario_id ?? null);
-      });
-      draft = created;
-      if (sourceRecord) await this.database.saveLocal(`draft_version:${id}`, sourceRecord.updated_at);
-      if (context.registro_formulario_id) {
-        // Historical snapshots without a surviving question are read-only; they never become editable drafts.
-        const remote = snapshot ? (snapshot.tables.rm_respostas ?? []).filter(r => r.registro_formulario_id === context.registro_formulario_id)
-          : await this.list('rm_respostas', { field: 'registro_formulario_id', value: context.registro_formulario_id });
-        const originals = remote.filter(r => typeof r.questao_id === 'string' && !!r.questao_id);
-        for (const r of originals) await this.saveAnswer(id, { ...r, resposta_id: r.id, is_na: r.resposta === 'N/A' } as unknown as Answer);
+    const definition = remote?.model_snapshot ?? (create && !context.registro_formulario_id ? await this.draftDefinition(context, snapshot) : null);
+    const originals = create && context.registro_formulario_id ? (snapshot
+      ? (snapshot.tables.rm_respostas ?? []).filter(r => r.registro_formulario_id === context.registro_formulario_id)
+      : await this.list('rm_respostas', { field: 'registro_formulario_id', value: context.registro_formulario_id })) : [];
+    return this.database.write(async db => {
+      scope?.assertCurrent();
+      if (token !== this.operatorToken || actor.operador_id !== this.snapshot.operator?.operador_id || !canAccessCell(actor, context.celula_id)) {
+        throw new Error('O acesso deste operador à célula precisa ser confirmado.');
       }
-    }
-    const answers = await db.getAllAsync<{payload: string}>('SELECT payload FROM local_answer_payload WHERE draft_id=?', draft.draft_id);
-    return { ...draft, answers: answers.map(a => JSON.parse(a.payload) as Answer) };
+      let draft = await db.getFirstAsync<Omit<Draft, 'answers'>>(`SELECT d.*, c.registro_formulario_id
+        FROM local_form_drafts d LEFT JOIN local_draft_context c USING(draft_id)
+        WHERE projeto_id=? AND celula_id=? AND form_id=? AND operador_id=?`,
+        context.projeto_id, context.celula_id, context.form_id, actor.operador_id);
+      if (!context.registro_formulario_id &&
+          await this.priorLocalFormSubmission(db, context.projeto_id, context.celula_id, context.form_id, draft?.client_submission_id)) {
+        throw new Error('Já existe um envio deste formulário neste dispositivo. Aguarde a confirmação para consultar as respostas.');
+      }
+      const loadState = (id: string) => db.getFirstAsync<Omit<FormDraftState, 'definition'> & { definition: string }>(
+        'SELECT workshop_id, definition, updated_at, local_revision FROM local_form_draft_state WHERE draft_id=?', id);
+      let state = draft ? await loadState(draft.draft_id) : null;
+      if (state && state.workshop_id !== (scope?.workshop ?? null)) throw new Error('O rascunho pertence à oficina original. Os dados foram preservados.');
+      if (remote && (remote.operator_id !== actor.operador_id || remote.workshop_id !== scope?.workshop
+        || !inheritedAnswersMatch(remote.answers, remote.model_snapshot))) {
+        throw new Error('Não foi possível conferir o rascunho recebido do servidor.');
+      }
+      if (previousId && remote && scope && draft?.draft_id === previousId && state && draft.status === 'in_progress') {
+        const sync = await db.getFirstAsync<FormDraftRemoteState>(FORM_DRAFT_REMOTE_SQL, previousId);
+        if (sync?.conflict) {
+          const versions = await db.getAllAsync<{ payload: string }>('SELECT payload FROM local_answer_payload WHERE draft_id=?', previousId);
+          const backup = { ...draft, state, answers: versions.map(row => JSON.parse(row.payload)) };
+          await db.runAsync(`INSERT INTO local_form_draft_conflicts
+            (id,draft_id,revision,workshop_id,actor_id,project_id,cell_id,form_id,saved_at,snapshot) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+          Crypto.randomUUID(), previousId, state.local_revision, scope.workshop, scope.actor, context.projeto_id, context.celula_id, context.form_id, timestamp(), JSON.stringify(backup));
+          await db.runAsync('DELETE FROM local_form_drafts WHERE draft_id=?', previousId);
+          draft = state = null;
+        }
+      }
+      const version = draft && sourceRecord ? await db.getFirstAsync<{ value: string }>('SELECT value FROM local_meta WHERE key=?', `draft_version:${draft.draft_id}`) : null;
+      const nextRevision = draft?.status === 'synced' && sourceRecord?.status === 'direcionado' && sourceRecord.updated_at !== (version ? JSON.parse(version.value) : null);
+      if (draft && ((draft.registro_formulario_id ?? null) !== (context.registro_formulario_id ?? null) || nextRevision)) {
+        if (!create) return null;
+        if (draft.status !== 'synced') throw new Error('Há um rascunho ou envio pendente deste formulário. Conclua o preenchimento atual primeiro.');
+        await db.runAsync('DELETE FROM local_form_drafts WHERE draft_id=?', draft.draft_id);
+        draft = state = null;
+      }
+      const canRestore = remote && (!draft || draft.status === 'in_progress' && draft.draft_id === remote.id && state
+        && await db.getFirstAsync(`SELECT 1 FROM local_form_draft_remote
+          WHERE draft_id=? AND pending IS NULL AND conflict=0 AND synced_local_revision=? AND remote_revision<?`,
+        draft.draft_id, state.local_revision, remote.revision));
+      if (!draft) {
+        if (!create) return null;
+        const id = remote?.id ?? Crypto.randomUUID(), started = remote?.started_at ?? timestamp();
+        draft = { ...context, draft_id: id, client_submission_id: remote?.submission_id ?? Crypto.randomUUID(), operador_id: actor.operador_id, started_at: started, status: 'in_progress' };
+        await db.runAsync('INSERT INTO local_form_drafts(draft_id,client_submission_id,projeto_id,celula_id,form_id,operador_id,started_at) VALUES (?,?,?,?,?,?,?)',
+          id, draft.client_submission_id, context.projeto_id, context.celula_id, context.form_id, actor.operador_id, started);
+        await db.runAsync('INSERT INTO local_draft_context(draft_id,registro_formulario_id) VALUES (?,?)', id, context.registro_formulario_id ?? null);
+        if (sourceRecord) await db.runAsync('INSERT INTO local_meta(key,value) VALUES (?,?)', `draft_version:${id}`, JSON.stringify(sourceRecord.updated_at ?? null));
+        for (const answer of originals.filter(row => typeof row.questao_id === 'string' && !!row.questao_id)) {
+          await this.putFormAnswer(db, id, { ...answer, resposta_id: answer.id, is_na: answer.resposta === 'N/A' } as unknown as Answer, started);
+        }
+      }
+      if (remote && canRestore) {
+        await db.runAsync('DELETE FROM local_answer_payload WHERE draft_id=?', draft.draft_id);
+        await db.runAsync('DELETE FROM local_respostas_draft WHERE draft_id=?', draft.draft_id);
+        for (const answer of remote.answers) await this.putFormAnswer(db, draft.draft_id, answer, remote.updated_at);
+        await db.runAsync(`INSERT INTO local_form_draft_remote(draft_id,remote_revision,synced_local_revision)
+          VALUES (?,?,?) ON CONFLICT(draft_id) DO UPDATE SET remote_revision=excluded.remote_revision,
+          synced_local_revision=excluded.synced_local_revision`, draft.draft_id, remote.revision, state?.local_revision ?? 0);
+        if (state) {
+          await db.runAsync('UPDATE local_form_draft_state SET updated_at=? WHERE draft_id=?', remote.updated_at, draft.draft_id);
+          state.updated_at = remote.updated_at;
+        }
+      }
+      const rows = await db.getAllAsync<{ payload: string }>('SELECT payload FROM local_answer_payload WHERE draft_id=?', draft.draft_id);
+      const answers = rows.map(row => JSON.parse(row.payload) as Answer);
+      if (definition && !state && draft.status === 'in_progress') {
+        if (!inheritedAnswersMatch(answers, definition)) throw new Error('O rascunho anterior usa perguntas ou opções diferentes. As respostas foram preservadas.');
+        const last = await db.getFirstAsync<{ at: string | null }>('SELECT max(updated_at) as at FROM local_respostas_draft WHERE draft_id=?', draft.draft_id);
+        state = { workshop_id: scope?.workshop ?? null, definition: JSON.stringify(definition), updated_at: remote?.updated_at ?? last?.at ?? draft.started_at, local_revision: 0 };
+        await db.runAsync('INSERT INTO local_form_draft_state(draft_id,workshop_id,definition,updated_at) VALUES (?,?,?,?)',
+          draft.draft_id, state.workshop_id, state.definition, state.updated_at);
+      }
+      if (state && scopedInspectionDrafts) await db.runAsync('INSERT OR IGNORE INTO local_form_draft_remote(draft_id) VALUES (?)', draft.draft_id);
+      const sync = state && scopedInspectionDrafts ? await db.getFirstAsync<FormDraftRemoteState>(FORM_DRAFT_REMOTE_SQL, draft.draft_id) : null;
+      return { ...draft, answers, ...(state && { state: { ...state, remote: sync ?? undefined, definition: JSON.parse(state.definition) as FormDraftDefinition } }) };
+    });
   }
   async saveAnswer(draftId: string, answer: Answer) {
     const actor = this.actor();
-    await this.database.write(async db => {
-      const draft = await db.getFirstAsync<{status: string; operador_id: string}>('SELECT status,operador_id FROM local_form_drafts WHERE draft_id=?', draftId);
+    const workshop = scopedCatalog ? this.localWorkshop : null;
+    const saved = await this.database.write(async db => {
+      const draft = await db.getFirstAsync<{status: string; operador_id: string; workshop_id: string | null; definition: string | null}>(`SELECT d.status,d.operador_id,s.workshop_id,s.definition
+        FROM local_form_drafts d LEFT JOIN local_form_draft_state s USING(draft_id) WHERE draft_id=?`, draftId);
       if (draft?.operador_id !== actor.operador_id) throw new Error('Este rascunho pertence a outro operador.');
       if (draft.status !== 'in_progress') throw new Error('Este formulário já foi colocado na fila de envio.');
-      await db.runAsync(`INSERT INTO local_answer_payload(draft_id,questao_id,payload) VALUES (?,?,?) ON CONFLICT(draft_id,questao_id) DO UPDATE SET payload=excluded.payload`, draftId, answer.questao_id, JSON.stringify(answer));
+      if (draft.definition && (draft.workshop_id !== workshop || !inheritedAnswersMatch([answer], JSON.parse(draft.definition)))) {
+        throw new Error('A resposta não corresponde à oficina ou à versão do rascunho.');
+      }
+      const at = timestamp();
+      await this.putFormAnswer(db, draftId, answer, at);
+      await db.runAsync('UPDATE local_form_draft_state SET local_revision=local_revision+1,updated_at=? WHERE draft_id=?', at, draftId);
+      return at;
+    });
+    this.scheduleInspectionSave();
+    return saved;
+  }
+
+  private async putFormAnswer(db: ReturnType<LocalDatabase['connection']>, draftId: string, answer: Answer, at: string) {
+    await db.runAsync(`INSERT INTO local_answer_payload(draft_id,questao_id,payload) VALUES (?,?,?) ON CONFLICT(draft_id,questao_id) DO UPDATE SET payload=excluded.payload`, draftId, answer.questao_id, JSON.stringify(answer));
       await db.runAsync(`INSERT INTO local_respostas_draft(id,draft_id,questao_id,indice,enunciado,tipo,dimensoes,resposta,itens_json,itens_questoes_ids_json,local_fotos_uris_json,uploaded_fotos_urls_json,local_assinatura_uri,uploaded_assinatura_url,date_inicio,data_fim,hora,is_na,updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(draft_id,questao_id) DO UPDATE SET resposta=excluded.resposta,itens_json=excluded.itens_json,itens_questoes_ids_json=excluded.itens_questoes_ids_json,local_fotos_uris_json=excluded.local_fotos_uris_json,uploaded_fotos_urls_json=excluded.uploaded_fotos_urls_json,local_assinatura_uri=excluded.local_assinatura_uri,uploaded_assinatura_url=excluded.uploaded_assinatura_url,date_inicio=excluded.date_inicio,data_fim=excluded.data_fim,hora=excluded.hora,is_na=excluded.is_na,updated_at=excluded.updated_at`,
         Crypto.randomUUID(), draftId, answer.questao_id, answer.indice, answer.enunciado, answer.tipo, answer.dimensoes ?? null, answer.resposta ?? null, JSON.stringify(answer.itens ?? []), JSON.stringify(answer.itens_questoes_ids ?? []),
         JSON.stringify((answer.fotos_urls ?? []).filter(isLocalUri)), JSON.stringify((answer.fotos_urls ?? []).filter(u => !isLocalUri(u))),
         answer.assinatura_url && isLocalUri(answer.assinatura_url) ? answer.assinatura_url : null,
         answer.assinatura_url && !isLocalUri(answer.assinatura_url) ? answer.assinatura_url : null,
-        answer.date_inicio ?? null, answer.data_fim ?? null, answer.hora ?? null, answer.is_na ? 1 : 0, timestamp());
-    });
+        answer.date_inicio ?? null, answer.data_fim ?? null, answer.hora ?? null, answer.is_na ? 1 : 0, at);
   }
   saveDraft = (draftId: string, answer: Answer) => this.saveAnswer(draftId, answer);
-  async submitDraft(draftId: string, revisionRecordId?: string) {
+
+  private async inspectionMetadata(db: ReturnType<LocalDatabase['connection']>, draftId: string, scope: OperatorWorkshop) {
+    scope.assertCurrent();
+    return db.getFirstAsync<Omit<Draft, 'answers' | 'state'> &
+      { definition: string; updated_at: string; local_revision: number }>(`SELECT d.*,s.definition,s.updated_at,s.local_revision
+      FROM local_form_drafts d JOIN local_form_draft_state s USING(draft_id) LEFT JOIN local_draft_context c USING(draft_id)
+      WHERE d.draft_id=? AND d.operador_id=? AND s.workshop_id=? AND c.registro_formulario_id IS NULL AND d.status='in_progress'`,
+    draftId, scope.actor, scope.workshop);
+  }
+
+  async inspectionSyncLabel(draftId: string) {
+    if (!scopedInspectionDrafts || !this.snapshot.operator) return 'Salvo no dispositivo';
+    const scope = await this.operatorWorkshop();
     await this.database.idle();
-    const row = await this.database.connection().getFirstAsync<DraftContext>('SELECT d.*, c.registro_formulario_id FROM local_form_drafts d LEFT JOIN local_draft_context c USING(draft_id) WHERE draft_id=?', draftId);
+    const db = this.database.connection();
+    const draft = await this.inspectionMetadata(db, draftId, scope);
+    const remote = draft ? await db.getFirstAsync<FormDraftRemoteState>(FORM_DRAFT_REMOTE_SQL, draftId) : null;
+    scope.assertCurrent();
+    if (remote?.conflict) return FORM_DRAFT_CONFLICT_LABEL;
+    if (remote && remote.synced_local_revision === draft?.local_revision && !remote.pending) return 'Rascunho sincronizado';
+    return 'Aguardando sincronização do rascunho';
+  }
+
+  private scheduleInspectionSave() {
+    if (!scopedInspectionDrafts || !this.snapshot.online) return;
+    if (this.inspectionDebounce) clearTimeout(this.inspectionDebounce);
+    this.inspectionDebounce = setTimeout(() => { void this.flushInspections().catch(() => undefined); }, 900);
+  }
+
+  private async flushInspections(force = false) {
+    if (!scopedInspectionDrafts || !this.snapshot.online || !this.snapshot.operator) return;
+    const scope = await this.operatorWorkshop();
+    await this.database.idle();
+    scope.assertCurrent();
+    const rows = await this.database.connection().getAllAsync<{ draft_id: string }>(`SELECT d.draft_id FROM local_form_drafts d
+      JOIN local_form_draft_state s USING(draft_id) JOIN local_form_draft_remote r USING(draft_id)
+      WHERE d.operador_id=? AND s.workshop_id=? AND d.status='in_progress' AND r.conflict=0
+      AND (r.pending IS NOT NULL OR r.synced_local_revision<s.local_revision) ORDER BY s.updated_at`, scope.actor, scope.workshop);
+    for (const row of rows) {
+      scope.assertCurrent();
+      await this.syncInspection(row.draft_id, force);
+    }
+  }
+
+  private syncInspection(id: string, force: boolean): Promise<void> {
+    if (!scopedInspectionDrafts || !this.snapshot.online || this.finalizingInspections.has(id)) return Promise.resolve();
+    const existing = this.inspectionSaves.get(id);
+    if (existing) return force ? existing.then(() => this.syncInspection(id, true)) : existing;
+    const run = this.pushInspectionDraft(id, force).catch(() => undefined).finally(() => {
+      this.inspectionSaves.delete(id);
+      this.update({});
+    });
+    this.inspectionSaves.set(id, run);
+    return run;
+  }
+
+  private async pushInspectionDraft(id: string, force: boolean) {
+    const scope = await this.operatorWorkshop();
+    while (this.snapshot.online && !this.finalizingInspections.has(id)) {
+      // Capture the answer contents and generation together, before uploading files.
+      const draft = await this.database.write(async db => {
+        const row = await this.inspectionMetadata(db, id, scope);
+        if (!row) return null;
+        const remote = await db.getFirstAsync<FormDraftRemoteState>(FORM_DRAFT_REMOTE_SQL, id);
+        if (!remote || remote.conflict || (!remote.pending && remote.synced_local_revision >= row.local_revision)) return null;
+        const rows = await db.getAllAsync<{ payload: string }>('SELECT payload FROM local_answer_payload WHERE draft_id=? ORDER BY questao_id', id);
+        return { ...row, state: { workshop_id: scope.workshop, definition: JSON.parse(row.definition) as FormDraftDefinition,
+          updated_at: row.updated_at, local_revision: row.local_revision, remote }, answers: rows.map(a => JSON.parse(a.payload) as Answer) };
+      });
+      if (!draft) return;
+      const { remote, definition, local_revision } = draft.state;
+      let intent = remote.pending;
+      if (!intent) {
+        const answers = await this.prepareInspectionAssets(draft, scope, force);
+        intent = JSON.stringify({ localRevision: local_revision, command: {
+          action: 'save', draftId: id, submissionId: draft.client_submission_id, expectedRevision: remote.remote_revision,
+          saveId: Crypto.randomUUID(), startedAt: draft.started_at, equipmentId: definition.equipment,
+          modelStamp: formDraftStamp(definition), answers,
+        } } satisfies PendingFormDraftSave);
+        await this.database.write(async db => {
+          scope.assertCurrent();
+          await db.runAsync('UPDATE local_form_draft_remote SET pending=? WHERE draft_id=? AND pending IS NULL', intent, id);
+        });
+      }
+      const pending = JSON.parse(intent) as PendingFormDraftSave;
+      const device = await this.syncSession(scope.owner);
+      scope.assertCurrent();
+      try {
+        const ack = await sendFormDraft({ device: device.access_token, operator: scope.token, actor: scope.actor, workshop: scope.workshop }, draft, pending.command);
+        if (!ack) throw new Error('O servidor não confirmou o rascunho.');
+        await this.database.write(async db => {
+          scope.assertCurrent();
+          await db.runAsync(`UPDATE local_form_draft_remote SET remote_revision=?,synced_local_revision=?,pending=NULL
+            WHERE draft_id=? AND pending=?`, ack.revision, pending.localRevision, id, intent);
+        });
+        if (!force) {
+          this.scheduleInspectionSave();
+          return;
+        }
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'PT409') throw error;
+        await this.database.write(async db => {
+          scope.assertCurrent();
+          await db.runAsync('UPDATE local_form_draft_remote SET conflict=1 WHERE draft_id=? AND pending=?', id, intent);
+        });
+        return;
+      }
+    }
+  }
+
+  private async prepareInspectionAssets(draft: Draft, scope: OperatorWorkshop, force: boolean) {
+    const refs = new Map<string, InspectionAsset['kind']>();
+    for (const answer of draft.answers) {
+      for (const photo of answer.fotos_urls ?? []) if (isLocalUri(photo)) refs.set(photo, 'photo');
+      if (answer.assinatura_url && isLocalUri(answer.assinatura_url)) refs.set(answer.assinatura_url, 'signature');
+    }
+    const files = await this.mediaForUris([...refs.keys()]);
+    const uploaded = new Map<string, string>();
+    for (const file of files) {
+      const kind = refs.get(file.local_uri);
+      if (!kind) continue;
+      const url = await this.uploadQueuedMedia(file.id, force, scope.owner, scope, undefined, undefined, { draft, kind });
+      if (url) uploaded.set(file.local_uri, url);
+    }
+    if (refs.size !== uploaded.size) throw new Error('Ainda há evidências sem confirmação no rascunho.');
+    // Definitive identifiers belong only to the existing revision workflow.
+    return replaceMedia(draft.answers.map(({ resposta_id: _id, revisar: _revisar, ...answer }) => answer), uploaded);
+  }
+
+  async confirmLocalFormDraft(draftId: string) {
+    const owner = this.actor().operador_id;
+    const workshop = scopedCatalog ? this.localWorkshop : null;
+    const at = await this.database.write(async db => {
+      const row = await db.getFirstAsync<{ operador_id: string; workshop_id: string | null; status: string }>(
+        `SELECT d.operador_id,s.workshop_id,d.status FROM local_form_drafts d JOIN local_form_draft_state s USING(draft_id)
+         WHERE draft_id=?`, draftId);
+      if (!row || row.operador_id !== owner || row.workshop_id !== workshop || row.status !== 'in_progress') {
+        throw new Error('O rascunho não está disponível para edição nesta oficina.');
+      }
+      const at = timestamp();
+      await db.runAsync('UPDATE local_form_draft_state SET local_revision=local_revision+1,updated_at=? WHERE draft_id=?', at, draftId);
+      return at;
+    });
+    await this.syncInspection(draftId, true);
+    return { at, sync: await this.inspectionSyncLabel(draftId) };
+  }
+
+  submitDraft(draftId: string, revisionRecordId?: string): Promise<string> {
+    const existing = this.finalizingInspections.get(draftId);
+    if (existing) return existing;
+    const run = this.queueInspection(draftId, revisionRecordId).finally(() => this.finalizingInspections.delete(draftId));
+    this.finalizingInspections.set(draftId, run);
+    return run;
+  }
+
+  private async queueInspection(draftId: string, revisionRecordId?: string) {
+    await this.inspectionSaves.get(draftId);
+    const actor = this.actor().operador_id;
+    await this.database.idle();
+    const row = await this.database.connection().getFirstAsync<DraftContext>('SELECT d.*, c.registro_formulario_id FROM local_form_drafts d LEFT JOIN local_draft_context c USING(draft_id) WHERE draft_id=? AND operador_id=?', draftId, actor);
     if (!row) throw new Error('Rascunho não encontrado.');
+    if (revisionRecordId && revisionRecordId !== row.registro_formulario_id) throw new Error('A revisão não corresponde ao rascunho.');
     const draft = await this.getDraft(row);
+    if (draft.draft_id !== draftId || draft.operador_id !== actor || this.actor().operador_id !== actor) throw new Error('Retome o rascunho com o operador original.');
     if (draft.status !== 'in_progress') return draft.client_submission_id;
     const snapshot = await this.draftProjectSection(draft);
     const questions = snapshot ? (snapshot.tables.rm_questoes ?? []).filter(question => question.form_id === draft.form_id)
       : await this.list('rm_questoes', { field: 'form_id', value: draft.form_id });
     if (!questions.length) throw new Error('As perguntas do formulário ainda não estão disponíveis. O rascunho foi preservado.');
     const recordId = revisionRecordId ?? draft.registro_formulario_id;
+    if (!recordId && draft.state) assertFormDraftDefinition(draft.state.definition, await this.draftDefinition(draft, snapshot));
+    if (draft.state?.remote?.conflict) throw new Error('Confira o rascunho no outro dispositivo antes de finalizar. Suas respostas foram preservadas.');
     const submittedAnswers = recordId ? draft.answers.filter(a => a.revisar === true) : draft.answers;
     const submittedQuestions = recordId ? questions.filter(q => submittedAnswers.some(a => a.questao_id === q.id)) : questions;
     const missing = validateAnswers(submittedQuestions, submittedAnswers);
     if (missing.length) throw new Error(`Preencha as questões obrigatórias: ${missing.join(', ')}`);
     if (recordId && !submittedAnswers.length) throw new Error('Não há respostas devolvidas para correção neste registro. Sincronize o formulário.');
     const rpc: RpcName = recordId ? 'rm_submit_form_revision_v1' : 'rm_submit_form_inspection_v1';
-    const params = recordId ? { p_registro_formulario_id: recordId, p_respostas_corrigidas: submittedAnswers }
+    const params: Record<string, unknown> = recordId ? { p_registro_formulario_id: recordId, p_respostas_corrigidas: submittedAnswers }
       : { p_client_submission_id: draft.client_submission_id, p_projeto_id: draft.projeto_id, p_celula_id: draft.celula_id, p_form_id: draft.form_id, p_tablet_user_id: this.tabletUserId, p_tempo_de_vida: Math.max(0, Math.floor((Date.now() - Date.parse(draft.started_at)) / 1000)), p_respostas: draft.answers };
-    return this.enqueue(rpc, params, draft.client_submission_id, draftId);
+    if (!recordId && scopedInspectionDrafts && draft.state?.remote) {
+      const { remote, definition } = draft.state;
+      const pending = remote.pending ? (JSON.parse(remote.pending) as PendingFormDraftSave).command : null;
+      Object.assign(params, { p_form_draft_id: draftId, p_form_draft_revision: remote.remote_revision,
+        p_form_draft_save_id: pending?.saveId, p_form_draft_model_stamp: formDraftStamp(definition),
+        p_form_draft_equipment_id: definition.equipment });
+    }
+    if (this.actor().operador_id !== actor) throw new Error('Retome o rascunho com o operador original.');
+    return this.enqueue(rpc, params, draft.client_submission_id, draftId, undefined,
+      draft.state ? { draftId, actor, revision: draft.state.local_revision } : undefined);
   }
-  async enqueue(rpc: RpcName, params: Record<string, unknown>, id = Crypto.randomUUID(), draftId?: string, receiving?: ReceivingDraftEntry) {
-    await this.enqueueOperations(rpc, [{ id, params }], draftId, receiving);
+  async enqueue(rpc: RpcName, params: Record<string, unknown>, id = Crypto.randomUUID(), draftId?: string, receiving?: ReceivingDraftEntry, form?: FormDraftReservation) {
+    await this.enqueueOperations(rpc, [{ id, params }], draftId, receiving, form);
     return id;
   }
 
@@ -946,7 +1255,7 @@ class MobileService {
   }
 
   private async enqueueOperations(rpc: RpcName, entries: readonly { id: string; params: Record<string, unknown> }[],
-    draftId?: string, receiving?: ReceivingDraftEntry) {
+    draftId?: string, receiving?: ReceivingDraftEntry, form?: FormDraftReservation) {
     if (!(RPC_NAMES as readonly string[]).includes(rpc)) throw new Error('Operação não permitida.');
     const trace = startPerformanceTrace('enqueue', rpc);
     const actor = this.actor(), token = this.operatorToken!, owner = this.snapshot.sessionUserId;
@@ -956,10 +1265,22 @@ class MobileService {
       for (const { id, params } of entries) {
         scope?.assertCurrent();
         const payload = { ...params, p_operador_id: actor.operador_id };
-        const already = await db.getFirstAsync<{ id: string; rpc_name: string; params_json: string; actor_id: string | null }>('SELECT o.id,o.rpc_name,o.params_json,m.actor_id FROM local_rpc_outbox o LEFT JOIN local_queue_meta m USING(id) WHERE o.id=?', id);
-        if (already) {
+        const already = await db.getFirstAsync<{id: string; form_review: number; rpc_name: string; params_json: string; actor_id: string | null; draft_id: string | null; workshop_id: string | null}>(
+          `SELECT o.id,o.rpc_name,o.params_json,m.actor_id,m.draft_id,m.workshop_id,
+          EXISTS(SELECT 1 FROM local_form_draft_outbox_reviews r WHERE r.protocol=o.id) AS form_review
+          FROM local_rpc_outbox o LEFT JOIN local_queue_meta m USING(id) WHERE o.id=?`, id);
+        const resuming = !!already && already.form_review === 1 && rpc === 'rm_submit_form_inspection_v1'
+          && already.rpc_name === rpc && form && already.draft_id === form.draftId && already.actor_id === actor.operador_id
+          && scope && already.workshop_id === scope.workshop;
+        if (already && !resuming) {
           if (already.rpc_name !== rpc || canonicalJson(JSON.parse(already.params_json)) !== canonicalJson(payload) || rpc === EXECUTION_RPC && already.actor_id !== actor.operador_id) throw new Error('Este protocolo já foi enviado com outros dados. Consulte o envio antes de alterar o registro.');
           continue;
+        }
+        scope?.assertCurrent();
+        if (form) {
+          const state = await db.getFirstAsync<{ operador_id: string; status: string; local_revision: number | null }>(`SELECT d.operador_id,d.status,s.local_revision
+            FROM local_form_drafts d LEFT JOIN local_form_draft_state s USING(draft_id) WHERE draft_id=?`, form.draftId);
+          assertFormDraftReservation(form, state);
         }
         if (rpc === 'rm_submit_form_inspection_v1') {
           const { p_projeto_id: project, p_celula_id: cell, p_form_id: form } = params;
@@ -977,6 +1298,10 @@ class MobileService {
         if (rpc === EXECUTION_RPC) {
           if (!owner) throw new Error('A conta do dispositivo não está disponível.');
           await storeExecutionIntention(db, { id, owner, actor: actor.operador_id, tokenKey, params: payload, createdAt: timestamp() });
+        } else if (resuming) {
+          await db.runAsync("UPDATE local_rpc_outbox SET status='pending',params_json=?,attempts=0,last_error=NULL WHERE id=?", JSON.stringify(payload), id);
+          await db.runAsync('UPDATE local_queue_meta SET token_key=?,next_retry_at=0 WHERE id=?', tokenKey, id);
+          await db.runAsync('DELETE FROM local_form_draft_outbox_reviews WHERE protocol=?', id);
         } else {
           await db.runAsync('INSERT INTO local_rpc_outbox(id,rpc_name,params_json,created_at) VALUES (?,?,?,?)', id, rpc, JSON.stringify(payload), timestamp());
           await db.runAsync('INSERT INTO local_queue_meta(id,actor_id,token_key,draft_id) VALUES (?,?,?,?)', id, actor.operador_id, tokenKey, draftId ?? null);
@@ -1064,6 +1389,7 @@ class MobileService {
     return this.database.connection().getAllAsync<OutboxRow>(`SELECT o.*,m.next_retry_at,m.actor_id,m.token_key,m.draft_id,m.result_json,m.workshop_id
       FROM local_rpc_outbox o JOIN local_queue_meta m USING(id) WHERE status<>'completed'
       AND (? OR coalesce(json_extract(m.result_json,'$.reason'),'') not in ('form_already_submitted','stage_movement_changed'))
+      AND NOT EXISTS(SELECT 1 FROM local_form_draft_outbox_reviews r WHERE r.protocol=o.id)
       ORDER BY o.created_at,o.rowid`, includeClosedForms ? 1 : 0);
   }
   async listQueue(): Promise<OutboxRow[]> {
@@ -1080,10 +1406,11 @@ class MobileService {
   async operations(ids: readonly string[]): Promise<(OutboxRow & { result?: unknown })[]> {
     const scope = scopedCatalog ? await this.operatorWorkshop().catch(() => null) : null;
     if (scopedCatalog && !scope) return [];
-    const rows = await this.database.connection().getAllAsync<OutboxRow>(`SELECT o.*,m.next_retry_at,m.actor_id,m.token_key,m.draft_id,m.result_json,m.workshop_id
+    const rows = await this.database.connection().getAllAsync<OutboxRow & { form_review: number }>(`SELECT o.*,m.next_retry_at,m.actor_id,m.token_key,m.draft_id,m.result_json,m.workshop_id,
+      EXISTS(SELECT 1 FROM local_form_draft_outbox_reviews r WHERE r.protocol=o.id) AS form_review
       FROM local_rpc_outbox o JOIN local_queue_meta m USING(id) WHERE o.id IN (SELECT value FROM json_each(?))`, JSON.stringify(ids));
     scope?.assertCurrent();
-    return rows.filter(row => !scope || queueMatchesWorkshop(row, scope)).map(row => ({ ...row, result: row.result_json ? JSON.parse(row.result_json) : undefined }));
+    return rows.filter(row => !scope || queueMatchesWorkshop(row, scope)).map(row => ({ ...row, status: row.form_review === 1 ? 'review_form' as const : row.status, result: row.result_json ? JSON.parse(row.result_json) : undefined }));
   }
   async commentReceipts(allocationId: string): Promise<OutboxRow[]> {
     const owner = this.snapshot.sessionUserId, actor = this.snapshot.operator?.operador_id;
@@ -1320,6 +1647,7 @@ class MobileService {
     void this.prioritizeReceivingOpenings(force).catch(() => undefined);
     const work = this.outbox.run(force);
     if (scopedDraftMedia) void this.draftUploads.run(force).catch(() => undefined);
+    if (scopedInspectionDrafts) void this.flushInspections(force).catch(() => undefined);
     return work;
   }
   private async refreshCatalog(): Promise<void> {
@@ -1487,7 +1815,7 @@ class MobileService {
     return { intents, scope, draft, cloudDraft, waitsForReceiving, included: (uri: string) => intents.has(uri) || cloudDraft.has(uri) };
   }
   private async resolveScopedMediaTransfer(row: MediaRow, scope: QueueScope & { token: string; assertCurrent(): void },
-    intent?: MediaIntent, draft?: ReceivingDraftEntry | null): Promise<AuthorizedMediaTransfer> {
+    intent?: MediaIntent, draft?: ReceivingDraftEntry | null, inspection?: InspectionAsset): Promise<AuthorizedMediaTransfer> {
     scope.assertCurrent();
     if (intent) {
       const transfer = queuedWorkshopMediaTransfer(intent, scope, row.local_uri, scopedDraftMedia);
@@ -1502,6 +1830,14 @@ class MobileService {
       const kind = row.local_uri === draft.data.arquivoNotaFiscal ? 'document' : 'photo';
       return { ...receivingMediaTransfer(draft.data.id, scope.actor, draft.data.cliente, draft.data.projeto_id, row.local_uri, kind),
         workshopOrigin: scope.workshop, operatorToken: scope.token };
+    }
+    if (scopedInspectionDrafts && inspection) {
+      const { draft: form, kind } = inspection;
+      if (form.operador_id !== scope.actor || form.state?.workshop_id !== scope.workshop) throw new Error('A evidência pertence a outro operador ou oficina.');
+      return { operation: 'rm_submit_form_inspection_v1', submission: form.client_submission_id, kind, workshopOrigin: scope.workshop,
+        operatorToken: scope.token, payload: { p_form_draft_id: form.draft_id, p_operador_id: scope.actor, p_projeto_id: form.projeto_id,
+          p_celula_id: form.celula_id, p_form_id: form.form_id,
+          p_respostas: [kind === 'photo' ? { fotos_urls: [row.local_uri] } : { assinatura_url: row.local_uri }] } };
     }
     throw new Error('Confirme a oficina e o operador do arquivo. O envio continua salvo no dispositivo.');
   }
@@ -1553,14 +1889,14 @@ class MobileService {
     const rows = await this.database.connection().getAllAsync<{ id: string }>("SELECT id FROM local_media_upload_queue WHERE status<>'uploaded' ORDER BY created_at,rowid");
     for (const { id } of rows) await this.uploadQueuedMedia(id, force, owner);
   }
-  private uploadQueuedMedia(id: string, force: boolean, owner: string, scope?: OperatorWorkshop, intent?: MediaIntent, draft?: ReceivingDraftEntry): Promise<string | undefined> {
+  private uploadQueuedMedia(id: string, force: boolean, owner: string, scope?: OperatorWorkshop, intent?: MediaIntent, draft?: ReceivingDraftEntry, inspection?: InspectionAsset): Promise<string | undefined> {
     const active = this.mediaTransfers.get(id);
     if (active) return active;
-    const work = this.transferQueuedMedia(id, force, owner, scope, intent, draft).finally(() => this.mediaTransfers.delete(id));
+    const work = this.transferQueuedMedia(id, force, owner, scope, intent, draft, inspection).finally(() => this.mediaTransfers.delete(id));
     this.mediaTransfers.set(id, work);
     return work;
   }
-  private async transferQueuedMedia(id: string, force: boolean, owner: string, scope?: OperatorWorkshop, intent?: MediaIntent, draft?: ReceivingDraftEntry) {
+  private async transferQueuedMedia(id: string, force: boolean, owner: string, scope?: OperatorWorkshop, intent?: MediaIntent, draft?: ReceivingDraftEntry, inspection?: InspectionAsset) {
     const row = await this.database.connection().getFirstAsync<MediaRow>(`SELECT q.*,m.next_retry_at FROM local_media_upload_queue q
       JOIN local_queue_meta m USING(id) WHERE q.id=?`, id);
     if (!row) return;
@@ -1576,7 +1912,7 @@ class MobileService {
     try {
       const bytes = await new File(row.local_uri).bytes();
       trace.mark('file_read');
-      const transfer = scope ? await this.resolveScopedMediaTransfer(row, scope, intent, draft) : undefined;
+      const transfer = scope ? await this.resolveScopedMediaTransfer(row, scope, intent, draft, inspection) : undefined;
       trace.mark('scope_ready');
       const remoteUrl = transfer && scope ? await this.uploadScopedMedia(row, transfer, scope, bytes) : await this.uploadLegacyMedia(row, bytes);
       trace.mark('upload_confirmed');
@@ -1638,13 +1974,19 @@ class MobileService {
           const receipt = parseExecutionReceipt(data);
           if (receipt.event_id !== row.id || receipt.session_id !== raw.p_session_id) throw new Error('Não foi possível confirmar o protocolo do apontamento. O envio foi preservado para nova tentativa.');
         }
+        if (row.rpc_name === 'rm_submit_form_inspection_v1' && row.draft_id
+          && typeof data?.registro_formulario_id !== 'string' && data?.resource_deleted !== true) {
+          throw new Error('O banco ainda não confirmou o registro definitivo. O formulário foi preservado para nova tentativa.');
+        }
         await this.database.write(async db => {
           if (row.rpc_name === EXECUTION_RPC) await storeExecutionAck(db, owner, row.actor_id, row.id, parseExecutionReceipt(data));
           else {
             await db.runAsync("UPDATE local_rpc_outbox SET status='completed',last_error=NULL WHERE id=?", row.id);
             await db.runAsync('UPDATE local_queue_meta SET result_json=? WHERE id=?', JSON.stringify(data), row.id);
           }
-          if (row.draft_id) await db.runAsync("UPDATE local_form_drafts SET status='synced' WHERE draft_id=?", row.draft_id);
+          if (row.draft_id && row.rpc_name === 'rm_submit_form_inspection_v1' && data?.resource_deleted !== true) {
+            await removeConfirmedInspectionDraft(db, row.draft_id, row.id, row.actor_id);
+          } else if (row.draft_id) await db.runAsync("UPDATE local_form_drafts SET status='synced' WHERE draft_id=?", row.draft_id);
           if (row.rpc_name === 'rm_submit_recebimento_v1') {
             const receiving = await this.readReceivingEntry(db, row.actor_id);
             if (receiving?.data.id === row.id) {
@@ -1692,6 +2034,20 @@ class MobileService {
             JSON.stringify({ reason: 'cell_work_locked' }), row.id));
           if (this.projectCacheEnabled) this.projectServerRevision++;
           this.scheduleCatalog();
+          continue;
+        }
+        const code = rejection?.code;
+        if (scope && row.draft_id && row.rpc_name === 'rm_submit_form_inspection_v1'
+          && ['PT409', '22023', 'PT422'].includes(code ?? '') && JSON.parse(row.params_json).p_form_draft_id) {
+          await this.database.write(async db => {
+            scope.assertCurrent();
+            await db.runAsync("UPDATE local_rpc_outbox SET status='failed',last_error=? WHERE id=?", errorText(error), row.id);
+            await db.runAsync('INSERT INTO local_form_draft_outbox_reviews(protocol,reason,recorded_at) VALUES (?,?,?)', row.id, code!, timestamp());
+            await db.runAsync("UPDATE local_form_drafts SET status='in_progress' WHERE draft_id=? AND client_submission_id=? AND operador_id=?",
+              row.draft_id!, row.id, row.actor_id);
+            if (code === 'PT409') await db.runAsync('UPDATE local_form_draft_remote SET conflict=1 WHERE draft_id=?', row.draft_id!);
+          });
+          this.update({});
           continue;
         }
         if (row.rpc_name === EXECUTION_RPC) {
