@@ -5,7 +5,7 @@ import { pageNumber, searchTerm, uuid } from './policy';
 import type { CorporateCapability } from './sso-policy';
 import { editableCatalogKindSchema, type EditableCatalogKind } from './catalog-policy';
 import { withFormVersionLabels } from './form-version-labels';
-import { projectPhotoFilters, type ProjectPhotoFilters } from './project-photo-policy';
+import { projectGalleryFilters, projectPhotoFilters, readProjectGallery, type ProjectGalleryMetadata, type ProjectPhotoFilters } from './project-photo-policy';
 import { checkedWorkshopPage, workshopReadCapabilities, type WorkshopRead } from './workshop-read-policy';
 import { workshopMediaUrl } from '@/shared/workshop-media';
 import { projectLiveVersion, type ProjectLiveTab } from '@/shared/project-live';
@@ -19,7 +19,7 @@ type ProjectDetail = {
   project: WebRow; client: WebRow | null; equipment: WebRow | null; hasAllocations: boolean;
   allocations: WebRow[]; cells: WebRow[]; records: WebRow[]; forms: WebRow[]; stages: WebRow[];
   comments: WebRow[]; documents: WebRow[]; attachments: WebRow[]; users: WebRow[];
-  photos: WebRow[]; photoTotal: number; photoPage: number; photoPageSize: number; liveVersion?: string;
+  photos: WebRow[]; photoTotal: number; photoPage: number; photoPageSize: number; photoGallery?: ProjectGalleryMetadata; liveVersion?: string;
 };
 type RecordDetail = {
   record: WebRow; project: WebRow | null; form: WebRow | null; answers: WebRow[]; questions: WebRow[]; items: WebRow[]; users: WebRow[];
@@ -226,6 +226,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     requireCapability('em.projects.read');
     if (!uuid.safeParse(id).success) return null;
     const photoFilters = projectPhotoFilters(filters);
+    const gallery = filters.gallery && allowed('em.photos.read') ? projectGalleryFilters(filters) : null;
     if (operationRead) {
       const planning = allowed('em.planning.read');
       const tab = filters.liveTab;
@@ -234,6 +235,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
         history: allowed('em.history.read'), documents: allowed('em.documents.read'), equipment: filters.includeEquipment !== false,
         dossier: filters.includeDossier !== false, edit: !allowed('em.planning.read') && allowed('em.projects.manage'),
         photo_page: pageNumber(filters.photoPage), selected_only: photoFilters.selectedOnly, selected_first: photoFilters.selectedFirst,
+        ...(gallery ? { gallery } : {}),
         ...(tab && workshopReadCapabilities('project_live', { tab, planning }).every(allowed) ? { live_tab: tab } : {}),
       };
       const value = await operationRead('project_detail', args);
@@ -254,16 +256,27 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
         || value.photos.length !== Math.min(24, Math.max(0, value.photoTotal - (value.photoPage - 1) * 24))
         || ['allocations', 'records', 'stages', 'comments', 'photos', 'documents', 'attachments']
           .some(key => value[key].some((row: WebRow) => row.projeto_id !== args.id))) throw queryUnavailable();
+      const gallerySnapshot = gallery ? readProjectGallery(value, args.id, args.photo_page) : null;
       const { project, client: customer, equipment, allocations, hasAllocations, cells, forms, records, stages, comments,
         photos, photoTotal, photoPage, photoPageSize, documents, attachments, users } = value as ProjectDetail;
       return { project: { ...project, descricao_equipamento_exibicao: projectEquipmentDisplay(project, equipment) },
         client: customer, equipment, allocations, hasAllocations, cells, forms, records, stages, comments, documents, attachments, users,
+        ...(gallerySnapshot ? { photoGallery: gallerySnapshot.photoGallery } : {}),
         ...(args.live_tab ? { liveVersion: projectLiveVersion(value.liveVersion) } : {}),
         photos: photos.map((photo: WebRow) => ({ ...photo, foto_url: workshopMediaUrl(photo.id, 'project_photo') })), photoTotal, photoPage, photoPageSize };
     }
     const project = await one('rm_projetos', projectColumns, id);
     if (!project) return null;
-    const projectPictures = () => {
+    const projectPictures = async (): Promise<WebPage & { photoGallery?: ProjectGalleryMetadata }> => {
+      if (gallery) {
+        const pageNo = pageNumber(filters.photoPage);
+        const { data, error } = await client.rpc('rm_web_legacy_project_gallery_v1', {
+          p_project: id, p_page: pageNo, p_selected: photoFilters.selectedOnly, p_filters: gallery,
+        });
+        if (error || !data) throw queryUnavailable();
+        const result = readProjectGallery(data, id.toLowerCase(), pageNo);
+        return { rows: result.photos, total: result.photoTotal, page: pageNo, pageSize: 24, photoGallery: result.photoGallery };
+      }
       let query = client.from('rm_fotos').select(PHOTO, { count: 'exact' }).eq('projeto_id', id).eq('lixeira', false).not('foto_url', 'is', null).neq('foto_url', '');
       if (photoFilters.selectedOnly) query = query.eq('selecao_relatorio', true);
       if (photoFilters.selectedFirst) query = query.order('selecao_relatorio', { ascending: false });
@@ -277,7 +290,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
       allowed('em.forms.read') ? all('rm_registros_formulario', RECORD, q => q.eq('projeto_id', id), 'created_at') : [],
       allowed('em.history.read') ? all('rm_aprovacoes_etapas', 'id,projeto_id,celula_projeto_id,celula_origem_id,celula_destino_id,status,status_cel_proj,aprovador_id,aprovado_por_id,data_aprovacao,updated_at', q => q.eq('projeto_id', id)) : [],
       filters.includeDossier !== false && allowed('em.history.read') ? all('rm_comentarios', 'id,projeto_id,celula_id,cadastrado_por_id,evento,created_at', q => q.eq('projeto_id', id), 'created_at') : [],
-      allowed('em.photos.read') ? projectPictures() : { rows: [], total: 0, page: 1, pageSize: 24 },
+      allowed('em.photos.read') ? projectPictures() : { rows: [], total: 0, page: 1, pageSize: 24, photoGallery: undefined },
       filters.includeDossier !== false && allowed('em.documents.read') ? all('rm_documentos', DOCUMENT, q => q.eq('projeto_id', id), 'ordem_compilacao') : [], filters.includeDossier !== false && allowed('em.documents.read') ? all('rm_docs', ATTACHMENT, q => q.eq('projeto_id', id), 'nome') : [],
     ]);
     const [forms, users] = await Promise.all([
@@ -290,7 +303,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     return { project: displayProject, client: customers[0] || null, equipment,
       allocations, hasAllocations, cells, forms: await withFormVersionLabels(client, forms), records, stages, comments, users,
       photos: pictures.rows.map<WebRow>(photo => scopedMedia(photo.foto_url) ? { ...photo, foto_url: workshopMediaUrl(photo.id, 'project_photo') } : photo),
-      photoTotal: pictures.total, photoPage: pictures.page, photoPageSize: pictures.pageSize, documents, attachments };
+      photoTotal: pictures.total, photoPage: pictures.page, photoPageSize: pictures.pageSize, photoGallery: pictures.photoGallery, documents, attachments };
   }
   async function getRecord(id: string) {
     requireCapability('em.forms.read');

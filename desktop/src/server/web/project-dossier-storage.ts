@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { required } from '../config';
 import { attachmentSignatureMatches, projectAttachmentPath, type ProjectAttachmentInput } from './project-dossier-policy';
 import type { WorkshopMediaSource } from '@/shared/workshop-media';
-import { isNativeWorkshopMediaPath, isWorkshopDossierPath, resolvePrivateLegacyWorkshopImage, resolveWorkshopArchive,
+import { isNativeWorkshopMediaPath, isWorkshopDossierPath, photoThumbnailTransform, resolvePrivateLegacyWorkshopImage, resolveWorkshopArchive,
   resolveWorkshopMedia } from './workshop-media';
 
 function workshopStorage(bucket = 'rm-documentos') {
@@ -54,9 +54,9 @@ export async function signProjectReport(projectId: string, jobId: string) {
 }
 
 // Call after the workshop reader confirms the exact stored attachment.
-export async function signNativeWorkshopDocument(path: string) {
+export async function signNativeWorkshopDocument(path: string, thumbnail = false) {
   if (!isNativeWorkshopMediaPath(path)) return undefined;
-  const { data, error } = await workshopStorage().createSignedUrl(path, 60);
+  const { data, error } = await workshopStorage().createSignedUrl(path, 60, thumbnail ? photoThumbnailTransform : undefined);
   return error ? undefined : data?.signedUrl;
 }
 
@@ -66,18 +66,18 @@ export async function signWorkshopDossierDocument(path: string) {
   return error ? undefined : data?.signedUrl;
 }
 
-export async function signWorkshopArchive(path: unknown, origin: string) {
+export async function signWorkshopArchive(path: unknown, origin: string, thumbnail = false) {
   return resolveWorkshopArchive(path, origin, async (_bucket, safePath) => {
-    const { data } = await workshopStorage().createSignedUrl(safePath, 60);
+    const { data } = await workshopStorage().createSignedUrl(safePath, 60, thumbnail ? photoThumbnailTransform : undefined);
     return data?.signedUrl;
-  });
+  }, undefined, thumbnail);
 }
 
-export async function signPrivateLegacyWorkshopImage(reference: string, path: unknown, origin: string, source: WorkshopMediaSource) {
+export async function signPrivateLegacyWorkshopImage(reference: string, path: unknown, origin: string, source: WorkshopMediaSource, thumbnail = false) {
   return resolvePrivateLegacyWorkshopImage(reference, path, origin, source, async (bucket, safePath) => {
-    const { data } = await workshopStorage(bucket).createSignedUrl(safePath, 60);
+    const { data } = await workshopStorage(bucket).createSignedUrl(safePath, 60, thumbnail ? photoThumbnailTransform : undefined);
     return data?.signedUrl;
-  });
+  }, thumbnail);
 }
 
 /** Only this immutable, server-derived namespace uses the private EM credential. */
