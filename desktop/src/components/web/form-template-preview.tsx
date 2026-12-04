@@ -1,10 +1,11 @@
 'use client';
+import { measurementDisplay } from '../../shared/measurement-units';
 import { useState } from 'react';
 import { templateSections, ordered, type TemplateContent, type TemplateQuestion, type TemplateChoices } from './form-template-model';
 import s from './form-template.module.css';
 
 function PreviewQuestion({ question: q, choices }: { question: TemplateQuestion; choices: TemplateChoices }) {
-  const items = ordered(q.items), [na, setNa] = useState(false), unit = choices.dimensions.find(item => item.option_key === q.dimensoes)?.bubble_display;
+  const items = ordered(q.items), [na, setNa] = useState(false), unit = measurementDisplay(q.dimensoes);
   const label = `Prévia: ${q.enunciado || 'Questão sem enunciado'}`;
   let field;
   switch (q.tipo) {

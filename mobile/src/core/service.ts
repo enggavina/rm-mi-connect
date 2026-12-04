@@ -1063,7 +1063,7 @@ class MobileService {
   private async pendingQueue(includeClosedForms = false): Promise<OutboxRow[]> {
     return this.database.connection().getAllAsync<OutboxRow>(`SELECT o.*,m.next_retry_at,m.actor_id,m.token_key,m.draft_id,m.result_json,m.workshop_id
       FROM local_rpc_outbox o JOIN local_queue_meta m USING(id) WHERE status<>'completed'
-      AND (? OR coalesce(json_extract(m.result_json,'$.reason'),'')<>'form_already_submitted')
+      AND (? OR coalesce(json_extract(m.result_json,'$.reason'),'') not in ('form_already_submitted','stage_movement_changed'))
       ORDER BY o.created_at,o.rowid`, includeClosedForms ? 1 : 0);
   }
   async listQueue(): Promise<OutboxRow[]> {
@@ -1663,6 +1663,17 @@ class MobileService {
         trace.finish('error', queueAge);
         if (!syncing) throw error;
         const rejection = error as { code?: string; details?: string };
+        if (row.rpc_name === 'rm_transition_stage_approval_v1' && rejection?.code === 'PT412') {
+          await this.database.write(async db => {
+            await db.runAsync("UPDATE local_rpc_outbox SET status='failed',last_error=? WHERE id=?", errorText(error), row.id);
+            await db.runAsync('UPDATE local_queue_meta SET result_json=? WHERE id=?',
+              JSON.stringify({ reason: 'stage_movement_changed' }), row.id);
+          });
+          if (this.projectCacheEnabled) this.projectServerRevision++;
+          this.update({});
+          this.scheduleCatalog();
+          continue;
+        }
         if (row.rpc_name === 'rm_submit_form_inspection_v1' && rejection?.code === 'PT409' && rejection.details === 'form_already_submitted') {
           await this.database.write(async db => {
             await db.runAsync("UPDATE local_rpc_outbox SET status='failed',last_error=? WHERE id=?",

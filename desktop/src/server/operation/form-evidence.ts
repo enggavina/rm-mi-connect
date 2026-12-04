@@ -140,7 +140,7 @@ const confirmed = z.object({
   registro_formulario_id: uuid, confirmacao: z.object({ projeto_id: uuid }),
   codigo: z.union([z.number(), z.string()]).optional(), codigo_text: z.string().nullish(),
   respostas_corrigidas: z.number().int().positive().optional(), pendentes_revisao: z.number().int().nonnegative().optional(),
-  novo_status: z.enum(['em_an_lise', 'direcionado']).optional(),
+  novo_status: z.enum(['em_an_lise', 'direcionado', 'concluido']).optional(),
 });
 export function confirmedEvidenceForm(plan: PreparedForm, value: unknown) {
   const result = confirmed.safeParse(value);
@@ -149,7 +149,7 @@ export function confirmedEvidenceForm(plan: PreparedForm, value: unknown) {
   const code = codigo_text || (codigo != null ? String(codigo).padStart(4, '0') : null);
   if (plan.target.record
     ? id !== plan.target.record || respostas_corrigidas !== plan.count || pendentes_revisao === undefined
-      || novo_status !== (pendentes_revisao ? 'direcionado' : 'em_an_lise')
-    : !code) return null;
+      || (pendentes_revisao ? novo_status !== 'direcionado' : !['em_an_lise', 'concluido'].includes(novo_status ?? ''))
+    : !code || novo_status === 'direcionado') return null;
   return { id, protocol: plan.protocol, code, pending: pendentes_revisao ?? 0, status: novo_status ?? 'em_an_lise' };
 }

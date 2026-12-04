@@ -208,9 +208,9 @@ export function OperationFormRecord({ data, href, catalog, selection, correction
         </details>)}
       </fieldset>
       <div ref={feedback} tabIndex={-1} className={s.executionFeedback} aria-live="polite">
-        {receipt && <div className={s.notice} role="status"><strong>{record ? 'Correções enviadas' : 'Formulário enviado'}</strong>
-          <p>{record ? receipt.pending ? `Respostas pendentes de revisão · ${receipt.pending}` : 'O registro voltou para análise no portal.'
-            : `Registro ${receipt.code} em análise no portal EM.`}</p>
+        {receipt && <div className={s.notice} role="status"><strong>{receipt.status === 'concluido' ? 'Formulário concluído com sucesso' : record ? 'Correções registradas' : 'Formulário registrado'}</strong>
+          <p>{receipt.status === 'concluido' ? 'As respostas estão disponíveis para consulta no histórico do projeto.'
+            : receipt.pending ? `Respostas pendentes de correção · ${receipt.pending}` : `Registro ${receipt.code || ''} disponível para consulta no portal EM.`}</p>
           <p className={s.statusProtocol}>Protocolo {receipt.protocol}</p>
           <a className={s.secondaryButton} href={record ? currentHref : operationFormHref(`${catalog}/registros/${receipt.id}`, peritagem)}>
             Consultar registro{record && ' atualizado'}
@@ -236,7 +236,7 @@ function RecordedAnswer({ row, href, canCorrect, peritagem }: { row: Answer; hre
   const content = row.answer || values.length || row.start || row.end || row.time || row.media.length || row.signature;
   return <article className={s.card} id={`resposta-${row.id}`}>
     <h3>{row.index === null ? '' : `${row.index}. `}{row.title}</h3>
-    {row.unit && <p className={s.muted}>Unidade · {row.unit.replace(/_/g, ' ')}</p>}
+    {row.unit && <p className={s.muted}>Unidade · {row.unit}</p>}
     {!row.questionId && <p className={s.muted}>Resposta histórica disponível para consulta.</p>}
     {row.flagged && <span className={s.alertBadge}>Correção solicitada</span>}
     {row.na ? <p className={s.notice}>Não se aplica (N/A)</p> : <>
@@ -266,7 +266,7 @@ function AnswerField({ row, error, na, setNa, evidence }: {
   return <fieldset className={s.answer} id={`resposta-${id}`}>
     <legend>{row.index === null ? '' : `${row.index}. `}{row.title}{row.required ? ' *' : ''}</legend>
     {row.description && <p className={s.muted}>{row.description}</p>}
-    {row.unit && <p className={s.muted}>Unidade · {row.unit.replace(/_/g, ' ')}</p>}
+    {row.unit && <p className={s.muted}>Unidade · {row.unit}</p>}
     {row.flagged && <span className={s.alertBadge}>Correção solicitada</span>}
     <fieldset className={s.answerFields} disabled={na} hidden={na} aria-label={row.title}>
       {evidence}

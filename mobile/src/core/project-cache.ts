@@ -1,5 +1,6 @@
 import type { CatalogTable, Row } from './types';
 import type { CatalogSession } from './catalog-workshop';
+import { encodeProjectCellStatuses } from '../../../desktop/src/shared/project-cell-status-filter';
 
 const endpoint = 'https://em-web-production.up.railway.app/api/mobile/projetos';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -33,13 +34,14 @@ export type ProjectCardSummary = {
   approved_count: number; approval_log_count: number; pending_approval: boolean; blocked: boolean;
 };
 type ProjectCacheIdentity = { workshop_id: string; operator_id: string; cell_id: string; cell_name: string };
-export type ProjectPage = ProjectCacheIdentity & { mode: 'list'; page: number; total: number; items: ProjectCardSummary[] };
+export type ProjectPage = ProjectCacheIdentity & { mode: 'list'; page: number; total: number; items: ProjectCardSummary[];
+  status_options?: { value: string; label: string }[] };
 export type ProjectSnapshot = ProjectCacheIdentity & { mode: ProjectSection; project_id: string; revision: string; tables: ProjectTables };
 export type ProjectOfflineStatus = { ready: boolean; pinned: boolean; preparing: boolean; error?: string };
 
 export function normalizeProjectPage(query: ProjectPageQuery): ProjectPageQuery {
   return { cellId: query.cellId, page: query.page, search: query.search?.trim().slice(0, 120) || undefined,
-    status: query.status || undefined, projectId: query.projectId };
+    status: query.status ? encodeProjectCellStatuses(query.status.split(',')) : undefined, projectId: query.projectId };
 }
 
 export function projectPageKey(query: ProjectPageQuery): string {
@@ -137,6 +139,11 @@ export async function fetchProjectPage(session: CatalogSession, input: ProjectPa
   if (!value || value.mode !== 'list' || value.page !== query.page || !count(value.total) || !Array.isArray(value.items)
     || value.items.length > PROJECT_PAGE_SIZE || value.items.length > value.total || query.projectId && value.total > 1) throw new ProjectCacheReadError(503);
   const ids = new Set<string>();
+  if (value.status_options !== undefined && (!Array.isArray(value.status_options) || value.status_options.length > 100 ||
+    value.status_options.some(option => {
+      const entry = projectRecord(option);
+      return !entry || typeof entry.value !== 'string' || typeof entry.label !== 'string';
+    }))) throw new ProjectCacheReadError(503);
   for (const item of value.items) {
     const row = projectRecord(item);
     if (!row || !isUuid(row.project_id) || !isUuid(row.allocation_id) || ids.has(row.project_id)

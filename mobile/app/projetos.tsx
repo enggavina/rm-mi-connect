@@ -6,6 +6,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { service, type OutboxRow, type Row } from '../src/core';
 import { PROJECT_PAGE_SIZE, type ProjectCardSummary } from '../src/core/project-cache';
 import { projectDeadline } from '../../desktop/src/shared/project-deadline';
+import { defaultProjectCellStatuses, encodeProjectCellStatuses, matchesProjectCellStatuses } from '../../desktop/src/shared/project-cell-status-filter';
 import { canAccessCell, cellAllocations } from '../src/domain/journey';
 import { parseProjectQr, projectQrContextCurrent, projectQrContextKey, readProjectQr, type ProjectQrContext } from '../src/domain/project-qr';
 import { cellProjectLogs, cellProjectStages, cellStatusOptions, indexProjectEquipment, projectClientName, projectCoverPhoto, projectEquipmentDescription, projectMatchesSearch, queuedProjectActions } from '../src/domain/project-actions';
@@ -22,6 +23,21 @@ import { ProjectOfflineControl, ProjectRefreshNotice, projectRows, projectScopeK
 import { InViewport, useScrollViewport } from '../src/ui/viewport';
 
 const coverText = { color: C.white };
+type StatusFilterProps = { statuses: string[]; setStatuses: (statuses: string[]) => void };
+
+function ProjectStatusFilter({ statuses, setStatuses, options = [...cellStatusOptions] }: StatusFilterProps & {
+  options?: { value: string; label: string }[];
+}) {
+  return <>
+    <Select label="Status na célula" multiple value={statuses}
+      options={[...options, { value: 'waiting', label: 'Aguardando aprovação da etapa' }]} onChange={setStatuses} />
+    <View style={s.row}>
+      {!statuses.length && <Badge text="Todos os status" />}
+      <Button title="Todos" secondary onPress={() => setStatuses([])} />
+      <Button title="Restaurar padrão" secondary onPress={() => setStatuses(defaultProjectCellStatuses)} />
+    </View>
+  </>;
+}
 
 function ProjectListCard({ title, client, name, equipment, uri, visible, comments, children }: {
   title: string; client: string; name?: string | null; equipment?: string | null; uri?: string; visible: boolean;
@@ -91,7 +107,7 @@ function ProjectCard({ allocation, project, clients, equipmentIndex, records, ca
   </ProjectListCard>;
 }
 
-function LegacyProjects() {
+function LegacyProjects({ statuses, setStatuses }: StatusFilterProps) {
   const { celula } = useLocalSearchParams<{ celula?: string }>(); const app = useApp();
   const focused = useRouteFocused(); const active = useRef(false); const currentCell = useRef(celula); currentCell.current = celula;
   useFocusEffect(useCallback(() => { active.current = true; return () => { active.current = false; }; }, []));
@@ -100,7 +116,8 @@ function LegacyProjects() {
   const equipment = useRows('rm_equipamentos');
   const equipmentIndex = useMemo(() => indexProjectEquipment(equipment.loaded && !equipment.error ? equipment.rows : []), [equipment.rows, equipment.loaded, equipment.error]);
   const records = useRows('rm_registros_formulario', { field: 'celula_id', value: celula });
-  const [search, setSearch] = useState(''); const [filter, setFilter] = useState(''); const [page, setPage] = useState(0);
+  const [search, setSearch] = useState(''); const [page, setPage] = useState(0);
+  const filter = encodeProjectCellStatuses(statuses);
   const [qrError, setQrError] = useState(''); const [qrBusy, setQrBusy] = useState(false); const qrReading = useRef(false);
   const [manualQr, setManualQr] = useState(false); const [qrValue, setQrValue] = useState('');
   const qrContext = (): ProjectQrContext => ({ ...service.getSnapshot(), cellId: currentCell.current, focused: active.current, catalogRevision: service.getCatalogRevision() });
@@ -126,7 +143,8 @@ function LegacyProjects() {
   const allocated = cellAllocations(app.operator, celula, projects.rows, allocations.rows);
   const visible = allocated.filter(allocation => {
     const project = projects.rows.find(row => row.id === allocation.projeto_id);
-    return (!filter || (filter === 'waiting' ? cellProjectStages(allocation, stages.rows).some(stage => stage.status == null || stage.status === 'nulo') : allocation.status === filter))
+    return matchesProjectCellStatuses(filter, allocation.status, statuses.includes('waiting') &&
+      cellProjectStages(allocation, stages.rows).some(stage => stage.status == null || stage.status === 'nulo'))
       && projectMatchesSearch(search, project, allocation, clients.rows, equipmentIndex);
   });
   const paged = pageItems(visible, page, 10);
@@ -141,9 +159,9 @@ function LegacyProjects() {
         {!!qrError && <Notice error>{qrError}</Notice>}
       </Card>
       <Field label="Buscar projeto / OS, cliente ou equipamento" value={search} onChangeText={value => { setSearch(value); setPage(0); }} />
-      <Select label="Status" value={filter} options={[{ value: '', label: 'Todos' }, ...cellStatusOptions, { value: 'waiting', label: 'Aguardando aprovação' }]} onChange={values => { setFilter(values[0] ?? ''); setPage(0); }} />
+      <ProjectStatusFilter statuses={statuses} setStatuses={values => { setStatuses(values); setPage(0); }} />
       {!!error && <Notice error>{error}</Notice>}
-      {!visible.length && <Notice>{allocated.length ? 'Nenhum projeto corresponde à busca e ao status selecionados.' : 'Nenhum projeto liberado para esta célula no catálogo local. Sincronize para receber as alocações do planejamento.'}</Notice>}
+      {!visible.length && <Notice>{filter || search ? 'Nenhum projeto encontrado para os filtros selecionados.' : 'Nenhum projeto liberado para esta célula no catálogo local.'}</Notice>}
       <PageControls page={paged.page} pages={paged.pages} onChange={changePage} />
       {paged.items.map(allocation => <InViewport key={allocation.id} viewport={viewport}>{visible => <ProjectCard visible={visible} allocation={allocation} project={projects.rows.find(project => project.id === allocation.projeto_id)} clients={clients.rows} equipmentIndex={equipmentIndex} records={records.rows} catalogsLoaded={allocations.loaded && records.loaded && !allocations.error && !records.error} stages={stages.rows} logs={logs.rows} users={users.rows} queue={queue.rows} queueReady={queue.ready} />}</InViewport>)}
       <PageControls page={paged.page} pages={paged.pages} onChange={changePage} />
@@ -225,7 +243,7 @@ function CachedProjectCard({ summary, cellId, visible, queue }: { summary: Proje
   </ProjectListCard>;
 }
 
-function CachedProjects() {
+function CachedProjects({ statuses, setStatuses }: StatusFilterProps) {
   const { celula: cellId } = useLocalSearchParams<{ celula?: string }>();
   const app = useApp(), focused = useRouteFocused(), queue = useQueue();
   const allowed = canAccessCell(app.operator, cellId);
@@ -233,13 +251,16 @@ function CachedProjects() {
   const active = useRef(false), currentScope = useRef(scope);
   currentScope.current = scope;
   useFocusEffect(useCallback(() => { active.current = true; return () => { active.current = false; }; }, []));
-  const [search, setSearch] = useState(''), [querySearch, setQuerySearch] = useState(''), [filter, setFilter] = useState(''), [page, setPage] = useState(1);
+  const [search, setSearch] = useState(''), [querySearch, setQuerySearch] = useState(''), [page, setPage] = useState(1);
+  const filter = encodeProjectCellStatuses(statuses);
+  const [statusOptions, setStatusOptions] = useState<{ value: string; label: string }[]>();
   useEffect(() => {
     if (search.trim() === querySearch) return;
     const wait = setTimeout(() => { setQuerySearch(search.trim()); setPage(1); }, 250);
     return () => clearTimeout(wait);
   }, [search, querySearch]);
   const listing = useProjectPage({ cellId: cellId ?? '', page, search: querySearch, status: filter });
+  useEffect(() => { if (listing.value?.status_options) setStatusOptions(listing.value.status_options); }, [listing.value?.status_options]);
   const pages = Math.max(1, Math.ceil((listing.value?.total ?? 0) / PROJECT_PAGE_SIZE));
   useEffect(() => { if (listing.value && page > pages) setPage(pages); }, [listing.value, page, pages]);
   const [qrError, setQrError] = useState(''), [qrBusy, setQrBusy] = useState(false), [manualQr, setManualQr] = useState(false), [qrValue, setQrValue] = useState('');
@@ -264,7 +285,9 @@ function CachedProjects() {
   const { viewport, scrollEvents } = useScrollViewport();
   function changePage(next: number) { setPage(next + 1); requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false })); }
   const cellName = listing.value?.cell_name ?? app.operator?.celulas_vinculadas.find(link => link.celula_id === cellId)?.nome ?? 'Célula';
-  if (app.connectionKnown && !app.online && allowed && !listing.loading && !listing.denied && !listing.value) return <LegacyProjects />;
+  if (app.connectionKnown && !app.online && allowed && !listing.loading && !listing.denied && !listing.value) {
+    return <LegacyProjects statuses={statuses} setStatuses={values => { setStatuses(values); setPage(1); }} />;
+  }
   return <Screen scrollRef={scrollRef} scrollEvents={scrollEvents} title="Projetos alocados" eyebrow={cellName} backHref="/celula" backLabel="Trocar célula" subtitle="Abra um projeto ou consulte as atividades da célula.">
     {!allowed || !cellId ? <><Notice error>Escolha uma célula vinculada ao operador identificado.</Notice><Button title="Escolher célula" onPress={() => router.replace('/celula')} /></> : <>
       {!!listing.value && <Badge text={`${listing.value.total} ${app.online ? listing.value.total === 1 ? 'projeto alocado' : 'projetos alocados' : listing.value.total === 1 ? 'projeto encontrado neste tablet' : 'projetos encontrados neste tablet'}`} />}
@@ -276,11 +299,11 @@ function CachedProjects() {
         {!!qrError && <Notice error>{qrError}</Notice>}
       </Card>
       <Field label="Buscar projeto / OS, cliente ou equipamento" value={search} maxLength={120} onChangeText={setSearch} />
-      <Select label="Status" value={filter} options={[{ value: '', label: 'Todos' }, ...cellStatusOptions, { value: 'waiting', label: 'Aguardando aprovação' }]} onChange={([value]) => { setFilter(value || ''); setPage(1); }} />
+      <ProjectStatusFilter options={statusOptions} statuses={statuses} setStatuses={values => { setStatuses(values); setPage(1); }} />
       <ProjectRefreshNotice error={listing.error} cached={!!listing.value} retry={listing.retry} />
       {!!queue.error && <Notice error>{queue.error}</Notice>}
       {listing.loading && <Notice>Carregando os projetos desta célula…</Notice>}
-      {listing.value && !listing.value.items.length && page <= pages && <Notice>{querySearch || filter ? 'Nenhum projeto corresponde à busca e ao status selecionados.' : 'Nenhum projeto liberado para esta célula.'}</Notice>}
+      {listing.value && !listing.value.items.length && page <= pages && <Notice>{querySearch || filter ? 'Nenhum projeto encontrado para os filtros selecionados.' : 'Nenhum projeto liberado para esta célula.'}</Notice>}
       <PageControls page={page - 1} pages={pages} onChange={changePage} />
       {listing.value?.items.map(summary => <InViewport key={summary.allocation_id} viewport={viewport}>{visible => <CachedProjectCard summary={summary} cellId={cellId} visible={visible} queue={queue} />}</InViewport>)}
       <PageControls page={page - 1} pages={pages} onChange={changePage} />
@@ -288,6 +311,14 @@ function CachedProjects() {
   </Screen>;
 }
 
+function ProjectsForCell() {
+  const [statuses, setStatuses] = useState(defaultProjectCellStatuses);
+  return service.projectCacheEnabled ? <CachedProjects statuses={statuses} setStatuses={setStatuses} />
+    : <LegacyProjects statuses={statuses} setStatuses={setStatuses} />;
+}
+
 export default function Projetos() {
-  return service.projectCacheEnabled ? <CachedProjects /> : <LegacyProjects />;
+  const { celula } = useLocalSearchParams<{ celula?: string }>();
+  const { sessionUserId, operator } = useApp();
+  return <ProjectsForCell key={JSON.stringify([sessionUserId, operator?.operador_id, operator?.authenticated_at, celula])} />;
 }

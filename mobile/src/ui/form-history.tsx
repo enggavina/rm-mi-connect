@@ -9,7 +9,7 @@ import { projectScopeKey } from './project-cache';
 import { RecordedAnswer } from './recorded-answer';
 import { useApp, useRouteFocused } from './state';
 
-const statuses = ['', 'aprovado', 'em_an_lise', 'direcionado', 'reprovado'];
+const statuses = ['', 'concluido', 'aprovado', 'em_an_lise', 'direcionado', 'reprovado'];
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 const formatDate = (value: string) => value && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value)) : '—';
 
@@ -85,7 +85,7 @@ export function FormHistoryList({ cellId, projectId, localEntries, cellName }: {
         {filterCells.map(cell => <Button key={cell.id} secondary={cell.id !== cellFilter} title={cell.nome} onPress={() => update(setCellFilter)(cell.id)} />)}
       </View>
       <Text style={s.h2}>Status</Text>
-      <View style={s.row}>{statuses.map(value => <Button key={value} secondary={value !== status} title={value ? label(value) : 'Todos'}
+      <View style={s.row}>{statuses.map(value => <Button key={value} secondary={value !== status} title={value === 'aprovado' ? 'Aprovados (histórico)' : value ? label(value) : 'Todos'}
         onPress={() => update(setStatus)(value)} />)}</View>
       <Field label="De (AAAA-MM-DD)" value={from} onChangeText={update(setFrom)} maxLength={10} />
       <Field label="Até (AAAA-MM-DD)" value={until} onChangeText={update(setUntil)} maxLength={10} />
@@ -99,7 +99,6 @@ export function FormHistoryList({ cellId, projectId, localEntries, cellName }: {
     {history?.items.map(entry => <Card key={entry.id}>
       <Text style={s.h2}>{entry.title}</Text>
       <View style={s.row}><Badge text={label(entry.status)} />
-        {entry.usa_aprovacao === false && <Badge text="Sem aprovação obrigatória" />}
         {entry.version != null && <Badge text={`Versão ${entry.version}`} />}</View>
       <Text style={s.muted}>{entry.cell_name}{entry.responsible ? ` · ${entry.responsible}` : ''}</Text>
       {entry.started_at && <Text style={s.muted}>Início {formatDate(entry.started_at)}</Text>}

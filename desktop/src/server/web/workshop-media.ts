@@ -51,6 +51,8 @@ export function isNativeWorkshopMedia(raw: unknown, origin: string) {
   return target !== null && isNativeWorkshopMediaPath(target.path);
 }
 
+export const photoThumbnailTransform = { transform: { width: 480, height: 320, resize: 'contain' as const, quality: 72 } };
+
 type StorageSigner = (bucket: string, path: string) => Promise<string | undefined>;
 
 async function signedStorageUrl(target: { origin: string; bucket: string; path: string }, sign: StorageSigner, thumbnail = false) {
@@ -85,12 +87,12 @@ export async function resolveWorkshopArchive(path: unknown, origin: string, sign
 
 /** Only the scoped database reader can supply the approved original path. */
 export async function resolvePrivateLegacyWorkshopImage(reference: string, path: unknown, origin: string,
-  source: WorkshopMediaSource, sign: StorageSigner) {
+  source: WorkshopMediaSource, sign: StorageSigner, thumbnail = false) {
   if (typeof path !== 'string' || !legacyImagePath.test(path)) return null;
   const target = workshopMediaTarget(reference, origin, source);
   if (!target || target.path !== path || target.bucket === 'rm-documentos'
     || (source === 'answer_signature' && !path.endsWith('.png'))) return null;
-  return signedStorageUrl(target, sign);
+  return signedStorageUrl(target, sign, thumbnail);
 }
 
 const legacyImageTypes = new Set([

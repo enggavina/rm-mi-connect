@@ -1,10 +1,11 @@
+import { projectCalendarDay } from '../../shared/project-deadline';
 import { projectBusinessDayStart } from '@/shared/project-deadline';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { pageNumber, searchTerm, uuid } from './policy';
 import type { CorporateCapability } from './sso-policy';
 import { editableCatalogKindSchema, type EditableCatalogKind } from './catalog-policy';
 import { withFormVersionLabels } from './form-version-labels';
-import { projectPhotoFilters, type ProjectPhotoFilters } from './project-photo-policy';
+import { projectGalleryFilters, projectPhotoFilters, readProjectGallery, type ProjectGalleryMetadata, type ProjectPhotoFilters } from './project-photo-policy';
 import { checkedWorkshopPage, workshopReadCapabilities, type WorkshopRead } from './workshop-read-policy';
 import { workshopMediaUrl } from '@/shared/workshop-media';
 import { projectLiveVersion, type ProjectLiveTab } from '@/shared/project-live';
@@ -18,12 +19,12 @@ type ProjectDetail = {
   project: WebRow; client: WebRow | null; equipment: WebRow | null; hasAllocations: boolean;
   allocations: WebRow[]; cells: WebRow[]; records: WebRow[]; forms: WebRow[]; stages: WebRow[];
   comments: WebRow[]; documents: WebRow[]; attachments: WebRow[]; users: WebRow[];
-  photos: WebRow[]; photoTotal: number; photoPage: number; photoPageSize: number; liveVersion?: string;
+  photos: WebRow[]; photoTotal: number; photoPage: number; photoPageSize: number; photoGallery?: ProjectGalleryMetadata; liveVersion?: string;
 };
 type RecordDetail = {
   record: WebRow; project: WebRow | null; form: WebRow | null; answers: WebRow[]; questions: WebRow[]; items: WebRow[]; users: WebRow[];
 };
-export type ProjectFilters = { q?: string; status?: string; client?: string; cell?: string; page?: number | string };
+export type ProjectFilters = { q?: string; status?: string; client?: string; cell?: string; page?: number | string; mobile_visibility?: string; equipment_type?: string; from?: string; until?: string; due?: string; sort?: string };
 export type PlanningFilters = { q?: string; status?: string; cell?: string; page?: number | string };
 export type FormFilters = { q?: string; status?: string; page?: number | string };
 export type CatalogKind = 'users' | 'cells' | 'types' | 'clients' | 'forms';
@@ -64,9 +65,9 @@ function checked<T extends { error: { message: string } | null }>(result: T): T 
 function ids(values: unknown[]): string[] { return [...new Set(values.filter((v): v is string => typeof v === 'string' && uuid.safeParse(v).success))]; }
 /** Read-only presentation: a canonical equipment must point back to this project. */
 export function projectEquipmentDisplay(project: WebRow, equipment?: WebRow | null): string | null {
-  if (typeof project.descricao_equipamento === 'string' && project.descricao_equipamento.length) return project.descricao_equipamento;
-  if (!project.equipamento_id || !equipment || equipment.id !== project.equipamento_id || equipment.projeto_id !== project.id) return null;
-  return typeof equipment.descricao === 'string' && equipment.descricao.length ? equipment.descricao : null;
+  if (project.equipamento_id && equipment && equipment.id === project.equipamento_id && equipment.projeto_id === project.id &&
+    typeof equipment.descricao === 'string' && equipment.descricao.trim()) return equipment.descricao;
+  return typeof project.descricao_equipamento === 'string' && project.descricao_equipamento.trim() ? project.descricao_equipamento : null;
 }
 const MEDIA_ANSWER_TYPES = new Set(['foto', 'foto_antes_depois', 'assinatura', 'imagem', 'imagens']);
 function hasMediaReference(value: unknown): boolean {
@@ -127,10 +128,10 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
   async function getOverview() {
     requireCapability('em.portal.read');
     const access = { projects: allowed('em.projects.read'), forms: allowed('em.forms.read'), planning: allowed('em.planning.read'), documents: allowed('em.documents.read') };
-    const makeTasks = (records: WebRow[], overdue: WebRow[]): WebRow[] => [
-      ...records.map(row => ({ ...row, kind: 'review', title: `${allowed('em.forms.review') ? 'Avaliar' : 'Consultar'} formulário ${row.codigo_text || row.codigo || ''}`, href: `/formularios/${row.id}` })),
-      ...overdue.map(row => ({ ...row, kind: 'overdue', title: `Prazo vencido · ${row.numero_projeto || 'Projeto'}`, href: access.projects ? `/projetos/${row.projeto_id}?tab=planejamento` : '/planejamento' })),
-    ];
+    const makeTasks = (overdue: WebRow[]): WebRow[] => overdue.map(row => ({
+      ...row, kind: 'overdue', title: `Prazo vencido · ${row.numero_projeto || 'Projeto'}`,
+      href: access.projects ? `/projetos/${row.projeto_id}?tab=planejamento` : '/planejamento',
+    }));
     if (operationRead) {
       const value = await operationRead('overview', access);
       const count = (key: string, permitted: boolean): number | null => {
@@ -145,7 +146,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
       if (!rowArray(recentProjects) || !rowArray(recentRecords) || !rowArray(overdue)
         || recentProjects.length > Math.min(8, counts.projects ?? 0) || recentRecords.length > Math.min(8, counts.awaitingReview ?? 0)
         || overdue.length > Math.min(8, counts.overdueCells ?? 0)) throw queryUnavailable();
-      return { access, counts, recentProjects, recentRecords, tasks: makeTasks(recentRecords, overdue) };
+      return { access, counts, recentProjects, recentRecords, tasks: makeTasks(overdue) };
     }
     const none = { error: null, data: [] };
     const [projects, activeProjects, overdueProjects, awaitingReview, overdueCells, reportCount, attachmentCount, recent, records, overdue] = await Promise.all([
@@ -162,20 +163,43 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     const recentClients = await byIds('rm_clientes', CLIENT, recentRows.map(row => row.cliente_id));
     const recentProjects: WebRow[] = recentRows.map(row => ({ ...row, cliente_nome: recentClients.find(customer => customer.id === row.cliente_id)?.nome || row.cliente_nome_exportacao || null }));
     const recentRecords = (checked(records) as any).data as WebRow[];
-    const tasks = makeTasks(recentRecords, (checked(overdue) as any).data as WebRow[]);
+    const tasks = makeTasks((checked(overdue) as any).data as WebRow[]);
     return { access, counts: { projects, activeProjects, overdueProjects, awaitingReview, overdueCells, documents: access.documents ? (reportCount ?? 0) + (attachmentCount ?? 0) : null }, recentProjects, recentRecords, tasks };
   }
   async function listProjects(filters: ProjectFilters = {}) {
     requireCapability('em.projects.read');
     if (filters.cell) requireCapability('em.planning.read');
+    const visibility = filters.mobile_visibility === 'visible' || filters.mobile_visibility === 'hidden' ? filters.mobile_visibility : null;
+    const filterDate = (value?: string) => value?.length === 10 ? projectCalendarDay(value) : null;
+    const extra = { type: filters.equipment_type ? uuid.parse(filters.equipment_type) : null,
+      from: filterDate(filters.from), until: filterDate(filters.until), due: filterDate(filters.due),
+      sort: filters.sort === 'number' || filters.sort === 'deadline' ? filters.sort : null,
+    };
+    const extraApplied = Object.values(extra).some(value => value !== null);
     if (operationRead) {
       const page = pageNumber(filters.page);
       const result = checkedWorkshopPage(await operationRead('project_list', {
         q: searchTerm(filters.q), status: filters.status || null, client: filters.client ? uuid.parse(filters.client) : null,
         cell: filters.cell ? uuid.parse(filters.cell) : null, page, planning: allowed('em.planning.read'),
+        ...(visibility ? { mobile_visibility: visibility } : {}),
+        ...(extraApplied ? { extra } : {}),
       }), page, 25);
       if (!rowArray(result.clients) || !rowArray(result.cells) || !Array.isArray(result.statuses)) throw queryUnavailable();
-      return result as WebPage & { clients: WebRow[]; cells: WebRow[]; statuses: WebRow[] };
+      return { ...result as WebPage, clients: result.clients as WebRow[], cells: result.cells as WebRow[],
+        statuses: result.statuses as WebRow[], types: rowArray(result.types) ? result.types as WebRow[] : [] };
+    }
+    if (filters.mobile_visibility !== undefined || extraApplied) {
+      const pageNo = pageNumber(filters.page);
+      const [found, clients, cells, statuses] = await Promise.all([
+        client.rpc('rm_legacy_project_visibility_list_v1', { p_search: searchTerm(filters.q), p_status: filters.status || null,
+          p_client: filters.client ? uuid.parse(filters.client) : null, p_cell: filters.cell ? uuid.parse(filters.cell) : null,
+          p_page: pageNo, p_visibility: visibility, p_extra: extra }),
+        all('rm_clientes', 'id,nome', undefined, 'nome'), allowed('em.planning.read') ? all('rm_celulas', CELL, undefined, 'nome') : [], options('status_pcp'),
+      ]);
+      const payload = checked(found).data;
+      const result = checkedWorkshopPage(payload, pageNo, 25) as WebPage;
+      const names = new Map(clients.map(row => [row.id, row.nome]));
+      return { ...result, rows: result.rows.map<WebRow>(row => ({ ...row, cliente_nome: names.get(row.cliente_id) || row.cliente_nome_exportacao })), clients, cells, statuses, types: rowArray(payload.types) ? payload.types as WebRow[] : [] };
     }
     let query: any = client.from('rm_projetos').select(projectColumns + (filters.cell ? ',allocations:rm_celulas_projeto!inner(celula_id,retirada)' : ''), { count: 'exact' });
     query = applySearch(query, filters.q, ['numero', 'nome', 'cliente_nome_exportacao', 'descricao_equipamento']);
@@ -187,7 +211,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
       all('rm_clientes', 'id,nome', undefined, 'nome'), allowed('em.planning.read') ? all('rm_celulas', CELL, undefined, 'nome') : [], options('status_pcp'),
     ]);
     const names = new Map(clients.map(row => [row.id, row.nome]));
-    const needingEquipment = result.rows.filter(row => !row.descricao_equipamento && row.equipamento_id);
+    const needingEquipment = result.rows.filter(row => row.equipamento_id);
     const equipmentIds = ids(needingEquipment.map(row => row.equipamento_id));
     const projectIds = ids(needingEquipment.map(row => row.id));
     // At most one page (25) of referenced IDs; always restrict both sides before returning any metadata.
@@ -196,12 +220,13 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     const equipmentById = new Map(equipment.map(row => [row.id, row]));
     result.rows = result.rows.map(row => ({ ...row, cliente_nome: names.get(row.cliente_id) || row.cliente_nome_exportacao || null,
       descricao_equipamento_exibicao: projectEquipmentDisplay(row, equipmentById.get(row.equipamento_id)) }));
-    return { ...result, clients, cells, statuses };
+    return { ...result, clients, cells, statuses, types: [] as WebRow[] };
   }
   async function getProject(id: string, filters: ProjectReadFilters = {}): Promise<ProjectDetail | null> {
     requireCapability('em.projects.read');
     if (!uuid.safeParse(id).success) return null;
     const photoFilters = projectPhotoFilters(filters);
+    const gallery = filters.gallery && allowed('em.photos.read') ? projectGalleryFilters(filters) : null;
     if (operationRead) {
       const planning = allowed('em.planning.read');
       const tab = filters.liveTab;
@@ -210,6 +235,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
         history: allowed('em.history.read'), documents: allowed('em.documents.read'), equipment: filters.includeEquipment !== false,
         dossier: filters.includeDossier !== false, edit: !allowed('em.planning.read') && allowed('em.projects.manage'),
         photo_page: pageNumber(filters.photoPage), selected_only: photoFilters.selectedOnly, selected_first: photoFilters.selectedFirst,
+        ...(gallery ? { gallery } : {}),
         ...(tab && workshopReadCapabilities('project_live', { tab, planning }).every(allowed) ? { live_tab: tab } : {}),
       };
       const value = await operationRead('project_detail', args);
@@ -230,16 +256,27 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
         || value.photos.length !== Math.min(24, Math.max(0, value.photoTotal - (value.photoPage - 1) * 24))
         || ['allocations', 'records', 'stages', 'comments', 'photos', 'documents', 'attachments']
           .some(key => value[key].some((row: WebRow) => row.projeto_id !== args.id))) throw queryUnavailable();
+      const gallerySnapshot = gallery ? readProjectGallery(value, args.id, args.photo_page) : null;
       const { project, client: customer, equipment, allocations, hasAllocations, cells, forms, records, stages, comments,
         photos, photoTotal, photoPage, photoPageSize, documents, attachments, users } = value as ProjectDetail;
       return { project: { ...project, descricao_equipamento_exibicao: projectEquipmentDisplay(project, equipment) },
         client: customer, equipment, allocations, hasAllocations, cells, forms, records, stages, comments, documents, attachments, users,
+        ...(gallerySnapshot ? { photoGallery: gallerySnapshot.photoGallery } : {}),
         ...(args.live_tab ? { liveVersion: projectLiveVersion(value.liveVersion) } : {}),
         photos: photos.map((photo: WebRow) => ({ ...photo, foto_url: workshopMediaUrl(photo.id, 'project_photo') })), photoTotal, photoPage, photoPageSize };
     }
     const project = await one('rm_projetos', projectColumns, id);
     if (!project) return null;
-    const projectPictures = () => {
+    const projectPictures = async (): Promise<WebPage & { photoGallery?: ProjectGalleryMetadata }> => {
+      if (gallery) {
+        const pageNo = pageNumber(filters.photoPage);
+        const { data, error } = await client.rpc('rm_web_legacy_project_gallery_v1', {
+          p_project: id, p_page: pageNo, p_selected: photoFilters.selectedOnly, p_filters: gallery,
+        });
+        if (error || !data) throw queryUnavailable();
+        const result = readProjectGallery(data, id.toLowerCase(), pageNo);
+        return { rows: result.photos, total: result.photoTotal, page: pageNo, pageSize: 24, photoGallery: result.photoGallery };
+      }
       let query = client.from('rm_fotos').select(PHOTO, { count: 'exact' }).eq('projeto_id', id).eq('lixeira', false).not('foto_url', 'is', null).neq('foto_url', '');
       if (photoFilters.selectedOnly) query = query.eq('selecao_relatorio', true);
       if (photoFilters.selectedFirst) query = query.order('selecao_relatorio', { ascending: false });
@@ -253,7 +290,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
       allowed('em.forms.read') ? all('rm_registros_formulario', RECORD, q => q.eq('projeto_id', id), 'created_at') : [],
       allowed('em.history.read') ? all('rm_aprovacoes_etapas', 'id,projeto_id,celula_projeto_id,celula_origem_id,celula_destino_id,status,status_cel_proj,aprovador_id,aprovado_por_id,data_aprovacao,updated_at,ativo', q => q.eq('projeto_id', id)) : [],
       filters.includeDossier !== false && allowed('em.history.read') ? all('rm_comentarios', 'id,projeto_id,celula_id,cadastrado_por_id,evento,created_at', q => q.eq('projeto_id', id), 'created_at') : [],
-      allowed('em.photos.read') ? projectPictures() : { rows: [], total: 0, page: 1, pageSize: 24 },
+      allowed('em.photos.read') ? projectPictures() : { rows: [], total: 0, page: 1, pageSize: 24, photoGallery: undefined },
       filters.includeDossier !== false && allowed('em.documents.read') ? all('rm_documentos', DOCUMENT, q => q.eq('projeto_id', id), 'ordem_compilacao') : [], filters.includeDossier !== false && allowed('em.documents.read') ? all('rm_docs', ATTACHMENT, q => q.eq('projeto_id', id), 'nome') : [],
     ]);
     const [forms, users] = await Promise.all([
@@ -266,7 +303,7 @@ export function createWebData(client: SupabaseClient, capabilities?: readonly Co
     return { project: displayProject, client: customers[0] || null, equipment,
       allocations, hasAllocations, cells, forms: await withFormVersionLabels(client, forms), records, stages, comments, users,
       photos: pictures.rows.map<WebRow>(photo => scopedMedia(photo.foto_url) ? { ...photo, foto_url: workshopMediaUrl(photo.id, 'project_photo') } : photo),
-      photoTotal: pictures.total, photoPage: pictures.page, photoPageSize: pictures.pageSize, documents, attachments };
+      photoTotal: pictures.total, photoPage: pictures.page, photoPageSize: pictures.pageSize, photoGallery: pictures.photoGallery, documents, attachments };
   }
   async function getRecord(id: string) {
     requireCapability('em.forms.read');

@@ -1,3 +1,4 @@
+import { movementOptionsSchema, movementRecordSchema } from './stage-approval-policy';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { pageNumber, searchTerm, uuid } from './policy';
@@ -35,9 +36,10 @@ const historySchema = z.object({
 });
 const legacyHistorySchema = z.object({
   id: uuid, projeto_id: nullableId, celula_id: nullableId, aprovador_id: nullableId, aprovador_nome: text,
-  status_aprovacao: text, data_aprovacao: timestamp.nullable(), created_at: timestamp,
+  movement: movementRecordSchema.nullish(), status_aprovacao: text, data_aprovacao: timestamp.nullable(), created_at: timestamp,
 });
 const snapshotSchema = listItemSchema.extend({
+  movementOptions: movementOptionsSchema.optional(),
   approvers: z.array(actorSchema), return_approvers: z.array(actorSchema), decided_by: actorSchema.nullable(),
   history: z.array(historySchema), legacy_history: z.array(legacyHistorySchema),
 });

@@ -2,7 +2,8 @@ import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import { z } from 'zod';
 import { choiceTypes, dimensionTypes, templateWarnings } from '@/components/web/form-template-model';
-import { formTemplateContentSchema, questionDimensions, questionTypes, type FormTemplateQuestion } from '@/server/web/form-template-policy';
+import { measurementCode } from '../../shared/measurement-units';
+import { formTemplateContentSchema, questionTypes, type FormTemplateQuestion } from '@/server/web/form-template-policy';
 import { ReportCatalogError } from './catalog';
 import { stableReportId } from './legacy-report-gallery';
 
@@ -17,12 +18,6 @@ const typeByLabel = new Map<string, FormTemplateQuestion['tipo']>([
   ['texto curto', 'texto_curto'], ['texto longo', 'texto_longo'], ['escolha unica', 'escolha__nica'],
   ['caixas de selecao', 'caixas_de_sele__o'], ['lista suspensa', 'lista_suspensa'], ['lista multipla', 'lista_multi_sele__o'],
   ['foto antes e depois', 'foto_antes_depois'], ['subtitulo', 'subt_tulo'],
-]);
-const unitByLabel = new Map<string, NonNullable<FormTemplateQuestion['dimensoes']>>([
-  ...questionDimensions.map(code => [code, code] as const), ['Ω', '_hmico'], ['MΩ', 'mega_ohms'], ['mΩ', 'mili_ohms'], ['kΩ', 'kilo_ohms'],
-  ['V', 'volts'], ['A', 'amperes'], ['mA', 'mili_amperes'], ['kW', 'kilowatts'], ['W', 'watts'], ['Hz', 'hertz'],
-  ['°C', 'ceusus'], ['rpm', 'rota__es_por_minuto'], ['%', 'porcentagem'], ['mm', 'mil_metro'], ['cm', 'cent_metro'],
-  ['dm', 'dec_metro'], ['m', 'metro'], ['µm', 'micr_metros'], ['μm', 'micr_metros'], ['mm/s', 'milimetros_por_segundo'], ['cm³', 'centimetros_c_bicos'],
 ]);
 type Issue = { linha: number | null; coluna: string; motivo: string };
 
@@ -99,7 +94,7 @@ export async function validateFormWorkbook(bytes: Buffer, titulo: string, draftI
     if (enunciado === '') issue(line, 'Pergunta', 'Informe o enunciado.');
     const tipo = input !== null ? typeByLabel.get(label(input)) : undefined;
     if (input !== null && !tipo) issue(line, 'Tipo de entrada', 'Informe um tipo de pergunta do EM.');
-    const dimensoes = unit ? unitByLabel.get(unit.normalize('NFC')) : null;
+    const dimensoes = unit ? unit === 'rpm' ? 'rota__es_por_minuto' : measurementCode(unit) : null;
     if (unit && !dimensoes) issue(line, 'Unidade', 'Use uma unidade do EM e confira maiúsculas e minúsculas.');
     else if (unit && tipo && !dimensionTypes.has(tipo)) issue(line, 'Unidade', 'Este tipo de pergunta não aceita unidade.');
     const mandatory = label(required ?? '');

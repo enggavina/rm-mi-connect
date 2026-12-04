@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
-import type { questionDimensions } from '../web/form-template-policy';
+import { measurementDisplay } from '../../shared/measurement-units';
 import { isReportAnswerType, reportAuthoringSchema, reportCategorySchema, reportFormCalculations, reportLegacyAnswerTag, reportProjectFields,
   type ReportBinding, type ReportCalculatedTableCell, type ReportFormTableCell } from './authoring';
 import { prepareReport } from './pdf';
@@ -65,29 +65,6 @@ export const maxReportPhotos = 100;
 export const maxReportSourceBytes = 16 * 1024 * 1024;
 const valueLength = 8000;
 export class ReportSourceLimitError extends Error {}
-
-const measurementSymbols = new Map<string, string>(Object.entries({
-  _hmico: 'Ω',
-  ceusus: '°C',
-  mili_ohms: 'mΩ',
-  mega_ohms: 'MΩ',
-  volts: 'V',
-  kilowatts: 'kW',
-  amperes: 'A',
-  rota__es_por_minuto: 'RPM',
-  hertz: 'Hz',
-  porcentagem: '%',
-  kilo_ohms: 'kΩ',
-  watts: 'W',
-  cent_metro: 'cm',
-  dec_metro: 'dm',
-  metro: 'm',
-  mil_metro: 'mm',
-  mili_amperes: 'mA',
-  centimetros_c_bicos: 'cm³',
-  micr_metros: 'μm',
-  milimetros_por_segundo: 'mm/s',
-} satisfies Record<(typeof questionDimensions)[number], string>));
 
 function humanize(label: string) {
   return label.replace(/_/g, ' ').replace(/^./u, character => character.toLocaleUpperCase('pt-BR'));
@@ -181,7 +158,7 @@ type ResolvedBinding = {
 
 function measurementUnit(answer: Answer) {
   const unit = (answer.unit ?? '').trim().slice(0, valueLength);
-  return measurementSymbols.get(unit) ?? unit;
+  return measurementDisplay(unit);
 }
 
 function decimalInUnit(answer: Answer | undefined, unit: string) {
