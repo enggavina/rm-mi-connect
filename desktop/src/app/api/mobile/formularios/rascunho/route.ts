@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { operatorToken, readOperationText } from '@/server/operation/policy';
 import { sendNativeInspectionDraft } from '@/server/operation/session';
+import { inspectionConflictReason } from '@/server/operation/inspection-conflict';
 import { WorkshopContextError } from '@/server/web/workshop-context';
 
 const date = z.iso.datetime({ offset: true });
@@ -24,9 +25,9 @@ const errors: Record<string, readonly [number, string]> = {
   PT409: [409, 'O rascunho ou o catálogo mudou no servidor. A cópia local foi preservada.'],
 };
 
-function failure(code: string) {
+function failure(code: string, reason?: string) {
   const [status, message] = Object.hasOwn(errors, code) ? errors[code] : [503, 'Não foi possível confirmar o rascunho no servidor.'];
-  return Response.json({ code: status === 503 ? 'PT503' : code, message }, { status, headers });
+  return Response.json({ code: status === 503 ? 'PT503' : code, message, ...(reason && { reason }) }, { status, headers });
 }
 
 export async function POST(request: Request) {
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
   catch { return failure('22023'); }
   try {
     const result = await sendNativeInspectionDraft(bearer, input.operatorToken, input.workshopOrigin, input.context, input.command);
-    return result.error ? failure(result.error.code) : Response.json(result.data, { headers });
+    return result.error ? failure(result.error.code, inspectionConflictReason(result.error)) : Response.json(result.data, { headers });
   } catch (error) {
     return failure(error instanceof WorkshopContextError && error.status === 401 ? '28000'
       : error instanceof WorkshopContextError && error.status === 403 ? '42501' : 'PT503');

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { operatorToken, readOperationText } from '@/server/operation/policy';
 import { sendNativeWorkshopMutation } from '@/server/operation/session';
+import { inspectionConflictReason } from '@/server/operation/inspection-conflict';
 import { WorkshopContextError } from '@/server/web/workshop-context';
 
 const commands = ['rm_submit_form_inspection_v1', 'rm_submit_form_revision_v1', 'rm_record_cell_photo_v1',
@@ -17,9 +18,9 @@ const errors: Record<string, [number, string]> = {
   'PT410': [410, 'O projeto foi encerrado. Preserve o protocolo para conferência.'],
   'PT422': [422, 'Confira os dados do protocolo original.'],
 };
-function failure(code: string) {
+function failure(code: string, reason?: string) {
   const [status, message] = Object.hasOwn(errors, code) ? errors[code] : [503, 'Não foi possível enviar o registro. Tente com o mesmo protocolo.'];
-  return Response.json({ code: status === 503 ? 'PT503' : code, message }, { status, headers });
+  return Response.json({ code: status === 503 ? 'PT503' : code, message, ...(reason && { reason }) }, { status, headers });
 }
 
 export async function POST(request: Request) {
@@ -40,7 +41,8 @@ export async function POST(request: Request) {
       return Response.json({ code: 'PT409', reason: 'cell_work_locked',
         message: 'A célula está em consulta. Reabra a célula ou confira o bloqueio do planejamento para retomar o envio.' }, { status: 409, headers });
     }
-    return error || !data ? failure(error?.code ?? 'PT503') : Response.json(data, { headers });
+    const reason = error && input.operation === 'rm_submit_form_inspection_v1' ? inspectionConflictReason(error) : undefined;
+    return error || !data ? failure(error?.code ?? 'PT503', reason) : Response.json(data, { headers });
   } catch (error) {
     return failure(error instanceof WorkshopContextError && error.status === 401 ? '28000'
       : error instanceof WorkshopContextError && error.status === 403 ? '42501' : 'PT503');

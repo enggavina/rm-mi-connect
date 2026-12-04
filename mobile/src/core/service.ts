@@ -11,7 +11,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { LocalDatabase } from './database';
 import { submittedFormRecord } from '../domain/forms';
 import { cacheIdentity, forgetCachedIdentity, offlineIdentity, prepareIdentityVerifier, refreshCachedIdentity, secureStorage } from './secure';
-import { assertFormDraftDefinition, assertFormDraftReservation, FORM_DRAFT_CONFLICT_LABEL, FORM_DRAFT_REMOTE_SQL, PRIOR_FORM_SUBMISSION_SQL, formDraftDefinition, formDraftStamp, inheritedAnswersMatch, removeConfirmedInspectionDraft, type FormDraftDefinition, type FormDraftRemoteState, type FormDraftReservation, type FormDraftState, type PendingFormDraftSave } from './form-draft-store';
+import { assertFormDraftDefinition, assertFormDraftReservation, FORM_DRAFT_CONFLICT_LABEL, FORM_DRAFT_REMOTE_SQL, PRIOR_FORM_SUBMISSION_SQL, formDraftDefinition, formDraftStamp, inheritedAnswersMatch, sameFormDraftContent, removeConfirmedInspectionDraft, type FormDraftDefinition, type FormDraftRemoteState, type FormDraftReservation, type FormDraftState, type PendingFormDraftSave } from './form-draft-store';
 import { sendFormDraft, type RemoteFormDraft } from './form-draft-network';
 import { applyOperatorContext } from './operator-policy';
 import { operatorWorkshopDenied, readWorkshopOperatorCells } from './operator-workshop';
@@ -31,6 +31,8 @@ import { invalidateExecutionRead, storeExecutionAck, storeExecutionFailure, stor
 import { readWorkshopExecution } from './execution-workshop';
 import { RECEIVING_OPEN_RPC, ReceivingOpeningCoordinator, parseReceivingOpeningState, receivingOpeningKey, storeReceivingOpening, type ReceivingOpeningState } from './receiving-opening';
 import { sendScopedReceiving, sendWorkshopReceivingDraft, type ReceivingDraftCommand } from './receiving-workshop';
+import { displayProjectNumber } from '../domain/project-number';
+import { inspectionIssue, inspectionIssues, inspectionQueueKey, nextInspectionQueueStep, type CellFormPending, type InspectionIssue } from './inspection-pending';
 import { canonicalJson, isConnectivityError, isLocalUri, outboundFailureDelay, OutboundRetryTimer, OutboxSender, replaceMedia, resolveMutationMedia, uploadThenMutate, validateAnswers } from './sync-policy';
 import { startPerformanceTrace } from './performance-trace';
 import { fetchProjectPage, fetchProjectSnapshot, OFFLINE_PROJECT_FRESH_MS, projectPageKey, ProjectCacheReadError, saveProjectCover,
@@ -1065,7 +1067,10 @@ class MobileService {
     const draft = await this.inspectionMetadata(db, draftId, scope);
     const remote = draft ? await db.getFirstAsync<FormDraftRemoteState>(FORM_DRAFT_REMOTE_SQL, draftId) : null;
     scope.assertCurrent();
-    if (remote?.conflict) return FORM_DRAFT_CONFLICT_LABEL;
+    if (remote?.conflict || remote?.reason) {
+      const issue = inspectionIssue(remote.reason);
+      return issue ? inspectionIssues[issue] + '. As respostas foram preservadas.' : FORM_DRAFT_CONFLICT_LABEL;
+    }
     if (remote && remote.synced_local_revision === draft?.local_revision && !remote.pending) return 'Rascunho sincronizado';
     return 'Aguardando sincronização do rascunho';
   }
@@ -1147,10 +1152,13 @@ class MobileService {
           return;
         }
       } catch (error) {
-        if ((error as { code?: string }).code !== 'PT409') throw error;
+        const rejection = error as { code?: string; details?: unknown };
+        if (rejection.code !== 'PT409') throw error;
+        const reason = inspectionIssue(rejection.details) ?? 'form_conflict';
         await this.database.write(async db => {
           scope.assertCurrent();
-          await db.runAsync('UPDATE local_form_draft_remote SET conflict=1 WHERE draft_id=? AND pending=?', id, intent);
+          const saved = await db.runAsync('UPDATE local_form_draft_remote SET conflict=1 WHERE draft_id=? AND pending=?', id, intent);
+          if (saved.changes) await this.saveInspectionIssue(db, id, reason);
         });
         return;
       }
@@ -1202,6 +1210,50 @@ class MobileService {
     return run;
   }
 
+  private async saveInspectionIssue(db: ReturnType<LocalDatabase['connection']>, id: string, reason: InspectionIssue) {
+    await db.runAsync('INSERT INTO local_form_draft_issues(draft_id,reason) VALUES (?,?) ON CONFLICT(draft_id) DO UPDATE SET reason=excluded.reason', id, reason);
+  }
+
+  private async reconcileInspection(draft: Draft, current: FormDraftDefinition): Promise<Draft> {
+    const state = draft.state, sync = state?.remote;
+    if (!state || !sync || !this.snapshot.online || !this.projectCacheEnabled) return draft;
+    if (!sync.conflict && canonicalJson(formDraftStamp(state.definition)) === canonicalJson(formDraftStamp(current))) return draft;
+    const issue = inspectionIssue(sync.reason);
+    if (issue === 'form_already_submitted' || issue === 'form_draft_protocol') return draft;
+
+    const scope = await this.operatorWorkshop();
+    const remote = await this.readInspectionFromServer(draft);
+    const snapshot = await this.refreshProjectSection(draft.celula_id, draft.projeto_id, 'forms');
+    const confirmed = submittedFormRecord(snapshot.tables.rm_registros_formulario ?? [], draft.projeto_id, draft.celula_id, draft.form_id);
+    if (confirmed) throw new Error('Este formulário já foi respondido. Consulte a aba Respondidos. As respostas locais foram preservadas.');
+    current = await this.draftDefinition(draft, await this.draftProjectSection(draft));
+    if (!sameFormDraftContent(state.definition, current)) return draft;
+    const save = sync.pending ? JSON.parse(sync.pending) as PendingFormDraftSave : null;
+    const confirmedSave = remote && save && remote.id === draft.draft_id && remote.submission_id === draft.client_submission_id
+      && remote.revision === save.command.expectedRevision + 1 && sync.remote_revision === save.command.expectedRevision
+      && sameFormDraftContent(current, remote.model_snapshot)
+      && canonicalJson(formDraftStamp(current)) === canonicalJson(formDraftStamp(remote.model_snapshot))
+      && canonicalJson(remote.answers) === canonicalJson(save.command.answers) ? save : null;
+    if (remote ? !confirmedSave : sync.remote_revision !== 0 || ![undefined, 'form_catalog_changed', 'form_conflict'].includes(issue)) return draft;
+
+    return this.database.write(async db => {
+      scope.assertCurrent();
+      if (draft.operador_id !== scope.actor || state.workshop_id !== scope.workshop) throw new Error('Retome o rascunho na oficina original.');
+      const changed = await db.runAsync(`UPDATE local_form_draft_state SET definition=?,local_revision=local_revision+1
+        WHERE draft_id=? AND local_revision=? AND workshop_id=? AND EXISTS(
+          SELECT 1 FROM local_form_drafts WHERE draft_id=? AND operador_id=? AND status='in_progress')`,
+        JSON.stringify(current), draft.draft_id, state.local_revision, scope.workshop, draft.draft_id, scope.actor);
+      if (!changed.changes) throw new Error('O rascunho mudou durante a conferência. Abra novamente para enviar.');
+      const recovered = { remote_revision: remote?.revision ?? 0, synced_local_revision: confirmedSave?.localRevision ?? -1, pending: null, conflict: 0 };
+      const updated = await db.runAsync(`UPDATE local_form_draft_remote SET remote_revision=?,synced_local_revision=?,pending=NULL,conflict=0
+        WHERE draft_id=? AND remote_revision=? AND conflict=? AND pending IS ?`,
+        recovered.remote_revision, recovered.synced_local_revision, draft.draft_id, sync.remote_revision, sync.conflict, sync.pending);
+      if (!updated.changes) throw new Error('O envio mudou durante a conferência. Tente novamente.');
+      await db.runAsync('DELETE FROM local_form_draft_issues WHERE draft_id=?', draft.draft_id);
+      return { ...draft, state: { ...state, local_revision: state.local_revision+1, definition: current, remote: recovered } };
+    });
+  }
+
   private async queueInspection(draftId: string, revisionRecordId?: string) {
     await this.inspectionSaves.get(draftId);
     const actor = this.actor().operador_id;
@@ -1209,16 +1261,30 @@ class MobileService {
     const row = await this.database.connection().getFirstAsync<DraftContext>('SELECT d.*, c.registro_formulario_id FROM local_form_drafts d LEFT JOIN local_draft_context c USING(draft_id) WHERE draft_id=? AND operador_id=?', draftId, actor);
     if (!row) throw new Error('Rascunho não encontrado.');
     if (revisionRecordId && revisionRecordId !== row.registro_formulario_id) throw new Error('A revisão não corresponde ao rascunho.');
-    const draft = await this.getDraft(row);
+    let draft = await this.getDraft(row);
     if (draft.draft_id !== draftId || draft.operador_id !== actor || this.actor().operador_id !== actor) throw new Error('Retome o rascunho com o operador original.');
     if (draft.status !== 'in_progress') return draft.client_submission_id;
-    const snapshot = await this.draftProjectSection(draft);
+    let snapshot = await this.draftProjectSection(draft);
+    const recordId = revisionRecordId ?? draft.registro_formulario_id;
+    if (!recordId && draft.state) {
+      const current = await this.draftDefinition(draft, snapshot);
+      const previous = draft;
+      draft = await this.reconcileInspection(draft, current);
+      if (draft !== previous) snapshot = await this.draftProjectSection(draft);
+      try { assertFormDraftDefinition(draft.state!.definition, await this.draftDefinition(draft, snapshot)); }
+      catch (error) {
+        if (draft.state?.remote) await this.database.write(db => this.saveInspectionIssue(db, draftId, 'form_catalog_changed'));
+        this.update({});
+        throw error;
+      }
+    }
     const questions = snapshot ? (snapshot.tables.rm_questoes ?? []).filter(question => question.form_id === draft.form_id)
       : await this.list('rm_questoes', { field: 'form_id', value: draft.form_id });
     if (!questions.length) throw new Error('As perguntas do formulário ainda não estão disponíveis. O rascunho foi preservado.');
-    const recordId = revisionRecordId ?? draft.registro_formulario_id;
-    if (!recordId && draft.state) assertFormDraftDefinition(draft.state.definition, await this.draftDefinition(draft, snapshot));
-    if (draft.state?.remote?.conflict) throw new Error('Confira o rascunho no outro dispositivo antes de finalizar. Suas respostas foram preservadas.');
+    if (draft.state?.remote?.conflict) {
+      const reason = inspectionIssue(draft.state.remote.reason) ?? 'form_conflict';
+      throw new Error(inspectionIssues[reason] + '. Suas respostas foram preservadas.');
+    }
     const submittedAnswers = recordId ? draft.answers.filter(a => a.revisar === true) : draft.answers;
     const submittedQuestions = recordId ? questions.filter(q => submittedAnswers.some(a => a.questao_id === q.id)) : questions;
     const missing = validateAnswers(submittedQuestions, submittedAnswers);
@@ -1297,7 +1363,7 @@ class MobileService {
           await storeExecutionIntention(db, { id, owner, actor: actor.operador_id, tokenKey, params: payload, createdAt: timestamp() });
         } else if (resuming) {
           await db.runAsync("UPDATE local_rpc_outbox SET status='pending',params_json=?,attempts=0,last_error=NULL WHERE id=?", JSON.stringify(payload), id);
-          await db.runAsync('UPDATE local_queue_meta SET token_key=?,next_retry_at=0 WHERE id=?', tokenKey, id);
+          await db.runAsync('UPDATE local_queue_meta SET token_key=?,next_retry_at=0,result_json=NULL WHERE id=?', tokenKey, id);
           await db.runAsync('DELETE FROM local_form_draft_outbox_reviews WHERE protocol=?', id);
         } else {
           await db.runAsync('INSERT INTO local_rpc_outbox(id,rpc_name,params_json,created_at) VALUES (?,?,?,?)', id, rpc, JSON.stringify(payload), timestamp());
@@ -1382,6 +1448,53 @@ class MobileService {
       return committed.view;
     }));
   }
+  async listCellFormPendencies(cellId: string): Promise<CellFormPending[]> {
+    const scope = await this.operatorWorkshop();
+    if (!canAccessCell(this.actor(), cellId)) return [];
+    await this.database.idle();
+    scope.assertCurrent();
+    const db = this.database.connection();
+    const rows = await db.getAllAsync<{ project: string; form: string; protocol: string; status: string; reason: string | null; error: string | null }>(`
+      SELECT d.projeto_id project,d.form_id form,d.client_submission_id protocol,
+        CASE WHEN review.protocol IS NOT NULL THEN 'review_form' ELSE coalesce(o.status,d.status) END status,
+        coalesce(i.reason,CASE WHEN json_valid(m.result_json) THEN json_extract(m.result_json,'$.reason') END,
+          CASE WHEN review.protocol IS NOT NULL OR r.conflict=1 THEN 'form_conflict' END) reason,
+        o.last_error error
+      FROM local_form_drafts d
+      LEFT JOIN local_form_draft_state s USING(draft_id)
+      LEFT JOIN local_form_draft_remote r USING(draft_id)
+      LEFT JOIN local_form_draft_issues i USING(draft_id)
+      LEFT JOIN local_rpc_outbox o ON o.id=d.client_submission_id
+      LEFT JOIN local_queue_meta m ON m.id=o.id
+      LEFT JOIN local_form_draft_outbox_reviews review ON review.protocol=o.id
+      WHERE d.operador_id=? AND d.celula_id=? AND (s.workshop_id=? OR s.draft_id IS NULL)
+        AND (m.workshop_id IS NULL OR m.workshop_id=? AND m.actor_id=?)
+        AND d.status IN ('in_progress','ready_to_sync')
+        AND coalesce(o.status,'')<>'completed'
+        AND (o.id IS NOT NULL OR EXISTS(SELECT 1 FROM local_answer_payload a WHERE a.draft_id=d.draft_id))
+      ORDER BY (i.reason IS NOT NULL OR review.protocol IS NOT NULL OR o.status='failed') DESC,
+        coalesce(s.updated_at,d.started_at) DESC,d.draft_id`, scope.actor, cellId, scope.workshop, scope.workshop, scope.actor);
+    const snapshots = new Map<string, ProjectSnapshot | null>();
+    const items: CellFormPending[] = [];
+    for (const row of rows) {
+      scope.assertCurrent();
+      if (!snapshots.has(row.project)) snapshots.set(row.project,
+        (await loadStoredSection(db, scope, cellId, row.project, 'forms'))?.snapshot ?? null);
+      const snapshot = snapshots.get(row.project);
+      const project = snapshot?.tables.rm_projetos?.find(item => item.id === row.project)
+        ?? await this.database.get('rm_projetos', row.project);
+      const form = snapshot?.tables.rm_forms?.find(item => item.id === row.form)
+        ?? await this.database.get('rm_forms', row.form);
+      const allocation = snapshot?.tables.rm_celulas_projeto?.find(item => item.projeto_id === row.project && item.celula_id === cellId);
+      items.push({ projectId: row.project, formId: row.form, protocol: row.protocol, status: row.status,
+        projectLabel: displayProjectNumber(project?.numero) || project?.nome || project?.descricao_equipamento || row.project,
+        formTitle: form?.titulo || row.form, lastError: row.error ?? undefined,
+        issue: allocation?.status === 'finalizado' ? 'cell_work_locked' : inspectionIssue(row.reason) });
+    }
+    scope.assertCurrent();
+    return items;
+  }
+
   private async pendingQueue(includeClosedForms = false): Promise<OutboxRow[]> {
     return this.database.connection().getAllAsync<OutboxRow>(`SELECT o.*,m.next_retry_at,m.actor_id,m.token_key,m.draft_id,m.result_json,m.workshop_id
       FROM local_rpc_outbox o JOIN local_queue_meta m USING(id) WHERE status<>'completed'
@@ -1934,12 +2047,18 @@ class MobileService {
     const { owner, scope, rows } = batch;
     const legacyMedia = scopedUploads ? null : new Map((await this.database.connection().getAllAsync<{local_uri: string; public_url: string}>(
       "SELECT local_uri,public_url FROM local_media_upload_queue WHERE status='uploaded'")).map(file => [file.local_uri, file.public_url]));
+    const deferred = new Set<string>();
     for (const row of rows) {
       if (!this.snapshot.online || owner !== this.snapshot.sessionUserId) throw new Error('O envio permanece salvo até confirmar a conexão e a conta original.');
       scope?.assertCurrent();
+      const key = scope ? inspectionQueueKey(row) : null;
+      const step = nextInspectionQueueStep(deferred, key);
+      if (step === 'stop') break;
+      if (step === 'skip') continue;
       if (!force && row.next_retry_at > Date.now()) {
         this.outboundRetry.schedule(row.next_retry_at);
         if (row.result_json && JSON.parse(row.result_json)?.reason === 'cell_work_locked') continue;
+        if (key) { deferred.add(key); continue; }
         break;
       }
       const queueAge = Math.max(0, Date.now() - Date.parse(row.created_at));
@@ -2000,8 +2119,15 @@ class MobileService {
         else this.scheduleCatalog();
       } catch (error) {
         trace.finish('error', queueAge);
-        if (!syncing) throw error;
         const rejection = error as { code?: string; details?: string };
+        const deferKey = this.snapshot.online && owner === this.snapshot.sessionUserId && rejection?.code !== '28000' ? key : null;
+        if (!syncing) {
+          if (!deferKey) throw error;
+          scope?.assertCurrent();
+          await this.fail('local_rpc_outbox', row.id, row.attempts, error);
+          deferred.add(deferKey);
+          continue;
+        }
         if (row.rpc_name === 'rm_transition_stage_approval_v1' && rejection?.code === 'PT412') {
           await this.database.write(async db => {
             await db.runAsync("UPDATE local_rpc_outbox SET status='failed',last_error=? WHERE id=?", errorText(error), row.id);
@@ -2036,10 +2162,12 @@ class MobileService {
         const code = rejection?.code;
         if (scope && row.draft_id && row.rpc_name === 'rm_submit_form_inspection_v1'
           && ['PT409', '22023', 'PT422'].includes(code ?? '') && JSON.parse(row.params_json).p_form_draft_id) {
+          const reason = inspectionIssue(rejection.details) ?? (code === 'PT409' ? 'form_conflict' : 'form_validation');
           await this.database.write(async db => {
             scope.assertCurrent();
-            await db.runAsync("UPDATE local_rpc_outbox SET status='failed',last_error=? WHERE id=?", errorText(error), row.id);
-            await db.runAsync('INSERT INTO local_form_draft_outbox_reviews(protocol,reason,recorded_at) VALUES (?,?,?)', row.id, code!, timestamp());
+            await db.runAsync("UPDATE local_rpc_outbox SET status='failed',last_error=? WHERE id=?", inspectionIssues[reason] + '. As respostas foram preservadas.', row.id);
+            await db.runAsync('INSERT INTO local_form_draft_outbox_reviews(protocol,reason,recorded_at) VALUES (?,?,?)', row.id, reason, timestamp());
+            await this.saveInspectionIssue(db, row.draft_id!, reason);
             await db.runAsync("UPDATE local_form_drafts SET status='in_progress' WHERE draft_id=? AND client_submission_id=? AND operador_id=?",
               row.draft_id!, row.id, row.actor_id);
             if (code === 'PT409') await db.runAsync('UPDATE local_form_draft_remote SET conflict=1 WHERE draft_id=?', row.draft_id!);
@@ -2053,7 +2181,12 @@ class MobileService {
           this.outboundRetry.schedule(nextRetryAt);
           if (fenced) this.update({});
         } else await this.fail('local_rpc_outbox', row.id, row.attempts, error);
-        throw error; // Strict FIFO: later RPCs cannot overtake this operation.
+        if (deferKey) {
+          scope?.assertCurrent();
+          deferred.add(deferKey);
+          continue;
+        }
+        throw error;
       }
     }
   }

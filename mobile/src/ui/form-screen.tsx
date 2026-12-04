@@ -3,6 +3,7 @@ import { Alert, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { service, type Answer, type Draft } from '../core';
 import { FORM_DRAFT_CONFLICT_LABEL, type FormDraftDefinition } from '../core/form-draft-store';
+import { inspectionIssues } from '../core/inspection-pending';
 import type { RemoteFormDraft } from '../core/form-draft-network';
 import { answerHasValue, canCorrectAnswer, displayedRecordAnswers, emptyAnswer, firstInvalidSection, formSections, hasQuestionId, naAnswer, recordedQuestions, sectionForQuestion, storedAnswer, submittedFormRecord, validateAnswer, type FormSection } from '../domain/forms';
 import { canOpenForm, canReviseRecord } from '../domain/journey';
@@ -168,7 +169,7 @@ export function FormScreen({ projectId, cellId, formId, recordId, mode = 'revisi
       if (!qs.length) throw new Error('Sincronize as questões deste formulário antes de enviar.');
       if (!recordId) {
         const confirmed = await new Promise<boolean>(resolve => Alert.alert('Finalizar formulário?',
-          app.online ? 'As respostas serão enviadas para análise.' : 'O formulário ficará aguardando sincronização até o banco confirmar o envio.', [
+          app.online ? 'O formulário será concluído após a confirmação do envio.' : 'O formulário ficará aguardando sincronização até o banco confirmar o envio.', [
             { text: 'Continuar editando', style: 'cancel', onPress: () => resolve(false) },
             { text: 'Finalizar e enviar', onPress: () => resolve(true) },
           ], { cancelable: true, onDismiss: () => resolve(false) }));
@@ -198,7 +199,7 @@ export function FormScreen({ projectId, cellId, formId, recordId, mode = 'revisi
         if (copy) setAlternate({ answers: copy.answers });
       } else {
         const remote = await service.readInspectionFromServer(params);
-        if (!remote) throw new Error('O servidor não tem um rascunho ativo para recuperar. A versão deste dispositivo continua disponível.');
+        if (!remote) throw new Error('A versão está salva neste tablet. Toque em Finalizar e enviar com conexão para conferir o catálogo e retomar o envio.');
         if (!useServer) setAlternate({ answers: remote.answers, remote });
         else {
           if (alternate?.remote?.id !== remote.id || alternate.remote.revision !== remote.revision) {
@@ -236,7 +237,7 @@ export function FormScreen({ projectId, cellId, formId, recordId, mode = 'revisi
         {draftLoaded && <Text style={s.muted}>{filled} de {editableQuestions.length} questões · {editableQuestions.length ? Math.round(100 * filled / editableQuestions.length) : 0}%</Text>}</View>}
       {draftLoaded && savedAt && <Text style={s.muted}>Último salvamento {new Date(savedAt).toLocaleString('pt-BR')}</Text>}
       {!recordId && status === 'in_progress' && !!syncLabel && <Badge text={syncLabel} />}
-      {!recordId && syncLabel === FORM_DRAFT_CONFLICT_LABEL && <Button secondary title="Conferir versão do servidor" disabled={!app.online || busy} onPress={() => void inspectVersions()} />}
+      {!recordId && (syncLabel === FORM_DRAFT_CONFLICT_LABEL || Object.values(inspectionIssues).some(issue => syncLabel.startsWith(issue))) && <Button secondary title="Conferir versão do servidor" disabled={!app.online || busy} onPress={() => void inspectVersions()} />}
       {!recordId && hasPreserved && <Button secondary title="Consultar respostas preservadas no tablet" disabled={busy} onPress={() => void inspectVersions(false, true)} />}
       {!!saveNotice && <Notice>{saveNotice}</Notice>}
       {!!unsaved.length && <><Notice error>Algumas alterações ainda precisam ser salvas neste dispositivo.</Notice>

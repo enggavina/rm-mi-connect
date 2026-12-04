@@ -16,6 +16,7 @@ import { pageItems } from '../src/domain/pagination';
 import { useApp, useRouteFocused, useRows } from '../src/ui/state';
 import { useQueue } from '../src/ui/queue';
 import { PageControls } from '../src/ui/pagination';
+import { CellFormPendencies } from '../src/ui/cell-form-pendencies';
 import { CellStatusAction, CellStatusTrigger } from '../src/ui/cell-status-action';
 import { ProjectPhotoPreview, QrScanner } from '../src/ui/media';
 import { Badge, Button, C, Card, Field, Notice, Screen, Select, s } from '../src/ui/components';
@@ -152,6 +153,7 @@ function LegacyProjects({ statuses, setStatuses }: StatusFilterProps) {
   const error = allocations.error || projects.error || cells.error || clients.error || equipment.error || records.error || logs.error || queue.error;
   return <Screen scrollRef={scrollRef} scrollEvents={scrollEvents} title="Projetos alocados" eyebrow={cell?.nome || (confirmedCell && confirmedCell.nome) || 'Célula'} backHref="/celula" backLabel="Trocar célula" subtitle="Abra um projeto ou consulte as atividades da célula.">
     {loading && (!cell || !allocated.length) ? <Notice>Carregando os projetos desta célula…</Notice> : !allowed || !cell ? <><Notice error>{!allowed ? 'Escolha uma célula vinculada ao operador identificado.' : 'Esta célula ainda não está disponível no catálogo local.'}</Notice><Button title="Escolher célula" onPress={() => router.replace('/celula')} /></> : <>
+      {!!celula && <CellFormPendencies cellId={celula} />}
       <Badge text={`${allocated.length} ${allocated.length === 1 ? 'projeto alocado' : 'projetos alocados'}`} />
       <Card><Text style={s.h2}>Abrir pelo QR Code</Text><Text style={s.muted}>Leia a etiqueta EM para abrir um projeto desta célula. Sem conexão, o projeto precisa estar disponível no catálogo deste dispositivo.</Text>
         <QrScanner key={projectQrContextKey({ ...app, cellId: celula, focused, catalogRevision: service.getCatalogRevision() })} disabled={!focused || qrBusy || app.syncing} onRead={value => { void openQr(value); }} />
@@ -291,6 +293,7 @@ function CachedProjects({ statuses, setStatuses }: StatusFilterProps) {
   }
   return <Screen scrollRef={scrollRef} scrollEvents={scrollEvents} title="Projetos alocados" eyebrow={cellName} backHref="/celula" backLabel="Trocar célula" subtitle="Abra um projeto ou consulte as atividades da célula.">
     {!allowed || !cellId ? <><Notice error>Escolha uma célula vinculada ao operador identificado.</Notice><Button title="Escolher célula" onPress={() => router.replace('/celula')} /></> : <>
+      <CellFormPendencies cellId={cellId} />
       {!!listing.value && <Badge text={`${listing.value.total} ${app.online ? listing.value.total === 1 ? 'projeto alocado' : 'projetos alocados' : listing.value.total === 1 ? 'projeto encontrado neste tablet' : 'projetos encontrados neste tablet'}`} />}
       <Card><Text style={s.h2}>Abrir pelo QR Code</Text><Text style={s.muted}>Leia a etiqueta EM para abrir um projeto desta célula. Sem conexão, use um projeto já preparado no tablet.</Text>
         <QrScanner key={scope} disabled={!focused || qrBusy} onRead={value => { void openQr(value); }} />
