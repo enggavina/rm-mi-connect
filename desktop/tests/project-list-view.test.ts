@@ -38,6 +38,11 @@ test('an initial visit requests the saved default while clearing sends explicit 
   assert.deepEqual(projectListRequest(Object.fromEntries(cleared.searchParams)).view, emptyProjectView);
   const old = projectListRequest({ q: 'motor', status: 'executando', client: id(20), cell: id(21) }).view;
   assert.deepEqual(old?.conditions.map(rule => rule.field), ['status', 'client', 'cell']);
+  const operational = projectListRequest({ equipment_type: id(22), mobile_visibility: 'visible',
+    from: '2026-12-01', until: '2026-12-04', due: '2026-12-31', sort: 'deadline' }).view;
+  assert.deepEqual(operational?.conditions.map(({ field, op }) => [field, op]),
+    [['equipmentType', 'eq'], ['mobileVisibility', 'eq'], ['received', 'gte'], ['received', 'lte'], ['planned', 'lte']]);
+  assert.deepEqual(operational?.sort, { column: 'planned', direction: 'asc' });
   for (const query of [{ view: 'not json' }, { saved: 'none' }, { page: '0' }, { view: ['{}', '{}'] }]) {
     assert.throws(() => projectListRequest(query), /filtros/);
   }
@@ -45,7 +50,7 @@ test('an initial visit requests the saved default while clearing sends explicit 
 
 test('the portal requests only a validated scoped page and refuses foreign or malformed receipts', async () => {
   const row = { id: id(1), numero: '001', equipamento: 'Motor', cliente_nome: 'Cliente', status_pcp: 'executando',
-    data_prevista_final: null, data_contratual: null, updated_at: null };
+    data_prevista_final: null, data_contratual: null, data_real_de_entrega: null, updated_at: null, mobile_visibility: 'visible' };
   const value = { view, selected: id(3), defaultBlocked: false,
     saved: [{ id: id(3), name: 'Minha consulta', view, is_default: true, revision: 1 }],
     rows: [row], total: 26, page: 2, pageSize: 25,
