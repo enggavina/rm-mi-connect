@@ -1,3 +1,5 @@
+import { getCapacitySnapshot } from '@/server/web/capacity-data';
+import { projectCalendarDay } from '@/shared/project-deadline';
 import { notFound } from 'next/navigation';
 import { GanttSelectionUnavailable, getGanttSnapshot, listGanttCells, listGanttProjects, type GanttSnapshot } from '@/server/web/gantt-data';
 import { scheduleId } from '@/server/web/project-schedule-policy';
@@ -38,6 +40,9 @@ export async function GanttSchedule({ params, canProjects, canManage }: {
     if (error instanceof GanttSelectionUnavailable) notFound();
     throw error;
   }
+  const start = value('start');
+  const capacityStart = (start?.length === 10 && projectCalendarDay(start)) || projectCalendarDay(snapshot.as_of);
+  const capacity = projectId && capacityStart ? await getCapacitySnapshot({ start: capacityStart, days: 28, project_id: null }).catch(() => null) : null;
   const query = new URLSearchParams({ view: 'gantt', scope });
   if (projectId) query.set('project', projectId);
   if (cellId) query.set('cell', cellId);
@@ -53,5 +58,5 @@ export async function GanttSchedule({ params, canProjects, canManage }: {
     {canProjects && <a className="button small secondary" href={`/planejamento/execucao${projectId ? `?project=${projectId}` : cellId ? `?cell=${cellId}` : ''}`}>Apontamentos de execução</a>}
     {cellId && <a className="button small secondary" href={`/planejamento/fila?cell=${cellId}`}>Prioridades e fila da célula</a>}
   </div>
-    <GanttPlanner key={key} snapshot={snapshot} scope={scope} canManage={canManage && canProjects} canProjects={canProjects} destination={destination} initialStart={value('start')} initialDays={value('days')} initialAllocation={scheduleId(params.allocation)} /></>;
+    <GanttPlanner key={key} snapshot={snapshot} capacity={capacity} scope={scope} canManage={canManage && canProjects} canProjects={canProjects} destination={destination} initialStart={value('start')} initialDays={value('days')} initialAllocation={scheduleId(params.allocation)} /></>;
 }

@@ -12,7 +12,7 @@ export const WORKSHOP_READ_RESOURCES = [
   'assignment_people', 'engineering_assignment_choices', 'operational_reviewers', 'operational_stage_rules',
   'root_edit_choices', 'project_delete_context',
   'project_comments', 'project_documents', 'project_comment', 'project_attachment', 'project_audit', 'project_equipment', 'project_route',
-  'project_route_cell', 'operational_photos', 'project_detail', 'form_record_detail', 'project_equipment_type', 'android_protocol', 'project_live',
+  'project_route_cell', 'operational_photos', 'project_detail', 'form_record_detail', 'project_equipment_type', 'android_protocol', 'project_live', 'pcp_decisions',
 ] as const;
 export type WorkshopReadResource = typeof WORKSHOP_READ_RESOURCES[number];
 export type WorkshopRead = (resource: WorkshopReadResource, args: Record<string, unknown>) => Promise<any>;
@@ -95,6 +95,8 @@ export function workshopReadCapabilities(resource: WorkshopReadResource, filters
       return capabilities;
     }
     case 'gantt_projects': case 'cell_availability': case 'execution_snapshot': return ['em.portal.read', 'em.planning.read', 'em.projects.read'];
+    case 'pcp_decisions': return ['em.portal.read', 'em.planning.read', 'em.projects.read',
+      ...(filters.approvals === true ? ['em.approvals.read' as const] : [])];
     case 'capacity_snapshot': return filters.can_manage === true
       ? ['em.portal.read', 'em.planning.read', 'em.projects.read', 'em.planning.manage'] : ['em.portal.read', 'em.planning.read', 'em.projects.read'];
     case 'gantt_cells': case 'cell_queue': case 'planning_load': return ['em.portal.read', 'em.planning.read'];

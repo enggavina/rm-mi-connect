@@ -1,3 +1,4 @@
+import { allocationInMobileCatalog } from '../../../desktop/src/shared/allocation-availability';
 import type { Operator, OutboxRow, Row } from '../core/types';
 
 export function canAccessCell(operator: Operator | null, cellId: string | undefined): boolean {
@@ -23,7 +24,7 @@ export function cellSelectionPending(operator: Operator | null, cells: Row[], lo
 }
 
 export function cellInCatalog(allocation: Row): boolean {
-  return !allocation.retirada && (allocation.visibilidade === true || allocation.status === 'finalizado');
+  return allocationInMobileCatalog(allocation);
 }
 
 export function cellWorkReason(allocation: Row): string | undefined {
