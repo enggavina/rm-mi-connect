@@ -1,3 +1,6 @@
+import { ProjectPlanningOverview } from '@/components/web/project-planning-overview';
+import { allocationMobileLabel } from '@/shared/allocation-availability';
+import { getExecutionSnapshot } from '@/server/web/execution-data';
 import { ContextBackLink } from '@/components/web/portal-navigation';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -89,7 +92,7 @@ export default async function Projeto({ params, searchParams }: { params: Promis
     const selected = allocation.id === selectedAllocationId;
     const destination = `/projetos/${id}?tab=planejamento&allocation=${allocation.id}#celula-${allocation.id}`;
     return <section className="panel" key={allocation.id} id={`celula-${allocation.id}`} data-project-allocation={allocation.id}>
-      <div className="panel-header"><div><h2>{cellNames.get(allocation.celula_id) || 'Célula'}</h2><p>{allocation.forms_ids?.length || 0} formulários vinculados · {allocation.retirada ? 'Retirada do planejamento · consulta histórica' : allocation.visibilidade ? 'Disponível no mobile' : 'Oculta no mobile'}</p></div><Status value={allocation.status} /></div>
+      <div className="panel-header"><div><h2>{cellNames.get(allocation.celula_id) || 'Célula'}</h2><p>{allocation.forms_ids?.length || 0} formulários vinculados · {allocation.retirada ? 'Retirada do planejamento · consulta histórica' : allocationMobileLabel(allocation)}</p></div><Status value={allocation.status} /></div>
       <div className="panel-content"><Details values={[
         ['Início previsto', date(allocation.data_inicio)], ['Prazo', date(allocation.data_limite)], ['Responsável', userNames.get(allocation.responsavel_id)], ['Horas previstas', allocation.horas_previstas],
         ['Fim realizado', date(allocation.data_fim_real)], ['Motivo do atraso', allocation.motivo_atraso], ['Execução', allocation.bloqueada === 'sim' ? `Bloqueada · ${allocation.motivo_bloqueio || 'Motivo não informado'}` : 'Sem bloqueio'], ['Observação', allocation.observacao],
@@ -118,12 +121,31 @@ export default async function Projeto({ params, searchParams }: { params: Promis
     tab === 'planejamento' && hasWebCapability(session, 'em.history.read') ? getProjectAudit(id, 'cells', typeof query.cellAuditPage === 'string' ? query.cellAuditPage : undefined).catch(() => null) : null,
     tab === 'historico' ? getProjectAudit(id, 'operations', typeof query.auditPage === 'string' ? query.auditPage : undefined).catch(() => null) : null,
   ]);
+  const execution = tab === 'informacoes' && hasWebCapability(session, 'em.planning.read')
+    ? await getExecutionSnapshot({ project_id: id, cell_id: null, session_id: null, include_closed: true }).catch(() => null) : null;
+  const activeExecution = new Set(execution?.complete ? execution.sessions.filter(item => item.state === 'running').map(item => item.allocation_id) : []);
+  const latest = execution?.complete ? execution.sessions.map(item => item.last_received_at).filter((value): value is string => !!value)
+    .sort((a, b) => Date.parse(b) - Date.parse(a))[0] : undefined;
+  const approvalAccess = hasWebCapability(session, 'em.approvals.read');
+  const stagesForOverview = [...activeAllocations].sort((a,b) => (a.indice ?? Infinity) - (b.indice ?? Infinity) || a.id.localeCompare(b.id)).map(allocation => {
+    const approval = approvalAccess && data.stages.find(stage => stage.ativo && stage.celula_origem_id === allocation.celula_id
+      && stage.status_cel_proj === allocation.status && (!stage.status || stage.status === 'nulo')
+      && (!stage.celula_projeto_id || stage.celula_projeto_id === allocation.id));
+    return { id: allocation.id, name: cellNames.get(allocation.celula_id) || 'Célula', status: allocation.status, blocked: allocation.bloqueada === 'sim',
+      running: activeExecution.has(allocation.id), reason: allocation.motivo_bloqueio, owner: userNames.get(allocation.responsavel_id), due: allocation.data_limite, estimate: allocation.horas_previstas,
+      approvedAction: approval ? `/aprovacoes/${approval.id}` : undefined,
+    };
+  });
   const title = project.numero ? `OS ${project.numero.trim()}` : 'Projeto em recebimento';
   return <>{liveTab && data.liveVersion && <ProjectLiveUpdates id={id} tab={liveTab} version={data.liveVersion} selected={liveTab === 'fotos' && selection === 'selected'} />}
     <ContextBackLink href="/projetos"><Icon name="back" size={15} />Todos os projetos</ContextBackLink><PageHeading eyebrow="ACOMPANHAMENTO DO PROJETO" title={title} description={equipmentDescription || project.nome || 'Informações e registros do equipamento em uma mesma jornada.'} actions={<>{hasWebCapability(session, 'em.planning.read') && <Link className="button secondary" href={`/cronograma?view=gantt&scope=project&project=${id}`}><Icon name="calendar" size={15} />Gantt do projeto</Link>}{['administrador', 'padr_o', 'auditor'].includes(session.profile.perfil) && <a className="button secondary" href={`/projetos/${id}/qr`}><Icon name="image" size={15} />Identificação por QR</a>}{canEdit && <Link className="button secondary" href={`/projetos/${id}/editar`}><Icon name="edit" size={15} />Editar projeto</Link>}{session.profile.perfil === 'administrador' && canEdit && <ProjectDeleteButton projectId={id} />}</>} />
     <section className="panel"><div className="panel-content project-summary"><div><h2>{data.client?.nome || project.cliente_nome_exportacao || 'Cliente não informado'}</h2><div className="summary-meta"><span>Chegada: {date(project.chegada_do_equipamento)}</span><span>Entrega prevista: <ProjectDeadline project={project} /></span>{hasWebCapability(session, 'em.planning.read') && <span>{activeAllocations.length} células no planejamento{retiredAllocations.length ? ` · ${retiredAllocations.length} retiradas` : ''}</span>}</div></div><Status value={project.status_pcp} /></div></section>
     <nav className="tabs" aria-label="Áreas do projeto">{tabs.map(item => <a key={item.id} href={`/projetos/${id}?tab=${item.id}`} aria-current={tab === item.id ? 'page' : undefined}>{item.label}</a>)}</nav>
     {tab === 'informacoes' && <>
+      {hasWebCapability(session, 'em.planning.read') && <ProjectPlanningOverview project={{
+        id, committed: project.data_renegociada || project.data_contratual, forecast: project.data_prevista_final,
+        delivered: project.data_real_de_entrega, owner: userNames.get(project.gestor_responsavel_id),
+      }} stages={stagesForOverview} latest={latest} executionKnown={!!execution?.complete} closed={closed} />}
       <section className="panel"><div className="panel-header"><h2>Informações do projeto</h2></div><div className="panel-content"><Details values={[
         ['OS / número', project.numero], ['Nome', project.nome], ['Cliente', data.client?.nome || project.cliente_nome_exportacao], ['Descrição do equipamento', equipmentDescription], ['Tipo de equipamento', equipmentTypeError ? 'Não foi possível consultar' : projectEquipmentTypeDisplay(project, equipmentSnapshot, equipmentType)], ['Contato', project.contato], ['Proprietário', project.proprietario], ['Status PCP', display(project.status_pcp)], ['Etapa do projeto', display(project.status)], ['Nota fiscal', project.nota_fiscal], ['Chegada do equipamento', date(project.chegada_do_equipamento, true)], ['Início previsto', date(project.data_prevista_inicio)], ['Entrega prevista', <ProjectDeadline project={project} />], ['Data contratual', date(project.data_contratual)], ['Data renegociada', date(project.data_renegociada)], ['Início da peritagem', calendarDate(project.data_inicio_peritagem)], ['Fim da peritagem', calendarDate(project.data_fim_peritagem)], ['Início do reparo', calendarDate(project.data_inicio_reparo)], ['Fim do reparo', calendarDate(project.data_fim_reparo)], ['Entrega realizada', date(project.data_real_de_entrega)], ['Última atualização', date(project.updated_at, true)], ['Escopo', project.escopo_abreviado], ['Eventualidades', project.eventualidades], ['Motivo de replanejamento', project.replanejamento_motivo],
       ]} />{project.arquivo_nota_fiscal_url && <div style={{ marginTop: 25 }}><a className="button small secondary" href={`/api/web/documents/${id}?source=invoice`} target="_blank" rel="noopener noreferrer"><Icon name="download" size={14} />Abrir nota fiscal</a></div>}</div></section>
