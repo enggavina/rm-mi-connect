@@ -1,4 +1,5 @@
 import { canonicalJson } from './sync-policy';
+import type { InspectionIssue } from './inspection-pending';
 import type { Answer, Row } from './types';
 
 export const FORM_DRAFT_STATE_DDL = `
@@ -15,6 +16,10 @@ CREATE TABLE IF NOT EXISTS local_form_draft_remote (
   synced_local_revision INTEGER NOT NULL DEFAULT -1,
   pending TEXT,
   conflict INTEGER NOT NULL DEFAULT 0 CHECK(conflict IN (0,1))
+);
+CREATE TABLE IF NOT EXISTS local_form_draft_issues (
+  draft_id TEXT PRIMARY KEY REFERENCES local_form_drafts(draft_id) ON DELETE CASCADE,
+  reason TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS local_form_draft_conflicts (
   id TEXT PRIMARY KEY,
@@ -65,11 +70,13 @@ export interface FormDraftRemoteState {
   synced_local_revision: number;
   pending: string | null;
   conflict: number;
+  reason?: InspectionIssue;
 }
 
 export interface PendingFormDraftSave { localRevision: number; command: FormDraftSave }
 
-export const FORM_DRAFT_REMOTE_SQL = 'SELECT remote_revision,synced_local_revision,pending,conflict FROM local_form_draft_remote WHERE draft_id=?';
+export const FORM_DRAFT_REMOTE_SQL = `SELECT remote_revision,synced_local_revision,pending,conflict,i.reason
+  FROM local_form_draft_remote r LEFT JOIN local_form_draft_issues i USING(draft_id) WHERE r.draft_id=?`;
 
 export const PRIOR_FORM_SUBMISSION_SQL = `SELECT o.id FROM local_rpc_outbox o
   WHERE o.rpc_name='rm_submit_form_inspection_v1' AND (o.id<>? OR ? IS NULL)
@@ -107,15 +114,19 @@ export function inheritedAnswersMatch(answers: readonly Answer[], definition: Fo
   });
 }
 
-export function assertFormDraftDefinition(saved: FormDraftDefinition, current: FormDraftDefinition) {
+export function sameFormDraftContent(saved: FormDraftDefinition, current: FormDraftDefinition) {
   const questions = (value: FormDraftDefinition) => value.questions.map(question => {
     const { id, tipo, subtipo, enunciado, subtitulo, indice, dimensoes, tag, obrigatorio, colaborador_filtro_perfil } = question;
     return { id, tipo, subtipo, enunciado, subtitulo, indice, dimensoes, tag, obrigatorio, colaborador_filtro_perfil };
   });
   const options = (value: FormDraftDefinition) => value.items.map(({ id, questao_id, indice, descricao }) => ({ id, questao_id, indice, descricao }));
-  if (saved.model !== current.model || saved.equipment !== current.equipment
-    || canonicalJson(formDraftStamp(saved)) !== canonicalJson(formDraftStamp(current))
-    || canonicalJson(questions(saved)) !== canonicalJson(questions(current)) || canonicalJson(options(saved)) !== canonicalJson(options(current))) {
+  return saved.model === current.model && saved.equipment === current.equipment
+    && canonicalJson(questions(saved)) === canonicalJson(questions(current))
+    && canonicalJson(options(saved)) === canonicalJson(options(current));
+}
+
+export function assertFormDraftDefinition(saved: FormDraftDefinition, current: FormDraftDefinition) {
+  if (!sameFormDraftContent(saved, current) || canonicalJson(formDraftStamp(saved)) !== canonicalJson(formDraftStamp(current))) {
     throw new Error('O modelo ou o equipamento mudou durante o preenchimento. O rascunho foi preservado para conferência.');
   }
 }

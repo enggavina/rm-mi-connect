@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { assertFormDraftDefinition, assertFormDraftReservation, FORM_DRAFT_STATE_DDL, PRIOR_FORM_SUBMISSION_SQL, formDraftDefinition, inheritedAnswersMatch, removeConfirmedInspectionDraft } from '../src/core/form-draft-store';
+import { assertFormDraftDefinition, assertFormDraftReservation, FORM_DRAFT_STATE_DDL, PRIOR_FORM_SUBMISSION_SQL, formDraftDefinition, inheritedAnswersMatch, sameFormDraftContent, removeConfirmedInspectionDraft } from '../src/core/form-draft-store';
 import { RM_MOBILE_SQLITE_DDL } from '../src/core/schema';
 
 const model = { id: 'model', updated_at: '2026-12-01T10:00:00Z' };
@@ -85,4 +85,14 @@ test('opening SQLite again preserves draft data and exact acknowledgement only c
     assert.deepEqual(db.prepare('SELECT draft_id FROM local_form_draft_state').all().map(row => row.draft_id), ['other']);
     assert.deepEqual(db.prepare('SELECT draft_id FROM local_respostas_draft').all().map(row => row.draft_id), ['other']);
   } finally { db.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('catalog timestamps may change during an app upgrade while answers and media retain their meaning', () => {
+  const newer = formDraftDefinition({ ...model, updated_at: '2026-12-04T00:00:00Z' },
+    [{ ...question, updated_at: '2026-12-04T00:00:00Z' }], [option], 'engine');
+  assert.equal(sameFormDraftContent(definition, newer), true);
+  assert.throws(() => assertFormDraftDefinition(definition, newer));
+  assert.equal(sameFormDraftContent(definition, { ...newer, equipment: 'another-engine' }), false);
+  assert.equal(sameFormDraftContent(definition, { ...newer, questions: [{ ...question, obrigatorio: true }] }), false);
+  assert.equal(sameFormDraftContent(definition, { ...newer, items: [{ ...option, descricao: 'Reprovado' }] }), false);
 });

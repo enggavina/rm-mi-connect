@@ -1,3 +1,4 @@
+import { inspectionIssue, inspectionIssues } from './inspection-pending';
 import type { Answer, DraftContext } from './types';
 import type { FormDraftDefinition, FormDraftSave } from './form-draft-store';
 
@@ -22,9 +23,12 @@ export async function sendFormDraft(session: { device: string; operator: string;
       body: JSON.stringify({ operatorToken: session.operator, workshopOrigin: session.workshop,
         context: { projectId: context.projeto_id, cellId: context.celula_id, formId: context.form_id }, command }) });
     const data = await response.json().catch(() => undefined);
-    if (!response.ok) throw Object.assign(new Error(response.status === 409
-      ? 'O rascunho mudou no servidor. Os dados deste aparelho foram preservados.' : 'O rascunho continua salvo no dispositivo.'),
-    { code: response.status === 409 ? 'PT409' : `HTTP_${response.status}` });
+    if (!response.ok) {
+      const issue = response.status === 409 ? inspectionIssue(data?.reason) ?? 'form_conflict' : undefined;
+      throw Object.assign(new Error(issue ? `${inspectionIssues[issue]}. As respostas foram preservadas.`
+        : 'O rascunho continua salvo no dispositivo.'),
+      { code: response.status === 409 ? 'PT409' : `HTTP_${response.status}`, details: issue });
+    }
     if (data === null && command.action === 'read') return null;
     if (!uuid.test(data?.id) || !uuid.test(data?.submission_id) || !Number.isInteger(data?.revision) || data.revision < 1
       || typeof data.updated_at !== 'string' || !Number.isFinite(Date.parse(data.updated_at))) throw new Error('Recibo de rascunho inválido.');
