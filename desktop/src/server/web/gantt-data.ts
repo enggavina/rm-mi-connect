@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { pageNumber, searchTerm, uuid } from './policy';
+import { pageNumber, projectSearchTerm, uuid } from './policy';
 import { GANTT_MAX_ITEMS, GANTT_MAX_LINKS, ganttFiltersSchema, ganttRevision, type GanttFilters } from './gantt-policy';
 import type { CorporateCapability } from './sso-policy';
 import { ganttProjectSettingsSchema } from './gantt-settings-policy';
@@ -113,7 +113,7 @@ export function createGanttData(client: SupabaseClient, capabilities?: readonly 
   }
   async function listGanttProjects(query?: string, requestedPage?: number | string): Promise<GanttProjectChoices> {
     authorize(true);
-    const page = pageNumber(requestedPage), term = searchTerm(query), pageSize = 25;
+    const page = pageNumber(requestedPage), term = projectSearchTerm(query), pageSize = 25;
     if (operationRead) {
       const parsed = projectChoicesSchema.safeParse(await operationRead('gantt_projects', { q: term, page }));
       if (!parsed.success || parsed.data.page !== page || new Set(parsed.data.items.map(project => key(project.id))).size !== parsed.data.items.length

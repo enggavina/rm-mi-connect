@@ -14,6 +14,7 @@ import { equipmentTypeLabel } from './engineering-model';
 import { canChangeProjectEquipmentType, canUseProjectEquipmentBundle, projectEquipmentType } from './project-equipment-type-model';
 import { allocationStatusOptions, cellStatusLabels } from '@/server/web/cell-statuses';
 import { ProjectClientFields } from './project-client-fields';
+import { displayProjectNumber } from '@/shared/project-number';
 
 // A retry repeats the frozen request after an ambiguous transport response.
 function useSave(action: (input: unknown) => Promise<WebActionResult>, done: (result: Extract<WebActionResult, { ok: true }>) => void) {
@@ -43,6 +44,7 @@ const day = (value: FormDataEntryValue | null) => value ? `${String(value)}T12:0
 const inputDay = (value: unknown) => value ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(String(value))) : '';
 
 export function ProjectEditor({ project, clients, types, users, statuses, hasAllocations = false, equipmentSnapshot }: { project?: WebRow; clients: WebRow[]; types: WebRow[]; users: WebRow[]; statuses: WebRow[]; hasAllocations?: boolean; equipmentSnapshot?: ProjectEquipmentSnapshot | null }) {
+  const currentNumber = displayProjectNumber(project?.numero);
   const [id] = useState(() => project?.id || crypto.randomUUID());
   const [equipmentId] = useState(() => equipmentSnapshot?.equipment?.id || crypto.randomUUID());
   const [tab, setTab] = useState<'project' | 'equipment'>('project');
@@ -61,7 +63,9 @@ export function ProjectEditor({ project, clients, types, users, statuses, hasAll
   const save = useSave(usableEquipment ? saveProjectWithEquipment : saveProject, result => { window.location.assign(`/projetos/${result.data.id}`); });
   const submit = (form: HTMLFormElement) => {
     const data = new FormData(form); const changes: Record<string, unknown> = {};
-    for (const key of ['numero', 'nome', 'cliente_id', 'escopo_abreviado', 'gestor_responsavel_id', 'contato', 'proprietario', 'eventualidades', 'replanejamento_motivo', 'status_pcp']) {
+    const number = nullable(data, 'numero');
+    if (!project || displayProjectNumber(number) !== currentNumber.trim()) changes.numero = number;
+    for (const key of ['nome', 'cliente_id', 'escopo_abreviado', 'gestor_responsavel_id', 'contato', 'proprietario', 'eventualidades', 'replanejamento_motivo', 'status_pcp']) {
       const value = nullable(data, key);
       if (!project || value !== (project[key] ?? null)) changes[key] = value;
     }
@@ -92,7 +96,7 @@ export function ProjectEditor({ project, clients, types, users, statuses, hasAll
     {save.uncertain && <div className="notice">Os campos permanecem protegidos até confirmar o resultado deste envio.</div>}
     <div className="tabs" aria-label="Cadastro do projeto"><button type="button" aria-pressed={tab === 'project'} onClick={() => setTab('project')}>Projeto</button><button type="button" aria-pressed={tab === 'equipment'} onClick={() => setTab('equipment')}>Equipamento</button></div>
     <fieldset disabled={save.busy || save.uncertain} style={{ margin: 0, padding: 0, border: 0 }}><div className="form-grid" style={{ display: tab === 'project' ? undefined : 'none' }}>
-      <div className="field"><label htmlFor="numero">Número da OS / projeto</label><input id="numero" name="numero" defaultValue={project?.numero || ''} maxLength={100} placeholder="Atribuído pelo planejamento" /></div>
+      <div className="field"><label htmlFor="numero">Número da OS / projeto</label><input id="numero" name="numero" defaultValue={currentNumber} maxLength={100} placeholder="Atribuído pelo planejamento" /></div>
       <ProjectClientFields clients={clients as { id: string; nome: string | null }[]} initialName={project?.nome || ''} initialClientId={project?.cliente_id || ''} autoFill={!project} disabled={save.busy || save.uncertain} />
       <div className="field"><label htmlFor="equipment-type">Tipo de equipamento{!project || equipmentSnapshot?.binding_state === 'missing' ? ' *' : ''}</label><select id="equipment-type" value={equipmentType} required={!project || equipmentSnapshot?.binding_state === 'missing'} disabled={!usableEquipment || !canChangeType} onChange={event => setEquipmentType(event.target.value)}>
         <option value="">Não informado</option>{equipmentType && !types.some(type => type.id === equipmentType) && <option value={equipmentType} disabled>Tipo atual indisponível</option>}{types.map(type => <option key={type.id} value={type.id}>{equipmentTypeLabel(type)}</option>)}

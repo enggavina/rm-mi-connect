@@ -1,9 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { documentSource, documentTarget, mutationError, pageNumber, planCellSchema, reviewFormSchema, saveProjectSchema, searchTerm } from '../src/server/web/policy';
+import { documentSource, documentTarget, mutationError, pageNumber, planCellSchema, projectSearchTerm, reviewFormSchema, saveProjectSchema, saveProjectWithEquipmentSchema, searchTerm } from '../src/server/web/policy';
+import { displayProjectNumber } from '../src/shared/project-number';
 
 const id = '49c12f88-1074-4c38-814d-3b2b95cb727d';
 const timestamp = '2026-10-29T01:00:00.123456+00:00';
+
+test('project number display, creation and search remove only the standalone label', () => {
+  const number = '0007-2026 / Á #2';
+  assert.equal(displayProjectNumber('  os \t' + number + ' '), '  ' + number + ' ');
+  assert.equal(displayProjectNumber('OS-07'), 'OS-07');
+  assert.equal(displayProjectNumber('A-OS 007'), 'A-OS 007');
+  assert.equal(displayProjectNumber(null), '');
+  assert.equal(projectSearchTerm(number), number);
+  assert.equal(projectSearchTerm(' OS ' + number), number);
+  assert.equal(projectSearchTerm('Projeto de teste'), 'Projeto de teste');
+  const input = { submissionId: id, id, expected_updated_at: null, changes: { numero: 'OS ' + number, nome: 'Motor' } };
+  assert.deepEqual(saveProjectSchema.parse(input), { ...input, changes: { ...input.changes, numero: number } });
+  assert.equal(saveProjectWithEquipmentSchema.parse({ ...input, equipment: {
+    id, expected_updated_at: null, expected_context_version: null, tipo_equipamento_id: id, changes: {},
+  } }).changes.numero, number);
+  assert.deepEqual(saveProjectSchema.parse({ ...input, changes: { nome: 'Motor' } }).changes, { nome: 'Motor' });
+  assert.equal(saveProjectSchema.parse({ ...input, changes: { numero: null } }).changes.numero, null);
+});
 test('web mutations reject actor injection, unknown changes, stale-version omission and invalid planning fields', () => {
   const valid = { submissionId: id, id, expected_updated_at: timestamp, changes: { nome: 'Motor', cliente_id: id } };
   assert.equal(saveProjectSchema.safeParse(valid).success, true);

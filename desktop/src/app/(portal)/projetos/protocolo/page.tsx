@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { ContextBackLink } from '@/components/web/portal-navigation';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -51,7 +52,7 @@ export default async function AndroidProtocolPage({ searchParams }: { searchPara
           <Status value={receipt.phase === 'confirmed' ? 'finalizado' : 'pendente'} label={receipt.phase === 'confirmed' ? 'Envio confirmado' : 'Abertura confirmada · conclusão pendente'} />
         </div>
         <Details values={[
-          ['Protocolo', receipt.protocol], ['Projeto', receipt.project_number ? `OS ${receipt.project_number}` : 'Recebimento sem OS'],
+          ['Protocolo', receipt.protocol], ['Projeto', displayProjectNumber(receipt.project_number) || 'Recebimento sem OS'],
           ['Registrado em', date(receipt.recorded_at, true)],
           ...(receipt.last_retry_at ? [['Último reenvio confirmado', date(receipt.last_retry_at, true)] as [string, string]] : []),
         ]} />

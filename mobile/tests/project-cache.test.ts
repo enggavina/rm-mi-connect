@@ -4,6 +4,7 @@ import test from 'node:test';
 import { fetchProjectPage, fetchProjectSnapshot, saveProjectCover, tablesInSection, type ProjectPage, type ProjectSection, type ProjectSnapshot } from '../src/core/project-cache';
 import { PROJECT_CACHE_DDL, cellIsDenied, denyCell, denyProject, loadProjectPage, loadStoredSection, projectIsPinned, pruneProjectCache, setProjectPin,
   storeProjectPage, storeSection, unpreparedPins, type ProjectCacheSql } from '../src/core/project-cache-store';
+import { displayProjectNumber } from '../src/domain/project-number';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const office = id(1), actor = id(2), cell = id(3), project = id(4), allocation = id(5);
@@ -85,6 +86,31 @@ function database() {
   };
   return { db, sqlite };
 }
+
+test('the old prefix works online and offline while the cached identifier keeps its original characters', async () => {
+  const number = '001-02 #3 / A';
+  const legacyNumber = 'OS ' + number;
+  assert.equal(displayProjectNumber(legacyNumber), number);
+  assert.equal(displayProjectNumber('  os \t' + number + ' '), '  ' + number + ' ');
+  assert.equal(displayProjectNumber('OS-29'), 'OS-29');
+  const page = { ...list, items: [{ ...summary, number: legacyNumber }] };
+  const { db, sqlite } = database();
+  try {
+    await storeProjectPage(db, scope, query, page, 2);
+    for (const search of [number, legacyNumber]) {
+      const online = await fetchProjectPage(session, { ...query, search }, async (_url, init) => {
+        assert.equal(JSON.parse(String(init?.body)).search, number);
+        return json(page);
+      });
+      assert.equal(online.items[0].number, legacyNumber);
+      const offline = await loadProjectPage(db, scope, { ...query, search }, true);
+      assert.equal(offline?.items[0].project_id, project);
+      assert.equal(offline?.items[0].number, legacyNumber);
+    }
+  } finally {
+    sqlite.close();
+  }
+});
 
 test('scoped snapshots are atomic, pins survive partial downloads, and stale responses never restore a refused project', async () => {
   const { db, sqlite } = database();

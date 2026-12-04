@@ -4,7 +4,7 @@ import { PDFDocument } from '@pdfme/pdf-lib';
 import sharp from 'sharp';
 import { composeProjectDossier, DossierPdfError, type DossierPdfItem } from '../src/server/reports/project-dossier-pdf';
 
-const cover = { os: 'LOCAL-128', workshop: 'BMA', client: 'Conferência isolada', equipment: 'Motor de demonstração',
+const cover = { os: 'OS LOCAL-128', workshop: 'BMA', client: 'Conferência isolada', equipment: 'Motor de demonstração',
   revision: 1, date: '30/11/2026' };
 
 test('the dossier index accounts for two index pages and preserves the order, size and orientation of source PDFs', async () => {
@@ -29,6 +29,7 @@ test('the dossier index accounts for two index pages and preserves the order, si
   ]);
   assert.equal(result.index.at(-1)?.firstPage, result.totalPages);
   const output = await PDFDocument.load(result.bytes);
+  assert.equal(output.getTitle(), 'Dossiê técnico · LOCAL-128 · Revisão 1');
   assert.equal(output.getPageCount(), 21);
   assert.deepEqual(output.getPage(3).getSize(), { width: 700, height: 500 });
   assert.deepEqual(output.getPage(4).getSize(), { width: 600, height: 400 });

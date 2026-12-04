@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { projectNumberSearch } from '@/shared/project-number';
 import { PDFDocument } from '@pdfme/pdf-lib';
 import { z } from 'zod';
 import { hasWebCapability } from '@/server/web/auth-policy';
@@ -156,6 +157,16 @@ async function catalog(session: Session, action: string, data: object = {}) {
   });
   if (result.error) rpcError(result.error);
   return result.data as unknown;
+}
+
+async function projectByNumber(session: Session, number: string) {
+  try {
+    return uuid.parse(await catalog(session, 'project', { os: number }));
+  } catch (error) {
+    const withoutPrefix = projectNumberSearch(number);
+    if (!(error instanceof ReportCatalogError) || error.status !== 404 || withoutPrefix === number) throw error;
+    return uuid.parse(await catalog(session, 'project', { os: withoutPrefix }));
+  }
 }
 
 async function readDraft(session: Session, model: string, expected?: number) {
@@ -468,9 +479,9 @@ export async function reportMcpCommand(session: Session, raw: unknown, signal: A
         revisao: draft.updated_at, editor: `/modelos-formularios/${id}`, reaproveitado: draft.idempotent_replay };
     }
     case 'project':
-      return { project: uuid.parse(await catalog(session, 'project', { os: input.os })), workshop: session.context.workshop.code };
+      return { project: await projectByNumber(session, input.os), workshop: session.context.workshop.code };
     case 'project_operations':
-      return readProjectOperationalContext(session, uuid.parse(await catalog(session, 'project', { os: input.os })), input.pagina);
+      return readProjectOperationalContext(session, await projectByNumber(session, input.os), input.pagina);
     case 'cell_queue':
       return readCellOperationalContext(session, input);
     case 'list':

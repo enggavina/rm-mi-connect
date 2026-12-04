@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '../../shared/project-number';
 import ExcelJS from 'exceljs';
 import {PassThrough} from 'node:stream';
 import {allocationExportFields,type AllocationExportField} from './allocation-export-policy';
@@ -54,6 +55,7 @@ export async function buildAllocationWorkbook(snapshot:AllocationExportSnapshot,
     const row=sheet.addRow(fields.map(field=>{
      const value=source.values[field.key];
      if(value===null)return null;
+     if(field.key==='project_number'&&typeof value==='string')return displayProjectNumber(value);
      if(field.kind==='date'||field.kind==='datetime')return allocationExcelDate(value as string)??value;
      // Strings remain strings, including formula-looking input and identifiers
      // with leading zeros. No formulas, macros, hyperlinks or external fetches.

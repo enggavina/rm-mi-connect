@@ -8,18 +8,19 @@ import { readProjectDetail, readWorkshopOperations } from './workshop-operation-
 export const projectAuditKinds = ['cells', 'operations'] as const;
 export type ProjectAuditKind = typeof projectAuditKinds[number];
 const topics = ['cells', 'photos', 'forms', 'approvals'] as const;
+const auditTopics = [...topics, 'project'] as const;
 const scalar = z.union([z.string().max(10000), z.number(), z.boolean(), z.null()]);
 const fields = ['data_inicio', 'data_limite', 'bloqueada', 'motivo_bloqueio', 'motivo_atraso', 'observacao',
   'visibilidade', 'prioridade', 'indice', 'posicao', 'horas_previstas', 'horas_realizadas', 'responsavel_id',
-  'status', 'forms_ids', 'retirada', 'selecao_relatorio', 'titulo', 'categoria_foto', 'tag', 'lixeira',
+  'status', 'status_pcp', 'forms_ids', 'retirada', 'selecao_relatorio', 'titulo', 'categoria_foto', 'tag', 'lixeira',
   'captured', 'form_id', 'avaliador_user_id', 'celula_destino_id', 'status_cel_proj', 'bloquear_avanco_sem_aprov',
   'aprovadores_ids', 'aprovadores_retorno_ids', 'ativo', 'tipo_equipamento_id', 'route_cell_count', 'captured_photo_count'] as const;
 const changeSchema = z.object({ field: z.enum(fields), before: z.union([scalar, z.array(scalar).max(2000)]),
   after: z.union([scalar, z.array(scalar).max(2000)]) });
-const itemSchema = z.object({ id: z.string().regex(/^audit:[0-9a-f]{64}$/), projeto_id: uuid, topic: z.enum(topics),
+const itemSchema = z.object({ id: z.string().regex(/^audit:[0-9a-f]{64}$/), projeto_id: uuid, topic: z.enum(auditTopics),
   action: z.string().min(1).max(100), entity_id: uuid, celula_id: uuid.nullable(), celula_projeto_id: uuid.nullable(),
   cell_name: z.string().max(500).nullable(), actor_id: uuid.nullable(), actor_name: z.string().max(500).nullable(),
-  occurred_at: z.string().datetime({ offset: true }), source: z.enum(['web', 'mobile', 'legacy']), prior_evidence: z.boolean(),
+  occurred_at: z.string().datetime({ offset: true }), source: z.enum(['web', 'mobile', 'legacy', 'automation']), prior_evidence: z.boolean(),
   changes: z.array(changeSchema).min(1).max(32), reason: z.string().max(10000).nullable() });
 export const projectAuditPageSchema = z.object({ project_id: uuid, kind: z.enum(projectAuditKinds),
   page: z.number().int().positive(), page_size: z.literal(25), total: z.number().int().nonnegative(),
@@ -52,7 +53,10 @@ export function createProjectAuditData(client: SupabaseClient, capabilities?: re
       || data.items.length !== Math.min(25, Math.max(0, data.total - (data.page - 1) * 25))
       || new Set(data.items.map(item => item.id)).size !== data.items.length
       || data.items.some((item, index) => item.projeto_id !== data.project_id
-        || (kind === 'cells' ? item.topic !== 'cells' : item.topic === 'cells' || !allowedTopics.includes(item.topic))
+        || (kind === 'cells' ? item.topic !== 'cells' : item.topic === 'cells' || (item.topic !== 'project' && !allowedTopics.includes(item.topic)))
+        || (item.topic === 'project' && (item.entity_id !== data.project_id || item.source !== 'automation'
+          || item.actor_id !== null || item.celula_id !== null || item.celula_projeto_id !== null
+          || item.action !== 'project_became_overdue' || !item.prior_evidence || item.changes.length !== 1 || item.changes[0].field !== 'status_pcp'))
         || new Set(item.changes.map(change => change.field)).size !== item.changes.length
         || index > 0 && (item.occurred_at > data.items[index - 1].occurred_at
           || item.occurred_at === data.items[index - 1].occurred_at && item.id < data.items[index - 1].id))) throw unavailable();

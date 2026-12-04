@@ -5,6 +5,7 @@ import { Icon } from './icons';
 import s from './project-audit.module.css';
 
 const actions: Record<string, string> = {
+  project_became_overdue: 'Projeto classificado como atrasado',
   allocation_created: 'Célula alocada no projeto', allocation_changed: 'Planejamento da célula alterado', route_initialized: 'Roteiro próprio criado a partir do tipo de equipamento',
   queue_changed: 'Fila da célula atualizada', route_order_changed: 'Ordem do roteiro alterada',
   allocation_set_visibility: 'Disponibilidade da célula alterada', allocation_retire: 'Célula retirada do planejamento',
@@ -19,6 +20,7 @@ const actions: Record<string, string> = {
   stage_aprovado: 'Aprovação de etapa registrada', stage_reprovado: 'Retorno de etapa registrado', stage_nulo: 'Liberação de etapa registrada',
 };
 const labels: Record<string, string> = {
+  status_pcp: 'Status PCP do projeto',
   data_inicio: 'Início previsto', data_limite: 'Prazo da célula', bloqueada: 'Bloqueio de execução', motivo_bloqueio: 'Motivo do bloqueio',
   motivo_atraso: 'Motivo do atraso', observacao: 'Observação', visibilidade: 'Visível no mobile', prioridade: 'Prioridade',
   indice: 'Ordem no roteiro', posicao: 'Posição na fila', horas_previstas: 'Horas previstas', horas_realizadas: 'Horas realizadas',
@@ -51,7 +53,8 @@ function AuditItem({ item, names }: { item: ProjectAuditEvent; names: Names }) {
   return <article className={s.item} data-project-audit-event={item.id}>
     <div className={s.heading}><span className={s.icon}><Icon name={item.topic === 'photos' ? 'image' : item.topic === 'forms' ? 'clipboard' : 'clock'} size={17} /></span>
       <div><h3>{actions[item.action] || display(item.action)}</h3><p>{item.cell_name || (item.celula_id ? 'Célula histórica' : 'Projeto')} · {date(item.occurred_at, true)}</p></div></div>
-    <p className={s.meta}>{item.actor_name || 'Autor não identificado no registro'} · {item.source === 'mobile' ? 'Aplicativo mobile' : item.source === 'web' ? 'Portal web' : 'Registro preservado'}</p>
+    <p className={s.meta}>{item.source === 'automation' ? 'Automação do sistema'
+      : `${item.actor_name || 'Autor não identificado no registro'} · ${item.source === 'mobile' ? 'Aplicativo mobile' : item.source === 'web' ? 'Portal web' : 'Registro preservado'}`}</p>
     <dl className={s.changes}>{item.changes.map(change => <div key={change.field}><dt>{labels[change.field] || display(change.field)}</dt><dd>
       <span><small>Anterior</small>{item.prior_evidence ? projectAuditValue(change.field, change.before, names) : 'Sem evidência anterior neste registro'}</span>
       <span><small>Novo</small>{projectAuditValue(change.field, change.after, names)}</span>
@@ -68,7 +71,7 @@ export function ProjectAuditPanel({ projectId, kind, data, names = {} }: {
   const pageCount = data ? Math.max(1, Math.ceil(data.total / 25)) : 1;
   const href = (page: number) => `/projetos/${projectId}?${new URLSearchParams({ tab: kind === 'cells' ? 'planejamento' : 'historico', [kind === 'cells' ? 'cellAuditPage' : 'auditPage']: String(page) })}#${kind === 'cells' ? 'historico-celulas' : 'historico-operacional'}`;
   return <section className="panel" id={kind === 'cells' ? 'historico-celulas' : 'historico-operacional'} aria-label={title} data-project-audit={kind}>
-    <div className="panel-header"><div><h2>{title}</h2><p>{kind === 'cells' ? 'Alterações no vínculo entre este projeto e suas células, incluindo a fila de planejamento.' : 'Ações registradas em fotos, formulários e aprovações deste projeto.'}</p></div><span className="count">{data?.total ?? '—'}</span></div>
+    <div className="panel-header"><div><h2>{title}</h2><p>{kind === 'cells' ? 'Alterações no vínculo entre este projeto e suas células, incluindo a fila de planejamento.' : 'Alterações de status do projeto e ações registradas em fotos, formulários e aprovações.'}</p></div><span className="count">{data?.total ?? '—'}</span></div>
     <p className={s.note}>Consulta dos registros já preservados pelo sistema. Alterações antigas sem comprovante detalhado podem não aparecer; valores e autores ausentes não são reconstruídos. Os nomes exibidos são os cadastros atuais.</p>
     {!data ? <p className={`notice ${s.error}`} role="status">Não foi possível carregar este histórico. Recarregue a página para tentar novamente.</p>
       : !data.items.length ? <Empty title="Nenhuma ação registrada para esta consulta" detail="Os comentários da equipe permanecem na aba Comentários." icon="clock" />

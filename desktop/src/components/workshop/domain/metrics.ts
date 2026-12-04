@@ -42,6 +42,7 @@ export function isCanceledOrder(order: WorkshopOrder): boolean {
 export const workshopActiveStatuses = [
   'Equipamento inspecionado', 'Executando', 'Aguardando aprovação', 'Revisão comercial',
   'Suspenso (HOLD)', 'Equipamento em inspeção', 'Sem previsão', 'Investigação de garantia', 'Executando com garantia',
+  'Pendente', 'Para execução', 'Atrasado',
 ] as const
 const activeStatusKeys = new Set(workshopActiveStatuses.map(normalize))
 export function isWorkshopActiveOrder(order: WorkshopOrder, referenceAt?: string): boolean {

@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { ContextBackLink } from '@/components/web/portal-navigation';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -53,9 +54,9 @@ export default async function Cronograma({ searchParams }: { searchParams: Promi
         <button className="button secondary" type="submit">Pesquisar</button><Link className="button secondary" href="/planejamento">Voltar ao planejamento</Link>
       </form>
       {projects.rows.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Projeto / OS</th><th>Cliente</th><th>Status PCP</th><th className="table-action">Selecionar</th></tr></thead><tbody>{projects.rows.map(project => <tr key={project.id}>
-        <td><a className="table-title" href={scheduleHref(project.id)}>{project.numero ? `OS ${project.numero}` : project.nome || 'Projeto sem OS'}</a><span className="table-subtitle">{project.descricao_equipamento_exibicao || project.nome}</span></td>
+        <td><a className="table-title" href={scheduleHref(project.id)}>{displayProjectNumber(project.numero) || project.nome || 'Projeto sem OS'}</a><span className="table-subtitle">{project.descricao_equipamento_exibicao || project.nome}</span></td>
         <td>{project.cliente_nome || 'Cliente não informado'}</td><td><Status value={project.status_pcp} /></td>
-        <td className="table-action"><a href={scheduleHref(project.id)} aria-label={`Selecionar ${project.numero || project.nome || 'projeto'}`}><Icon name="arrow" size={16} /></a></td>
+        <td className="table-action"><a href={scheduleHref(project.id)} aria-label={`Selecionar ${displayProjectNumber(project.numero) || project.nome || 'projeto'}`}><Icon name="arrow" size={16} /></a></td>
       </tr>)}</tbody></table></div> : <Empty title="Nenhum projeto encontrado" detail="Ajuste a pesquisa ou o cliente selecionado." icon="search" />}
       <Pagination {...projects} base="/cronograma" filters={{ view: 'project', q, client }} />
     </section></>;
@@ -111,7 +112,7 @@ export default async function Cronograma({ searchParams }: { searchParams: Promi
   }));
 
   return <>{heading}{viewNavigation}<div className="heading-actions" style={{ marginBottom: 18 }}><ContextBackLink href={scheduleHref()}><Icon name="back" size={15} />Trocar projeto</ContextBackLink><a className="button small secondary" href={`/cronograma?view=gantt&scope=project&project=${projectId}`}>Gantt deste projeto</a></div>
-    <section className="panel"><div className={`panel-header ${s.projectHeader}`}><div><h2>{project.numero ? `OS ${project.numero}` : project.nome || 'Projeto sem OS'}</h2><p>{data.client?.nome || project.cliente_nome_exportacao || 'Cliente não informado'}</p></div><div className="heading-actions"><Status value={project.status_pcp} /><Link className="button small secondary" href={`/projetos/${projectId}`}>Informações do projeto</Link>{canEditProject && <Link className="button small secondary" href={`/projetos/${projectId}/editar`}><Icon name="edit" size={14} />Editar projeto</Link>}</div></div>
+    <section className="panel"><div className={`panel-header ${s.projectHeader}`}><div><h2>{displayProjectNumber(project.numero) || project.nome || 'Projeto sem OS'}</h2><p>{data.client?.nome || project.cliente_nome_exportacao || 'Cliente não informado'}</p></div><div className="heading-actions"><Status value={project.status_pcp} /><Link className="button small secondary" href={`/projetos/${projectId}`}>Informações do projeto</Link>{canEditProject && <Link className="button small secondary" href={`/projetos/${projectId}/editar`}><Icon name="edit" size={14} />Editar projeto</Link>}</div></div>
       <div className="panel-content"><Details values={[[ 'Equipamento', project.descricao_equipamento_exibicao || project.nome ], ['Chegada', date(project.chegada_do_equipamento, true)], ['Início previsto', date(project.data_prevista_inicio)], ['Entrega prevista', <ProjectDeadline project={project} />], ['Data contratual', date(project.data_contratual)], ['Escopo', project.escopo_abreviado]]} /></div>
     </section>
     {closed && <p className="notice" role="status">Este projeto está encerrado. O planejamento permanece disponível para consulta.</p>}

@@ -61,6 +61,7 @@ test('calendar dates keep their day and timestamps/filename use Sao Paulo, inclu
 });
 test('the generated file is a real XLSX with one sheet per cell, typed values and no deduplication by project',async()=>{
  const data=snapshot();data.cells.push({id:id(3),name:'Célula vazia',rows:[]});
+ data.cells[0].rows[0].values.project_number='OS 00015';
  const bytes=await buildAllocationWorkbook(data);assert.equal(Buffer.from(bytes).subarray(0,2).toString(),'PK');
  const read=new ExcelJS.Workbook();await read.xlsx.load(bytes as any);
  assert.equal(read.worksheets.length,3);assert.equal(read.worksheets[0].rowCount,2);assert.equal(read.worksheets[1].rowCount,2);assert.equal(read.worksheets[2].rowCount,1);

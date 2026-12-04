@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { ContextBackLink } from '@/components/web/portal-navigation';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -24,12 +25,12 @@ export default async function RegistroFormulario({ params, searchParams }: { par
   const focusAnswer = typeof resposta === 'string' && answers.some(answer => answer.id === resposta) ? resposta : undefined;
   const historicalCount = sections.flatMap(section => section.answers).filter(answer => answer.historical).length;
   const title = form?.titulo || form?.title || record.descricao || 'Registro de formulário';
-  const projectLabel = project?.numero || record.numero_projeto_rm;
+  const projectLabel = displayProjectNumber(project?.numero || record.numero_projeto_rm);
   const reportsForRecord = project && ['aprovado', 'concluido'].includes(record.status) && !!session.sso && projectReportsEnabled()
     && hasWebCapability(session, 'em.projects.read') && hasWebCapability(session, 'em.documents.read');
   return <>
     <ContextBackLink href="/formularios"><Icon name="back" size={15} />Todos os formulários</ContextBackLink>
-    <PageHeading eyebrow="CONSULTA E REVISÃO" title={title} description={`${record.codigo_text || (record.codigo != null ? `Registro ${record.codigo}` : 'Registro de formulário')}${projectLabel ? ` · OS ${projectLabel}` : ''}`} actions={project && <>
+    <PageHeading eyebrow="CONSULTA E REVISÃO" title={title} description={`${record.codigo_text || (record.codigo != null ? `Registro ${record.codigo}` : 'Registro de formulário')}${projectLabel ? ` · ${projectLabel}` : ''}`} actions={project && <>
       {reportsForRecord && <Link className="button" href={`/projetos/${project.id}?tab=relatorios&registro=${record.id}`}>Relatórios deste registro</Link>}
       <Link className="button secondary" href={`/projetos/${project.id}?tab=formularios`}><Icon name="folder" size={15} />Ver projeto</Link>
     </>} />

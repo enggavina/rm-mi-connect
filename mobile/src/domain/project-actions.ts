@@ -1,3 +1,4 @@
+import { displayProjectNumber, projectNumberSearch } from './project-number';
 import type { Operator, OutboxRow, Row, RpcName } from '../core/types';
 import { canApprove, label } from './forms';
 import type { JourneyContext } from './journey';
@@ -42,8 +43,9 @@ export function projectEquipmentDescription(project: Row | undefined, indexed: R
 export function projectMatchesSearch(search: string, project: Row | undefined, allocation: Row, clients: Row[], indexed: ReadonlyMap<string, Row | null>): boolean {
   // Never consult a different project merely because it was present in a local catalog.
   const ownProject = project?.id === allocation.projeto_id ? project : undefined;
-  return `${ownProject?.numero || allocation.numero_projeto || ''} ${projectClientName(ownProject, allocation, clients)} ${ownProject?.nome || ''} ${allocation.tipo_equipamento_nome_export || ''} ${projectEquipmentDescription(ownProject, indexed) || ''}`
-    .toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+  const number = displayProjectNumber(ownProject?.numero || allocation.numero_projeto);
+  return `${number} ${projectClientName(ownProject, allocation, clients)} ${ownProject?.nome || ''} ${allocation.tipo_equipamento_nome_export || ''} ${projectEquipmentDescription(ownProject, indexed) || ''}`
+    .toLocaleLowerCase().includes(projectNumberSearch(search).toLocaleLowerCase());
 }
 
 export function frontProjectPhoto(projectId: string, photos: Row[]): Row | undefined {

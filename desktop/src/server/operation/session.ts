@@ -1,3 +1,4 @@
+import { projectNumberSearch } from '@/shared/project-number';
 import { createClient } from '@supabase/supabase-js';
 import { createHash, randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
@@ -778,7 +779,7 @@ async function readOperationProjects(scope: OperationScope, selection: NativePro
     ...scope, p_mode: selection.mode === 'list' && selection.includeCover ? 'list_cover' : selection.mode,
     p_cell_id: selection.cellId, p_project_id: selection.projectId ?? null,
     p_page: selection.mode === 'list' ? selection.page ?? 1 : null,
-    p_search: selection.search ?? null, p_status: selection.status ?? null, p_revision: selection.revision ?? null,
+    p_search: projectNumberSearch(selection.search) || null, p_status: selection.status ?? null, p_revision: selection.revision ?? null,
   });
   if (error || data === null) return { data: null, error };
   const { workshop, principals } = scope.p_workshop_context;

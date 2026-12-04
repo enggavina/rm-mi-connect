@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '../src/domain/project-number';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
@@ -39,7 +40,7 @@ export default function InformacoesProjeto() {
     {retry && <ProjectRefreshNotice error={error} cached={!!snapshot} retry={retry} />}
     {(clients.error || equipment.error || users.error || types.error) && <Notice error>{clients.error || equipment.error || users.error || types.error}</Notice>}
     <Details initiallyOpen title="Cliente e projeto" values={[
-      ['Número / OS', p.numero || 'Aguardando numeração pelo planejamento'], ['Nome', p.nome], ['Cliente', customer?.nome || p.cliente_nome_exportacao || a.cliente_nome_export], ['Código do cliente', customer?.codigo], ['Sobre o cliente', customer?.descricao],
+      ['Número / OS', displayProjectNumber(p.numero) || 'Aguardando numeração pelo planejamento'], ['Nome', p.nome], ['Cliente', customer?.nome || p.cliente_nome_exportacao || a.cliente_nome_export], ['Código do cliente', customer?.codigo], ['Sobre o cliente', customer?.descricao],
       ['Contato', p.contato], ['Proprietário', p.proprietario], ['Parceiro', p.nome_parceiro], ['Tipo de equipamento', typeName], ['Descrição do equipamento', projectEquipmentDescription(p, equipmentIndex)], ['Escopo', p.escopo_abreviado], ['Descrição do escopo', p.descricao_cod_escopo],
       ['Status do projeto', label(p.status)], ['Status do planejamento', label(p.status_pcp)], ['Gestor responsável', person(p.gestor_responsavel_id)], ['Cadastrado por', person(p.created_by_user_id)], ['Unidade de negócio', p.unidade_de_negocio_bu], ['Centro de resultado', p.centro_de_resultado], ['Número da nota fiscal', p.nota_fiscal], ['Eventualidades', p.eventualidades],
     ]} />

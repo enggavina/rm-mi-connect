@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { displayProjectNumber, projectNumberSearch } from '@/shared/project-number';
 import type { OperationFormCatalog as Catalog } from '@/server/operation/form-records';
 import { projectLabel } from '@/server/operation/project-information';
 import { operationFormHref } from './operation-form-links';
@@ -9,10 +10,12 @@ import s from './operation.module.css';
 export function OperationFormCatalog({ data, href, peritagem }: { data: Catalog; href: string; peritagem: boolean }) {
   const [search, setSearch] = useState('');
   const query = search.trim().toLocaleLowerCase('pt-BR');
+  const numberQuery = projectNumberSearch(search).toLocaleLowerCase('pt-BR');
   const matches = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' ').toLocaleLowerCase('pt-BR').includes(query);
   const models = data.models.filter(item => matches(item.title, item.description));
   const titles = new Map(data.models.map(model => [model.id, model.title]));
-  const records = data.records.filter(item => matches(item.title, item.code, item.number, titles.get(item.formId ?? '')));
+  const records = data.records.filter(item => matches(item.title, item.code, titles.get(item.formId ?? ''))
+    || displayProjectNumber(item.number).toLocaleLowerCase('pt-BR').includes(numberQuery));
   return <>
     {data.blocked && <div className={s.errorNotice} role="alert">{data.blockedReason}</div>}
     <nav aria-label="Tipo de formulário" className={s.row}>

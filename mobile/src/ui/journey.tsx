@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '../domain/project-number';
 import { ActivityIndicator, Text } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { service } from '../core';
@@ -33,7 +34,7 @@ export function projectHref(context: JourneyContext): Href {
 }
 
 export function journeyLabel(context: JourneyContext): string {
-  return context.ok ? `${context.cell.nome} · ${context.project.numero || context.allocation.numero_projeto ? `OS ${context.project.numero || context.allocation.numero_projeto}` : 'Recebimento'}` : 'Célula · Projeto';
+  return context.ok ? `${context.cell.nome} · ${displayProjectNumber(context.project.numero || context.allocation.numero_projeto) || 'Recebimento'}` : 'Célula · Projeto';
 }
 
 export function JourneyUnavailable({ context, error, title = 'Projeto indisponível', retry }: { context: JourneyContext; error?: string; title?: string; retry?: () => void }) {

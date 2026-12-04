@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { z } from 'zod';
 import { movementOptionsSchema, movementRecordSchema } from '../web/stage-approval-policy';
 import { cellStatuses } from '../web/cell-statuses';
@@ -47,7 +48,7 @@ export function stageApprovalEntry(value: unknown, target: Target) {
   if (!matchesScope(parsed, target)) return null;
   return {
     cell: parsed.cell, cellStatus: parsed.cellStatus, available: parsed.available, operatorId: parsed.operatorId,
-    title: parsed.number ? `OS ${parsed.number}` : 'Projeto em recebimento',
+    title: displayProjectNumber(parsed.number) || 'Projeto em recebimento',
     stages: parsed.stages.map(item => ({ ...item, proof: item.actions.length && parsed.available
       ? sealSso(binding.parse({ ...target, allocation: parsed.allocationId, stage: item.id, actions: item.actions, movementVersions: item.movementOptions && Object.fromEntries(item.actions.map(option => {
         const movement = item.movementOptions?.[option];

@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { ContextBackLink } from '@/components/web/portal-navigation';
 import { notFound } from 'next/navigation';
 import { getCellQueue, getPcpChoices } from '@/server/web/pcp-data';
@@ -40,7 +41,7 @@ export default async function FilaCelula({ searchParams }: { searchParams: Promi
     <PcpNavigation active="queue" canProjects={canProjects} />
     <section className="panel"><div className="panel-content"><form action="/planejamento/fila" className={s.selector}><div className="field"><label htmlFor="queue-cell">Célula</label><select id="queue-cell" name="cell" required defaultValue={cellId}><option value="">Selecione a célula</option>{choices.cells.map(cell => <option key={cell.id} value={cell.id}>{cell.nome}</option>)}</select></div><button className="button secondary" type="submit">Abrir fila</button></form></div></section>
     {query.allocation && !item && <p className="notice" role="status">A alocação selecionada não está disponível nesta fila. Escolha um trabalho aberto da célula.</p>}
-    {item && <section className="panel" id="editar-alocacao" data-queue-allocation={item.id}><div className="panel-header"><div><h2>{item.numero_projeto ? `OS ${item.numero_projeto}` : 'Projeto sem OS'} · Dados da alocação</h2><p>As alterações pertencem à relação entre este projeto e esta célula.</p></div><a className="button small secondary" href={queueAllocationHref(cellId)}>Fechar alocação</a></div><div className="panel-content">
+    {item && <section className="panel" id="editar-alocacao" data-queue-allocation={item.id}><div className="panel-header"><div><h2>{displayProjectNumber(item.numero_projeto) || 'Projeto sem OS'} · Dados da alocação</h2><p>As alterações pertencem à relação entre este projeto e esta célula.</p></div><a className="button small secondary" href={queueAllocationHref(cellId)}>Fechar alocação</a></div><div className="panel-content">
       {!current || !projectData || !allocation ? <p className="notice" role="status">A fila ou a alocação mudou durante a consulta. Reabra os dados da alocação antes de editar.</p> : <><Status value={allocation.status} /><Details values={[
         ['Início previsto', date(allocation.data_inicio)], ['Prazo da célula', date(allocation.data_limite)], ['Fim realizado', date(allocation.data_fim_real)],
         ['Responsável', projectData.users.find(user => user.id === allocation.responsavel_id)?.nome], ['Horas previstas', allocation.horas_previstas], ['Horas realizadas', allocation.horas_realizadas],

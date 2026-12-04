@@ -35,6 +35,17 @@ test('audit uses one project-scoped read RPC and topic grants before pagination'
   const deniedTopic = page('operations'); deniedTopic.items[0].topic = 'forms';
   await assert.rejects(fixture(deniedTopic, caps.filter(cap => cap !== 'em.forms.read')).getProjectAudit(id(1), 'operations'), /Não foi possível/);
 });
+test('project automation appears with history permission and stays out of the cell audit', async () => {
+  const value = page('operations');
+  value.items[0] = { ...value.items[0], topic: 'project', action: 'project_became_overdue', entity_id: id(1),
+    celula_id: null, celula_projeto_id: null, cell_name: null, source: 'automation', actor_id: null,
+    actor_name: 'Automação do sistema', changes: [{ field: 'status_pcp', before: 'pendente', after: 'atrasado' }] };
+  const f = fixture(value, ['em.portal.read', 'em.projects.read', 'em.history.read']);
+  assert.deepEqual(await f.getProjectAudit(id(1), 'operations'), value);
+  const corrupt = { ...value, items: [{ ...value.items[0], celula_id: id(3) }] };
+  await assert.rejects(fixture(corrupt).getProjectAudit(id(1), 'operations'), /Não foi possível/);
+  await assert.rejects(fixture({ ...value, kind: 'cells' }).getProjectAudit(id(1), 'cells'), /Não foi possível/);
+});
 test('audit rejects missing, cross-project, duplicated, unordered and malformed DTO evidence', async () => {
   const variants: unknown[] = [undefined, {}, { ...page(), total: 26 }, { ...page(), project_id: id(9) }, { ...page(), kind: 'operations' }];
   for (const patch of [{ id: 'private-submission-protocol' }, { projeto_id: id(9) }, { topic: 'photos' }, { entity_id: 'name' }, { actor_id: 'auth@example.test' },

@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '../src/domain/project-number';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
@@ -45,7 +46,7 @@ export default function Projeto() {
     { title: 'Documentos', icon: 'folder' as const, route: '/documentos', detail: 'Anexos, nota fiscal e relatórios do projeto' },
     { title: 'Comentários', icon: 'message-circle' as const, route: '/comentarios', detail: 'Histórico e observações da célula' },
   ];
-  return <Screen title={context.project.numero ? `OS ${context.project.numero}` : 'Projeto em recebimento'} eyebrow={journeyLabel(context)} backHref={{ pathname: '/projetos', params: { celula: context.cell.id } }} backLabel="Projetos da célula" subtitle="Acesse as informações e atividades deste projeto.">
+  return <Screen title={displayProjectNumber(context.project.numero) || 'Projeto em recebimento'} eyebrow={journeyLabel(context)} backHref={{ pathname: '/projetos', params: { celula: context.cell.id } }} backLabel="Projetos da célula" subtitle="Acesse as informações e atividades deste projeto.">
     <ProjectSummary context={context} snapshot={snapshot} legacy={legacy} />
     {context.allocation.status === 'finalizado' && <CellStatusAction allocation={context.allocation} queue={queue} ready={queueReady}
       records={[]} photos={[]} catalogsLoaded={false} />}

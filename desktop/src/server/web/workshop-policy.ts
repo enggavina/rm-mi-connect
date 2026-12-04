@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { z } from 'zod';
 import type { WorkshopActivity, WorkshopOrder, WorkshopSnapshot, ModelKind } from '@/components/workshop/domain/types';
 import { calendarDay, isValidDateValue } from '@/components/workshop/domain/metrics';
@@ -11,14 +12,14 @@ export const WORKSHOP_MAX_BYTES = 10 * 1024 * 1024;
 export const activeWorkshopStatuses = [
   'equipamento_inspecionado', 'executando', 'aguardando_aprova__o', 'revis_o_comercial', 'revis_o_comercial0',
   'susponso__hold_', 'equipamento_em_inspe__o', 'sem_previs_o', 'investiga__o_de_garantia', 'executando_com_garantia',
-  'atrasado',
+  'pendente', 'para_execu__o', 'atrasado',
 ] as const;
 const projectLabels: Record<string, string> = {
-  atrasado: 'Atrasado',
   equipamento_inspecionado: 'Equipamento inspecionado', executando: 'Executando', aguardando_aprova__o: 'Aguardando aprovação',
   revis_o_comercial: 'Revisão comercial', revis_o_comercial0: 'Revisão comercial', susponso__hold_: 'Suspenso (HOLD)',
   equipamento_em_inspe__o: 'Equipamento em inspeção', sem_previs_o: 'Sem previsão',
   investiga__o_de_garantia: 'Investigação de garantia', executando_com_garantia: 'Executando com garantia',
+  pendente: 'Pendente', para_execu__o: 'Para execução', atrasado: 'Atrasado',
 };
 const allocationLabels: Record<string, string> = {
   pendente: 'Pendente', retornado: 'Retornado', liberado_para_ensaios_parciais: 'Liberado para ensaios parciais',
@@ -122,7 +123,7 @@ export function mapWorkshopSnapshot(input: unknown): WorkshopSnapshot {
     if (!model) genericModels++;
     if (!activities.length) unallocated++;
     return {
-      id: project.id, code: present(project.numero) ?? 'Recebimento sem OS',
+      id: project.id, code: displayProjectNumber(project.numero) || 'Recebimento sem OS',
       equipment: present(project.descricao_equipamento) ?? present(project.equipamento_descricao)
         ?? ([present(project.fabricante), present(project.modelo)].filter(Boolean).join(' · ') || present(project.nome) || 'Equipamento sem descrição'),
       client: present(project.cliente_nome), stage: running.length === 1 ? running[0].name : running.length > 1 ? 'Múltiplas etapas em execução' : null,

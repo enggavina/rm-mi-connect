@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import { ContextBackLink } from '@/components/web/portal-navigation';
 import { notFound } from 'next/navigation';
 import { requireWebUser } from '@/server/web/auth';
@@ -25,7 +26,7 @@ export default async function ComentarioProjeto({ params, searchParams }: {
   const { project, comment, history } = snapshot;
   const manager = hasWebCapability(session, 'em.projects.manage') && (session.profile.perfil === 'administrador' || session.profile.perfil === 'padr_o' && session.profile.id === comment.cadastrado_por_id);
   const editable = manager && snapshot.can_edit && !project.closed && !!snapshot.allocation && !snapshot.allocation.retirada;
-  const projectLabel = project.numero ? `OS ${project.numero.trim()}` : 'Projeto em recebimento';
+  const projectLabel = displayProjectNumber(project.numero) || 'Projeto em recebimento';
   return <>{back}<PageHeading eyebrow="HISTÓRICO DO PROJETO" title="Comentário do projeto" description={projectLabel} />
     <section className="panel" id="comentario" data-project-comment-detail={comment.id}>
       <div className="panel-header"><h2>Comentário atual</h2>{history.total > 0 && <span className="panel-caption">{history.total} {history.total === 1 ? 'correção registrada' : 'correções registradas'}</span>}</div>

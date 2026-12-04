@@ -1,3 +1,4 @@
+import { displayProjectNumber } from '@/shared/project-number';
 import Image from 'next/image';
 import { notFound, redirect } from 'next/navigation';
 import { AccessLayout } from '@/components/web/access';
@@ -52,7 +53,7 @@ export function OperationBack({ href, children }: { href: string; children: Reac
 }
 
 export function projectTitle(project: { numero: string | null; nome: string | null }) {
-  return project.numero ? `OS ${project.numero}` : project.nome || 'Projeto em recebimento';
+  return displayProjectNumber(project.numero) || project.nome || 'Projeto em recebimento';
 }
 
 export function operationIssue(status: 'session' | 'forbidden' | 'unavailable' | 'missing', base: OperationRoute = '/operacao') {
